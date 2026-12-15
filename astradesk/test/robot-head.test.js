@@ -193,7 +193,7 @@ test("robot head: teach mode mounts it, clear destroys it", () => {
   assert.match(js, /mountRobotHead\(host, \{/);
   assert.match(js, /shape: "square"/);
   assert.match(js, /state: "thinking"/);
-  assert.match(js, /size: 48/);
+  assert.match(js, /size: 64,/); // 48px read as a tilted speck under the ring
   assert.match(js, /antenna: false/);
   assert.match(js, /interactive: false/);
   // A replaced annotate must not leak its animation loop.

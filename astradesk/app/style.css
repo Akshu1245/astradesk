@@ -109,6 +109,21 @@ select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+/* Checkboxes: the native box is ~13px and reads as a speck (Teach mode,
+   Privacy mode). 20px with the accent colour, and the whole label row
+   is at least 36px tall so the hit area is a finger, not the box. */
+input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  flex: none;
+  accent-color: var(--accent-solid);
+  cursor: pointer;
+  padding: 0;
+}
+label.row {
+  min-height: 36px;
+}
 #prompt {
   border: none;
   padding: 0;
@@ -389,7 +404,11 @@ i:last-child {
 }
 /* The one scroll area. Bottom padding lets the last row sit fully above
    the footer when scrolled to the end; scroll-padding keeps
-   scrollIntoView targets clear of the edges. */
+   scrollIntoView targets clear of the edges. Scroll snap (proximity,
+   not mandatory) settles mid-scroll stops on whole rows: before this,
+   a row could sit half-cut at the scrollport's bottom edge — the
+   "Live screen stream" input and the tray paragraph were both caught
+   sliced in half mid-scroll. */
 #settingsBody {
   flex: 1;
   min-height: 0;
@@ -398,11 +417,17 @@ i:last-child {
   scroll-padding-top: 8px;
   scroll-padding-bottom: 24px;
   scrollbar-gutter: stable;
+  scroll-snap-type: y proximity;
   /* No scrollbar-width/scrollbar-color here: on Linux Chromium the
      standard thin-scrollbar path draws arrow buttons at the track ends
      that no -webkit rule can remove. The -webkit rules below own the
      scrollbar instead, and a custom -webkit scrollbar has no buttons
      unless one is styled in. */
+}
+/* Every direct row inside the settings pages is a snap point. */
+#settingsBody section > *,
+#settingsBody > * {
+  scroll-snap-align: start;
 }
 /* Premium scrollbar: rounded quiet thumb, no arrow buttons, transparent
    track, same on every scroll area. */
@@ -865,7 +890,7 @@ footer button {
 #pillRow {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   max-width: 100%;
 }
 #taskPill {
@@ -892,16 +917,6 @@ footer button {
   white-space: nowrap;
   max-width: 230px;
 }
-#pillLatency {
-  font-size: 12px;
-  font-weight: 500;
-  color: #47586c;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-#pillLatency:empty {
-  display: none;
-}
 .pill-stop {
   flex: none;
   display: grid;
@@ -918,15 +933,29 @@ footer button {
   fill: #fff;
   stroke: none;
 }
+/* Settings button beside the pill: a real 36px button, not a faint
+   bare glyph. Before this it was 34px with no background, border or
+   colour of its own, so it read as a cramped grey smudge next to the
+   pill and its hit area was the icon, not the button. */
 #pillGear {
   flex: none;
-  width: 34px;
-  height: 34px;
-  min-height: 34px;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
   padding: 6px;
   border-radius: 50%;
   display: grid;
   place-items: center;
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+}
+#pillGear:hover {
+  background: var(--accent-soft);
+}
+#pillGear:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 #pillFull {
   max-width: 340px;

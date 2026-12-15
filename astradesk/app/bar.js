@@ -8,6 +8,12 @@ const defaultPrompt = input.placeholder;
 const PILL_MAX_CHARS = 48;
 let pillFullText = "";
 let orbTask = "";
+// The last final status ("Done", an error, a safety pause) that the
+// pill keeps showing while idle. Before this, any final status reset
+// the pill to "AstraDesk ready" — so the head showed the error face
+// while the pill said everything was fine. The pill must agree with
+// the head. Cleared by a new command, a dismiss, or the happy timer.
+let pillStatus = "";
 let submitAt = 0;
 let latency = { overlay: null, label: null, fps: null };
 // Robot head (robot-heads@0.4.0, vendored engine): the character. Square
@@ -43,7 +49,12 @@ function syncRobotHead() {
       busy,
       hasReply: !!$("answer").textContent.trim(),
       failed: agentFailed,
-      paused: lastStatus.indexOf("Paused") === 0,
+      // A safety or teach confirm waiting on the user is a pause too:
+      // the head must not show idle while the bar blocks on a confirm.
+      paused:
+        lastStatus.indexOf("Paused") === 0 ||
+        !$("confirmSafety").hidden ||
+        !$("confirmTeach").hidden,
       done: lastStatus === "Done",
       statusText: lastStatus,
     }),
@@ -93,11 +104,11 @@ $("pillStop").onclick = (e) => {
 };
 $("pillGear").onclick = () => openSettings();
 function renderLatency() {
-  const parts = [];
-  if (latency.overlay != null)
-    parts.push("overlay " + Math.round(latency.overlay) + "ms");
-  if (latency.fps != null) parts.push(Math.round(latency.fps) + "fps");
-  $("pillLatency").textContent = parts.join(" · ");
+  // Latency used to render inside the pill ("overlay 4ms") next to the
+  // status text. It cluttered the one-line pill and duplicated the
+  // dashboard, so it lives in the dashboard only now. The samples are
+  // still measured here and sent to the main process (see status() and
+  // the "stream" handler); renderLatency stays as the no-op join point.
 }
 async function refreshSelfCheck() {
   const list = $("selfCheckList");
@@ -173,9 +184,11 @@ function refresh() {
         : "Thinking…",
       "working",
     );
-  // No voice, no work, no task: the pill must not keep showing the last
-  // task. This is the one place that mirrors state to the pill, so it
-  // owns the reset.
+  // No voice, no work, no task: keep showing the last final status
+  // ("Done", an error, a safety pause) instead of resetting the pill
+  // to "ready" while the head still shows it. Only true idle — no
+  // final status and no task — reads "AstraDesk ready".
+  else if (pillStatus) setPill(pillStatus, "idle");
   else if (!orbTask) setPill("AstraDesk ready", "idle");
   $("state").textContent = voice
     ? prefs?.liveModels?.[prefs.provider] || prefs?.provider === "minicpm"
@@ -207,6 +220,8 @@ function status(text) {
     happyTimer = setTimeout(() => {
       if (lastStatus === "Done") {
         lastStatus = "";
+        pillStatus = "";
+        setPill("AstraDesk ready", "idle");
         syncRobotHead();
       }
     }, 2500);
@@ -220,15 +235,31 @@ function status(text) {
     sky.send("latency", { kind: "overlay", ms: latency.overlay });
     renderLatency();
   }
-  // The pill shows the live status line, not a stale task.
+  // The pill shows the live status line, not a stale task — and a
+  // final status must stay on the pill while idle, or the pill lies:
+  // "Calculator is not installed" with an error face used to read
+  // "AstraDesk ready". Safety and teach pauses get a short label; any
+  // other final text shows verbatim (setPill truncates at 48 chars).
   if (!text) {
     orbTask = "";
+    pillStatus = "";
     setPill("AstraDesk ready", "idle");
     collapseCommand();
   } else if (text === "Listening…") setPill("Listening", "listening");
   else if (/…$/.test(text) && (busy || voice)) setPill(text, "working");
-  else {
-    setPill("AstraDesk ready", "idle");
+  else if (text === "Done") {
+    pillStatus = "Done";
+    setPill("Done", "idle");
+    collapseCommand();
+  } else if (text.indexOf("Safety check:") === 0) {
+    pillStatus = "Paused · Safety check";
+    setPill(pillStatus, "idle");
+  } else if (text.indexOf("Teach:") === 0) {
+    pillStatus = "Teach · Confirm to click";
+    setPill(pillStatus, "idle");
+  } else {
+    pillStatus = text;
+    setPill(text, "idle");
     collapseCommand();
   }
   $("answer").textContent =
@@ -296,6 +327,7 @@ function reset() {
   orbTask = "";
   agentFailed = false;
   lastStatus = "";
+  pillStatus = "";
   clearTimeout(happyTimer);
   setPill("AstraDesk ready", "idle");
   refresh();
@@ -340,6 +372,7 @@ $("command").onsubmit = async (e) => {
     // shows the live task; the orb goes to working.
     const text = input.value.trim();
     agentFailed = false;
+    pillStatus = "";
     orbTask = text;
     submitAt = performance.now();
     setPill(text, "working");
@@ -474,10 +507,14 @@ sky.on("ui", async (name, data) => {
     case "safetyBlock":
       status("Safety check: " + data);
       $("confirmSafety").hidden = false;
+      // The head must show the pause too, not idle: status() synced
+      // before the button was unhidden, so sync again now.
+      syncRobotHead();
       break;
     case "teach":
       status("Teach: next click is circled — confirm to click.");
       $("confirmTeach").hidden = false;
+      syncRobotHead();
       break;
     case "busy":
       busy = data;
@@ -490,7 +527,10 @@ sky.on("ui", async (name, data) => {
       } else if (!busy) {
         $("thinking").hidden = true;
         orbTask = "";
-        setPill("AstraDesk ready", "idle");
+        // Keep the last final status on the pill ("Done", an error):
+        // resetting to "ready" here used to clobber it the moment the
+        // busy flag cleared, while the happy/error face was still up.
+        setPill(pillStatus || "AstraDesk ready", "idle");
       }
       syncRobotHead();
       break;

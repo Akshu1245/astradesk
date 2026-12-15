@@ -1034,12 +1034,94 @@ event retires the button in the bar.
   unreliably, so no number is claimed.
 - Speaking face is defined but never triggers (no spoken replies);
   that is honest, not a gap to fake.
-- The bar head shows idle while a teach/safety confirm is pending
-  (the agent is waiting on the user); the overlay head shows
-  thinking. Judgement call, kept.
-- The thinking screenshot stages "Alfred Thinking..." with the pill
-  idle (the script sets the thinking row without a busy state); the
-  live thinking state drives the pill to "Thinking…" properly.
+- Failed local steps record nothing in history (recordCall runs only
+  after a successful `act()`), so a session of only failures shows 0
+  history entries. The dashboard safety-block counter still counts
+  blocks.
+- Push still blocked: `anilkumara9/astradesk` does not exist yet and
+  there is no valid token. Commit locally only.
+
+## UI-final check (16 Dec 2026) — check the UI, fix all the issues
+
+Dedicated UI pass, not a feature round. Every screenshot in
+`../verification/screenshots/` re-opened and inspected, plus the live
+app under Xvfb. Full defect list with file:line + before/after shots
+is in `../UI_AUDIT.md` ("Final UI check"). New shots:
+`ui-final-*.png`; script `scripts/ui-final-shots.js` (every shot
+carries an in-page assertion and fails instead of passing silently);
+tests `test/ui-final.test.js` (9 tests).
+
+Fixed, each with a regression test:
+
+- **Pill lied about the state.** `status()` reset the pill to
+  "AstraDesk ready" for every final status, and the busy-clear
+  handler clobbered it again — error face under a "ready" pill,
+  safety card blocked under a "ready" pill. Now a kept
+  `pillStatus`: final statuses stay on the pill while idle
+  ("Calculator is not installed", "Done", "Paused · Safety check",
+  "Teach · Confirm to click"), cleared by a new command, a dismiss,
+  or the happy timer (`app/bar.js`).
+- **Head showed idle while a confirm was pending.** `syncRobotHead()`
+  now treats a visible Confirm button as a pause, and the
+  safety/teach handlers re-sync after unhiding it — head shows
+  sleeping while waiting on the user. This closes the robot-head
+  round's "judgement call, kept" item.
+- **Latency cluttered the pill** ("Listening overlay 4ms"). Latency
+  left the pill; samples are still measured and sent to main, and
+  the live numbers live in the dashboard only. `#pillLatency`
+  removed from `app/bar.html` and `app/style.css`.
+- **Gear beside the pill was a faint bare glyph.** Now a real 36px
+  button: `surface-2` background, `line-strong` border, ink icon,
+  8px gap, hover + focus-visible.
+- **Mid-scroll rows cut in half at the scrollport edge** ("Live
+  screen stream" input, tray paragraph). `scroll-snap-type: y
+  proximity` on `#settingsBody`, `scroll-snap-align: start` on
+  every direct row. Proved in-page: middle shot reports
+  `sliced-at-bottom-edge=[]`.
+- **Checkboxes were ~13px native specks.** Now 20px,
+  `accent-color: #2456c8`, label rows min-height 36px.
+- **Teach overlay head read as a tilted speck (48px).** Now 64px
+  mount + host box (`app/overlay.js`, `app/label.css`).
+- **Agent cursor trailed the real pointer (two arrows).** Ease 60%
+  + snap within 8px (`app/overlay.js`); the shot moves the real
+  pointer to the same point with xdotool.
+- **Cursor white stroke too thick at small size** (6px + white halo
+  blurred into a white arrow with a black core, found by zooming
+  the shot). Stroke 3px in `assets/cursor.svg`, white halo removed.
+- **Pill shot staged a duplicate** (user and assistant bubbles with
+  the same text) and **thinking shot staged the pill idle** — both
+  fixed in `scripts/robot-head-shots.js` /
+  `scripts/ui-final-shots.js`; the new shots drive real state.
+- **Shot scripts staged confirm buttons without re-syncing the
+  head** — staging now mirrors the real handler.
+
+Light theme verified this round (was unverified before):
+`ui-final-light-options-top/middle/bottom.png`,
+`ui-final-light-bar.png` — clean in both themes, same controls,
+same scrollbar, bottom rows whole.
+
+Checked and cleared: no OpenSky name in visible UI (only the
+`OPENSKY_` env fallback and the rename test, intentional); version
+real ("AstraDesk 0.6.3" + "Electron 45.7.0"); the 4–5px top edge of
+the next row showing above the footer at scrollTop = 0 is the
+standard "more below" scroll hint, identical in both themes — no
+row is ever cut in half, and a fixed-height tweak to hide it would
+be whack-a-mole across tabs, so it was left as the affordance.
+
+Verification: `npm run check` 257 tests pass, 0 fail; smoke pass;
+pack pass (`astradesk` binary present, `dist/` removed after); all
+`ui-final-*.png` opened and inspected.
+
+Still not perfect (updated): speaking face never triggers (no
+spoken replies) — honest, not faked; failed local steps record
+nothing in history; live stream fps not re-measured this round
+(round 3's 7.8–10.0 fps stands, not claimed as current); push
+still blocked — `anilkumara9/astradesk` does not exist yet and
+there is no valid token.
+- The bar head showing idle while a teach/safety confirm was pending,
+  and the thinking screenshot staging the pill idle: both fixed in
+  the UI-final check (16 Dec 2026) — the head shows the pause now,
+  and the thinking shot drives busy properly.
 - Failed local steps record nothing in history (recordCall runs only
   after a successful `act()`), so a session of only failures shows 0
   history entries. The dashboard safety-block counter still counts

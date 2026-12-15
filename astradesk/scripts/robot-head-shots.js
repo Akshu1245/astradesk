@@ -117,10 +117,13 @@ app
       `busy = false; fail(new Error("Calculator is not installed"));`,
     );
     await stateShot("robot-head-happy", `status("Done");`);
-    // Pill + cursor still working with the head in place.
+    // Pill + cursor still working with the head in place. The user
+    // command and the assistant reply are DIFFERENT texts: the old
+    // staging set both to the clarification question, so the shot
+    // looked like the assistant was echoing the user.
     await shot(
       "robot-head-pill",
-      `(async () => { closeSettings(); $("userBubble").textContent = "Which Andrew? Several contacts match that name, pick one"; $("userBubble").hidden = false; status("Which Andrew? Several contacts match that name, pick one"); input.blur(); return "OK"; })()`,
+      `(async () => { closeSettings(); $("userBubble").textContent = "Call Andrew"; $("userBubble").hidden = false; status("Which Andrew? Several contacts match that name, pick one"); input.blur(); return "OK"; })()`,
     );
     app.quit();
   })

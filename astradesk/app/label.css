@@ -79,14 +79,14 @@
   max-width: 36vw;
   overflow-wrap: anywhere;
 }
-/* Robot head beside the teach text: 48px, just below the ring. The
+/* Robot head beside the teach text: 64px, just below the ring. The
    head's canvas overflows its box on hops, so the mark must not clip. */
 .annotate .robot-head-mark {
   position: absolute;
-  left: -26px;
-  top: 40px;
-  width: 48px;
-  height: 48px;
+  left: -30px;
+  top: 46px;
+  width: 64px;
+  height: 64px;
   overflow: visible;
 }
 /* Agent cursor: black rounded-triangle pointer, white outline.
@@ -105,10 +105,12 @@
   width: 30px;
   height: 35px;
   display: block;
-  /* White halo: the cursor is black, so on a dark desktop only its
-     white outline would read. The halo keeps the triangle visible on
-     any background, dark or light. */
-  filter: drop-shadow(0 0 2px #ffffffcc) drop-shadow(0 1px 2px #00000066);
+  /* The white stroke in cursor.svg is the outline now (3px, not 6):
+     at 30px wide a 6px stroke plus this halo blurred into a white
+     arrow with a black core. One subtle dark shadow is all the halo
+     that is needed — the black fill reads on light, the white stroke
+     reads on dark. */
+  filter: drop-shadow(0 1px 2px #00000066);
 }
 #agentCursor .cursor-label {
   position: absolute;

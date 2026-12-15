@@ -152,13 +152,13 @@ app
     await shot("astradesk-ui-fix-teach-overlay", overlay);
     await run(`closeSettings()`);
     await run(
-      `status(\"Teach: next click is circled — confirm to click.\");$(\"confirmTeach\").hidden=false`,
+      `status(\"Teach: next click is circled — confirm to click.\");$(\"confirmTeach\").hidden=false;syncRobotHead()`,
     );
     await shot("astradesk-ui-fix-teach-bar", bar);
     overlay.webContents.send("clear");
     // Safety pause card in the bar.
     await run(
-      `status(\"Safety check: Text looks like a credential — never type secrets. Confirm in the bar to continue.\");$(\"confirmSafety\").hidden=false`,
+      `status(\"Safety check: Text looks like a credential — never type secrets. Confirm in the bar to continue.\");$(\"confirmSafety\").hidden=false;syncRobotHead()`,
     );
     await shot("astradesk-ui-fix-safety", bar);
     await run(

@@ -2,5 +2,5 @@
   <!-- AstraDesk's own agent cursor: original drawing of a black
        rounded-triangle pointer with a white outline. Tip at top-left. -->
   <path d="M7 3 L7 45 L18 34 L24 52 L30 49 L24 31 L41 31 Z"
-    fill="#000000" stroke="#ffffff" stroke-width="6" stroke-linejoin="round"/>
+    fill="#000000" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>
 </svg>

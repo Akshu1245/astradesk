@@ -39,13 +39,20 @@ sky.on("cursor", (s) => {
     agentCursor.append(ripple);
     document.body.append(agentCursor);
   }
-  // Smooth the jumpy native positions: ease 35% toward the target.
+  // Smooth the jumpy native positions: ease toward the target — but
+  // snap when close. Before this the agent cursor eased 35% forever,
+  // so it always trailed the real pointer by a few pixels and the
+  // screen showed TWO arrows: the white system pointer ahead, the
+  // black agent pointer behind it. Within 8px it is the same point,
+  // so snap and the system arrow hides behind the agent pointer.
   const target = { x: s.x, y: s.y };
   cursorPos = cursorPos
-    ? {
-        x: cursorPos.x + (target.x - cursorPos.x) * 0.35,
-        y: cursorPos.y + (target.y - cursorPos.y) * 0.35,
-      }
+    ? Math.hypot(target.x - cursorPos.x, target.y - cursorPos.y) < 8
+      ? target
+      : {
+          x: cursorPos.x + (target.x - cursorPos.x) * 0.6,
+          y: cursorPos.y + (target.y - cursorPos.y) * 0.6,
+        }
     : target;
   agentCursor.style.transform = `translate3d(${cursorPos.x}px, ${cursorPos.y}px, 0)`;
   const label = agentCursor.querySelector(".cursor-label");
@@ -70,8 +77,9 @@ sky.on("annotate", (s) => {
   ring.textContent = "1";
   el.append(ring);
   // The robot head beside the teach text, same character as in the bar:
-  // thinking while it waits for the confirm, small, no antenna, no
-  // pointer play (the overlay is mouse-transparent).
+  // thinking while it waits for the confirm, no antenna, no pointer
+  // play (the overlay is mouse-transparent). 64px, not 48: at 48 the
+  // head read as a tilted speck under the ring, not as the character.
   if (window.RobotHeadEngine) {
     const host = document.createElement("span");
     host.className = "robot-head-mark";
@@ -80,7 +88,7 @@ sky.on("annotate", (s) => {
       teachHead = window.RobotHeadEngine.mountRobotHead(host, {
         shape: "square",
         state: "thinking",
-        size: 48,
+        size: 64,
         color: "#2456c8",
         trimColor: "#aebdd6",
         screenColor: "#e8f2ff",

@@ -33,7 +33,9 @@
             aria-label="Current task — click to see the full text"
           >
             <span id="pillText" role="status">Listening</span>
-            <span id="pillLatency" title="Measured on this computer"></span>
+            <!-- No latency in the pill: it cluttered the one-line status
+                 ("Listening overlay 4ms") and duplicated the dashboard,
+                 where the live numbers still live. -->
             <span id="pillStop" class="pill-stop" hidden aria-hidden="true">
               <svg viewBox="0 0 12 12" aria-hidden="true">
                 <rect x="2.5" y="2.5" width="7" height="7" rx="1.5" />
