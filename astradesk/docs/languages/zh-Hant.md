@@ -12,9 +12,9 @@ Opensky 是一款實驗性開源應用程式，可以用語音或文字操作 ma
 
 ## 下載
 
-macOS · Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/SHA256SUMS)
+macOS · Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/SHA256SUMS)
 
-Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Linux / Omarchy](../linux.md)
+Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Linux / Omarchy](../linux.md)
 
 **Windows 0.6.3** · [Settings → Preferences → Pointer tolerance → Controller](../commands.md#gamepads-and-pointer-drift)
 
@@ -22,9 +22,9 @@ Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.
 
 | OS | 下載 | 安裝 |
 | --- | --- | --- |
-| macOS · Apple Silicon · 0.6.2 | [DMG](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | 開啟 DMG，將 Opensky 拖曳至「應用程式」（**Applications**）。 |
-| Windows · x64 · 0.6.3 | [Setup EXE](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | 執行安裝程式。使用 ZIP 時，先解壓縮整個資料夾，再開啟 `Opensky.exe`。 |
-| Linux · x64 · 0.6.2 | [AppImage](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | 使用 AppImage 時請執行 `chmod +x AstraDesk-0.6.2-linux-x64.AppImage && ./AstraDesk-0.6.2-linux-x64.AppImage`. **tar.gz** · 安裝[桌面工具](../linux.md)，解壓縮後在資料夾內執行 `./opensky`。 |
+| macOS · Apple Silicon · 0.6.2 | [DMG](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | 開啟 DMG，將 Opensky 拖曳至「應用程式」（**Applications**）。 |
+| Windows · x64 · 0.6.3 | [Setup EXE](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | 執行安裝程式。使用 ZIP 時，先解壓縮整個資料夾，再開啟 `Opensky.exe`。 |
+| Linux · x64 · 0.6.2 | [AppImage](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | 使用 AppImage 時請執行 `chmod +x AstraDesk-0.6.2-linux-x64.AppImage && ./AstraDesk-0.6.2-linux-x64.AppImage`. **tar.gz** · 安裝[桌面工具](../linux.md)，解壓縮後在資料夾內執行 `./opensky`。 |
 
 Mac 與 Windows 下載檔均已簽署，Apple 也已對 Mac 應用程式及磁碟映像檔完成公證。X11 使用 `xdotool`。Omarchy / Hyprland 支援仍在實驗階段，需要只啟用一台顯示器。
 
@@ -32,11 +32,11 @@ Mac 與 Windows 下載檔均已簽署，Apple 也已對 Mac 應用程式及磁�
 
 示範中，我請 Opensky 在 JB Hi-Fi 尋找粉紅色 Instax Mini 13 相機、開啟評論，再把相機加入購物車，並在結帳前停下來。字幕版長 33 秒。以 Linux、ChatGPT 與 GPT-6.3 Astra **Fast** 模式執行時共花了 73 秒，我剪去等待時間並加入合成旁白與音樂。[MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
 
-[![用語音購物](../demo/shopping-preview.jpg)](https://Akshu1245.github.io/astradesk/#demo)
+[![用語音購物](../demo/shopping-preview.jpg)](https://anilkumara9.github.io/astradesk/#demo)
 
-[![桌面示範 · 3 分 40 秒 · 2048 → LibreOffice → Excalidraw → 桌布](../demo/stargazing-preview.jpg)](https://Akshu1245.github.io/astradesk/#stargazing)
+[![桌面示範 · 3 分 40 秒 · 2048 → LibreOffice → Excalidraw → 桌布](../demo/stargazing-preview.jpg)](https://anilkumara9.github.io/astradesk/#stargazing)
 
-[桌面示範 · 3 分 40 秒 · 2048 → LibreOffice → Excalidraw → 桌布](https://Akshu1245.github.io/astradesk/#stargazing)
+[桌面示範 · 3 分 40 秒 · 2048 → LibreOffice → Excalidraw → 桌布](https://anilkumara9.github.io/astradesk/#stargazing)
 
 <a id="quick-start"></a>
 

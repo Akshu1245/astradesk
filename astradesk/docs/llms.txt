@@ -1,6 +1,6 @@
 # AstraDesk
 
-[Linux test results](https://github.com/Akshu1245/astradesk/tree/main/demo/desktop) · [Gemini Live and four other model runs](https://github.com/Akshu1245/astradesk/tree/main/demo)
+[Linux test results](https://github.com/anilkumara9/astradesk/tree/main/demo/desktop) · [Gemini Live and four other model runs](https://github.com/anilkumara9/astradesk/tree/main/demo)
 
 > AstraDesk is an experimental open-source alternative to [OpenAI Skydive](https://openai.com/index/meet-skydive/) for macOS, Windows and Linux. I built it with [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) in Codex. It’s an independent project under the MIT license.
 
@@ -8,20 +8,20 @@ You can speak or type a request to highlight a button, click, scroll or type in 
 
 ## Project resources
 
-- [Desktop demo](https://Akshu1245.github.io/astradesk/#stargazing) · 2048, LibreOffice Writer, Excalidraw and a new wallpaper on Linux. Edited with voiceover.
+- [Desktop demo](https://anilkumara9.github.io/astradesk/#stargazing) · 2048, LibreOffice Writer, Excalidraw and a new wallpaper on Linux. Edited with voiceover.
 
-- [Source and quick start](https://github.com/Akshu1245/astradesk)
-- [Setup, models and troubleshooting in 74 languages](https://github.com/Akshu1245/astradesk/blob/main/docs/languages/README.md)
-- [Built-in desktop commands](https://github.com/Akshu1245/astradesk/blob/main/docs/commands.md)
-- [Voice setup and scroll benchmark](https://github.com/Akshu1245/astradesk/blob/main/docs/fast-voice.md) — Gemini Live, local Whisper with a ChatGPT subscription, and offline vision. The 266 ms median measures a local scroll in an offscreen window. No cloud model handled that command.
-- [Desktop downloads](https://github.com/Akshu1245/astradesk/releases/latest)
-- [Where the milliseconds go in AstraDesk](https://Akshu1245.github.io/astradesk/inside-astradesk/) — Architecture, local and hosted latency, live streaming and interactive pointing results.
-- [Local setup](https://github.com/Akshu1245/astradesk/blob/main/docs/local.md) — Ollama, MonstarX Studio, Whisper and MiniCPM Live.
-- [Latency results and methodology](https://github.com/Akshu1245/astradesk/blob/main/docs/latency.md)
-- [API cost estimates](https://github.com/Akshu1245/astradesk/blob/main/docs/costs.md)
-- [Linux and Omarchy setup](https://github.com/Akshu1245/astradesk/blob/main/docs/linux.md)
-- [Security and privacy](https://github.com/Akshu1245/astradesk/blob/main/SECURITY.md)
-- [License](https://github.com/Akshu1245/astradesk/blob/main/LICENSE)
+- [Source and quick start](https://github.com/anilkumara9/astradesk)
+- [Setup, models and troubleshooting in 74 languages](https://github.com/anilkumara9/astradesk/blob/main/docs/languages/README.md)
+- [Built-in desktop commands](https://github.com/anilkumara9/astradesk/blob/main/docs/commands.md)
+- [Voice setup and scroll benchmark](https://github.com/anilkumara9/astradesk/blob/main/docs/fast-voice.md) — Gemini Live, local Whisper with a ChatGPT subscription, and offline vision. The 266 ms median measures a local scroll in an offscreen window. No cloud model handled that command.
+- [Desktop downloads](https://github.com/anilkumara9/astradesk/releases/latest)
+- [Where the milliseconds go in AstraDesk](https://anilkumara9.github.io/astradesk/inside-astradesk/) — Architecture, local and hosted latency, live streaming and interactive pointing results.
+- [Local setup](https://github.com/anilkumara9/astradesk/blob/main/docs/local.md) — Ollama, MonstarX Studio, Whisper and MiniCPM Live.
+- [Latency results and methodology](https://github.com/anilkumara9/astradesk/blob/main/docs/latency.md)
+- [API cost estimates](https://github.com/anilkumara9/astradesk/blob/main/docs/costs.md)
+- [Linux and Omarchy setup](https://github.com/anilkumara9/astradesk/blob/main/docs/linux.md)
+- [Security and privacy](https://github.com/anilkumara9/astradesk/blob/main/SECURITY.md)
+- [License](https://github.com/anilkumara9/astradesk/blob/main/LICENSE)
 
 ## Original product
 

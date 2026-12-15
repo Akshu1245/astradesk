@@ -14,15 +14,15 @@ Palūdziet Opensky parādīt videozvana mikrofona izslēgšanas pogu vai lejupie
 
 ## Lejupielāde
 
-macOS / Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/SHA256SUMS)
+macOS / Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/SHA256SUMS)
 
-Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Linux / Omarchy](../linux.md)
+Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Linux / Omarchy](../linux.md)
 
 | Sistēma | Lejupielāde | Instalēšana |
 | --- | --- | --- |
-| macOS · Apple Silicon | [**DMG**](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | Mac datorā atveriet DMG failu un ievelciet Opensky mapē **Applications**. |
-| Windows · x64 | [**Setup.exe**](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | Windows vidē palaidiet `Setup.exe`. Ja izmantojat ZIP, izpakojiet visu mapi un palaidiet `Opensky.exe`. |
-| Linux · x64 | [AppImage](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [**tar.gz**](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | **AppImage** · `chmod +x AstraDesk-0.6.2-linux-x64.AppImage` → `./AstraDesk-0.6.2-linux-x64.AppImage` · **tar.gz** · Linux vidē instalējiet nepieciešamos rīkus, izpakojiet arhīvu un palaidiet `./opensky`. |
+| macOS · Apple Silicon | [**DMG**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | Mac datorā atveriet DMG failu un ievelciet Opensky mapē **Applications**. |
+| Windows · x64 | [**Setup.exe**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | Windows vidē palaidiet `Setup.exe`. Ja izmantojat ZIP, izpakojiet visu mapi un palaidiet `Opensky.exe`. |
+| Linux · x64 | [AppImage](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [**tar.gz**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | **AppImage** · `chmod +x AstraDesk-0.6.2-linux-x64.AppImage` → `./AstraDesk-0.6.2-linux-x64.AppImage` · **tar.gz** · Linux vidē instalējiet nepieciešamos rīkus, izpakojiet arhīvu un palaidiet `./opensky`. |
 
 Mac un Windows lejupielādes ir digitāli parakstītas. Apple ir pārbaudījis un apstiprinājis Mac lietotni un diska attēlu. X11 vidē instalējiet `xdotool`. Eksperimentālajam Hyprland atbalstam nepieciešams tikai viens aktīvs ekrāns. [Omarchy / Hyprland](../linux.md)
 
@@ -36,13 +36,13 @@ Mac datorā izvēlieties **Settings → Permissions → Microphone → Allow**. 
 
 Demonstrācijā Opensky atrod rozā Instax Mini 13 veikalā JB Hi-Fi, atver atsauksmi un pēc lūguma ieliek kameru grozā. Ieraksts veikts Linux vidē, izmantojot ChatGPT un GPT-6.3 Astra režīmā Fast. Darbības aizņēma 73 sekundes. 33 sekunžu klipā izgrieztas pauzes un pievienots sintezēts balss komentārs un mūzika.
 
-[![Skatīties ar subtitriem](../demo/shopping-preview.jpg)](https://Akshu1245.github.io/astradesk/#demo)
+[![Skatīties ar subtitriem](../demo/shopping-preview.jpg)](https://anilkumara9.github.io/astradesk/#demo)
 
-[**Skatīties ar subtitriem · 33 s**](https://Akshu1245.github.io/astradesk/#demo) · [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
+[**Skatīties ar subtitriem · 33 s**](https://anilkumara9.github.io/astradesk/#demo) · [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
 
-[![2048 → LibreOffice → Excalidraw → ESA/Webb · 3:40](../demo/stargazing-preview.jpg)](https://Akshu1245.github.io/astradesk/#stargazing)
+[![2048 → LibreOffice → Excalidraw → ESA/Webb · 3:40](../demo/stargazing-preview.jpg)](https://anilkumara9.github.io/astradesk/#stargazing)
 
-[**2048 → LibreOffice → Excalidraw → ESA/Webb · 3:40**](https://Akshu1245.github.io/astradesk/#stargazing)
+[**2048 → LibreOffice → Excalidraw → ESA/Webb · 3:40**](https://anilkumara9.github.io/astradesk/#stargazing)
 
 <a id="start"></a>
 

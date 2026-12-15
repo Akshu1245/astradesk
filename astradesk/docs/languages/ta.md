@@ -12,9 +12,9 @@ Opensky என்பது macOS, Windows, Linux கணினிகளைப் 
 
 ## பதிவிறக்கம்
 
-macOS · Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/SHA256SUMS)
+macOS · Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/SHA256SUMS)
 
-Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Linux / Omarchy](../linux.md)
+Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Linux / Omarchy](../linux.md)
 
 **Windows 0.6.3** · [Settings → Preferences → Pointer tolerance → Controller](../commands.md#gamepads-and-pointer-drift)
 
@@ -22,9 +22,9 @@ Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.
 
 | OS | பதிவிறக்கம் | நிறுவுதல் |
 | --- | --- | --- |
-| macOS · Apple Silicon · 0.6.2 | [DMG](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | DMG கோப்பைத் திறந்து Opensky ஐ **Applications** கோப்புறைக்கு இழுக்கவும். |
-| Windows · x64 · 0.6.3 | [Setup EXE](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | நிறுவியை இயக்கவும். ZIP என்றால் முழுக் கோப்புறையையும் பிரித்த பின் `Opensky.exe` இயக்கவும். |
-| Linux · x64 · 0.6.2 | [AppImage](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | AppImage இயக்க `chmod +x AstraDesk-0.6.2-linux-x64.AppImage && ./AstraDesk-0.6.2-linux-x64.AppImage`. **tar.gz** · [டெஸ்க்டாப் கருவிகளை](../linux.md) நிறுவி, கோப்புகளைப் பிரித்து `./opensky` இயக்கவும். |
+| macOS · Apple Silicon · 0.6.2 | [DMG](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | DMG கோப்பைத் திறந்து Opensky ஐ **Applications** கோப்புறைக்கு இழுக்கவும். |
+| Windows · x64 · 0.6.3 | [Setup EXE](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | நிறுவியை இயக்கவும். ZIP என்றால் முழுக் கோப்புறையையும் பிரித்த பின் `Opensky.exe` இயக்கவும். |
+| Linux · x64 · 0.6.2 | [AppImage](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | AppImage இயக்க `chmod +x AstraDesk-0.6.2-linux-x64.AppImage && ./AstraDesk-0.6.2-linux-x64.AppImage`. **tar.gz** · [டெஸ்க்டாப் கருவிகளை](../linux.md) நிறுவி, கோப்புகளைப் பிரித்து `./opensky` இயக்கவும். |
 
 Mac மற்றும் Windows கோப்புகள் மின்னணுக் கையொப்பம் பெற்றவை. Mac செயலியையும் வட்டு படிமத்தையும் Apple சான்றளித்துள்ளது. Omarchy / Hyprland ஆதரவு சோதனை நிலையில் உள்ளது. ஒரே ஒரு திரை இயங்க வேண்டும். X11 இல் `xdotool` பயன்படுகிறது.
 
@@ -32,11 +32,11 @@ Mac மற்றும் Windows கோப்புகள் மின்னண
 
 JB Hi-Fi தளத்தில் இளஞ்சிவப்பு Instax Mini 13 கேமராவைத் தேடவும், மதிப்புரைகளைத் திறக்கவும், அதை வண்டியில் சேர்க்கவும் சொன்னேன். வாங்குவதற்கு முன் நின்றது. வசன வரிகள் உள்ள காணொளி 33 வினாடிகள். Linux இல் ChatGPT மற்றும் GPT-6.3 Astra **Fast** மூலம் நடந்த வேலை 73 வினாடிகள். காத்திருந்த பகுதிகளைக் குறைத்து, செயற்கைக் குரலும் இசையும் சேர்த்தேன். [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
 
-[![குரல் மூலம் பொருள் வாங்குதல்](../demo/shopping-preview.jpg)](https://Akshu1245.github.io/astradesk/#demo)
+[![குரல் மூலம் பொருள் வாங்குதல்](../demo/shopping-preview.jpg)](https://anilkumara9.github.io/astradesk/#demo)
 
-[![டெஸ்க்டாப் செயல்விளக்கம் · 3 நிமிடம் 40 வினாடிகள் · 2048 → LibreOffice → Excalidraw → பின்னணிப் படம்](../demo/stargazing-preview.jpg)](https://Akshu1245.github.io/astradesk/#stargazing)
+[![டெஸ்க்டாப் செயல்விளக்கம் · 3 நிமிடம் 40 வினாடிகள் · 2048 → LibreOffice → Excalidraw → பின்னணிப் படம்](../demo/stargazing-preview.jpg)](https://anilkumara9.github.io/astradesk/#stargazing)
 
-[டெஸ்க்டாப் செயல்விளக்கம் · 3 நிமிடம் 40 வினாடிகள் · 2048 → LibreOffice → Excalidraw → பின்னணிப் படம்](https://Akshu1245.github.io/astradesk/#stargazing)
+[டெஸ்க்டாப் செயல்விளக்கம் · 3 நிமிடம் 40 வினாடிகள் · 2048 → LibreOffice → Excalidraw → பின்னணிப் படம்](https://anilkumara9.github.io/astradesk/#stargazing)
 
 <a id="quick-start"></a>
 

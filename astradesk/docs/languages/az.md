@@ -10,14 +10,14 @@ Opensky macOS, Windows və Linux-da tətbiq aça, siçanla klikləyə və pənc�
 
 ## Yükləmə
 
-- macOS / Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/SHA256SUMS) · [Linux / Omarchy](../linux.md)
-- Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/SHA256SUMS)
+- macOS / Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/SHA256SUMS) · [Linux / Omarchy](../linux.md)
+- Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/SHA256SUMS)
 
 | Əməliyyat sistemi | Yükləmə | Quraşdırma |
 | --- | --- | --- |
-| macOS · Apple Silicon · 0.6.2 | [**DMG**](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | DMG-ni açın və Opensky-ni **Applications** qovluğuna sürükləyin. |
-| Windows · x64 · 0.6.3 | [**EXE**](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | `Setup.exe` faylını başladın. ZIP üçün bütün qovluğu çıxarın və `Opensky.exe` faylını açın. |
-| Linux · x64 · 0.6.2 | [**AppImage**](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [**tar.gz**](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | [Masaüstü alətlərini](../linux.md) quraşdırın, arxivi çıxarın və `./opensky` əmrini icra edin. AppImage-i işə salmaq üçün (`chmod +x AstraDesk-0.6.2-linux-x64.AppImage && ./AstraDesk-0.6.2-linux-x64.AppImage`). |
+| macOS · Apple Silicon · 0.6.2 | [**DMG**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | DMG-ni açın və Opensky-ni **Applications** qovluğuna sürükləyin. |
+| Windows · x64 · 0.6.3 | [**EXE**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | `Setup.exe` faylını başladın. ZIP üçün bütün qovluğu çıxarın və `Opensky.exe` faylını açın. |
+| Linux · x64 · 0.6.2 | [**AppImage**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [**tar.gz**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | [Masaüstü alətlərini](../linux.md) quraşdırın, arxivi çıxarın və `./opensky` əmrini icra edin. AppImage-i işə salmaq üçün (`chmod +x AstraDesk-0.6.2-linux-x64.AppImage && ./AstraDesk-0.6.2-linux-x64.AppImage`). |
 
 Mac və Windows paketləri imzalanıb. Apple Mac tətbiqini və disk təsvirini notarial qaydada təsdiqləyib. X11 üçün `xdotool` lazımdır. Omarchy-də paneli üzən pəncərə kimi açmaq və qısayollar təyin etmək üçün Hyprland təlimatına baxın. Eksperimental Hyprland dəstəyi bir aktiv ekranla işləyir.
 
@@ -60,13 +60,13 @@ Aktiv paylaşımı bağlamaq üçün paneldə və ya sistem sahəsində **Stop**
 
 Nümayişdə Opensky JB Hi-Fi-də çəhrayı Instax Mini 13 tapır, rəyləri açır və kamera istək üzrə səbətə əlavə olunur. Linux-da GPT-6.3 Astra və **Fast** rejimi ilə sınaq 73 saniyə çəkib. Videoda fasilələr qısaldılıb, səsləndirmə və musiqi əlavə edilib.
 
-[![Səslə alış-veriş · 33 s](../demo/shopping-preview.jpg)](https://Akshu1245.github.io/astradesk/#demo)
+[![Səslə alış-veriş · 33 s](../demo/shopping-preview.jpg)](https://anilkumara9.github.io/astradesk/#demo)
 
-[**Səslə alış-veriş · 33 s**](https://Akshu1245.github.io/astradesk/#demo) · [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
+[**Səslə alış-veriş · 33 s**](https://anilkumara9.github.io/astradesk/#demo) · [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
 
-[![3:40 · 2048 → LibreOffice → Excalidraw → yeni iş masası fonu](../demo/stargazing-preview.jpg)](https://Akshu1245.github.io/astradesk/#stargazing)
+[![3:40 · 2048 → LibreOffice → Excalidraw → yeni iş masası fonu](../demo/stargazing-preview.jpg)](https://anilkumara9.github.io/astradesk/#stargazing)
 
-[**3:40 · 2048 → LibreOffice → Excalidraw → yeni iş masası fonu**](https://Akshu1245.github.io/astradesk/#stargazing)
+[**3:40 · 2048 → LibreOffice → Excalidraw → yeni iş masası fonu**](https://anilkumara9.github.io/astradesk/#stargazing)
 
 ### Opensky pəncərələri
 

@@ -12,15 +12,15 @@ Požádejte Opensky, aby při videohovoru ukázal na tlačítko ztlumení mikrof
 
 ## Stažení a instalace
 
-**macOS / Linux** · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/SHA256SUMS)
+**macOS / Linux** · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/SHA256SUMS)
 
-**Windows** · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Sestavení ze zdrojového kódu](#build-from-source)
+**Windows** · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Sestavení ze zdrojového kódu](#build-from-source)
 
 | Platforma | Stáhnout | Instalace |
 | --- | --- | --- |
-| macOS · Apple Silicon | [DMG](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | Na Macu otevřete soubor DMG a přetáhněte Opensky do složky **Applications**. |
-| Windows · x64 | [Setup.exe](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | Ve Windows spusťte `Setup.exe`. Pro přenosný ZIP vytáhněte celý složku a spuštějte `Opensky.exe`. |
-| Linux · x64 | [AppImage](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | **AppImage** — `chmod +x AstraDesk-0.6.2-linux-x64.AppImage` → `./AstraDesk-0.6.2-linux-x64.AppImage`. **tar.gz** — V Linuxu nainstalujte potřebné nástroje, rozbalte archiv a spusťte `./opensky`. [Linuxový průvodce](../linux.md) |
+| macOS · Apple Silicon | [DMG](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | Na Macu otevřete soubor DMG a přetáhněte Opensky do složky **Applications**. |
+| Windows · x64 | [Setup.exe](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | Ve Windows spusťte `Setup.exe`. Pro přenosný ZIP vytáhněte celý složku a spuštějte `Opensky.exe`. |
+| Linux · x64 | [AppImage](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | **AppImage** — `chmod +x AstraDesk-0.6.2-linux-x64.AppImage` → `./AstraDesk-0.6.2-linux-x64.AppImage`. **tar.gz** — V Linuxu nainstalujte potřebné nástroje, rozbalte archiv a spusťte `./opensky`. [Linuxový průvodce](../linux.md) |
 
 **Windows 0.6.3** · [Settings → Preferences → Pointer tolerance → Controller](../commands.md#gamepads-and-pointer-drift)
 
@@ -30,13 +30,13 @@ Soubory ke stažení pro macOS a Windows jsou podepsané. Apple ověřil aplikac
 
 ## Ukázka
 
-[![Opensky nakupování hlasem na Linuxu](../demo/shopping-preview.jpg)](https://Akshu1245.github.io/astradesk/#demo)
+[![Opensky nakupování hlasem na Linuxu](../demo/shopping-preview.jpg)](https://anilkumara9.github.io/astradesk/#demo)
 
-V ukázce Opensky našel růžový fotoaparát Instax Mini 13 v obchodě JB Hi-Fi, otevřel recenzi a na požádání přidal fotoaparát do košíku. Záznam vznikl v Linuxu s ChatGPT a GPT-6.3 Astra v režimu Fast. Průběh trval 73 sekund. Ve 33sekundovém videu jsou vystřižené pauzy a přidaný syntetický komentář a hudba. [Přehrát s titulky](https://Akshu1245.github.io/astradesk/#demo) · [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
+V ukázce Opensky našel růžový fotoaparát Instax Mini 13 v obchodě JB Hi-Fi, otevřel recenzi a na požádání přidal fotoaparát do košíku. Záznam vznikl v Linuxu s ChatGPT a GPT-6.3 Astra v režimu Fast. Průběh trval 73 sekund. Ve 33sekundovém videu jsou vystřižené pauzy a přidaný syntetický komentář a hudba. [Přehrát s titulky](https://anilkumara9.github.io/astradesk/#demo) · [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
 
-[![Druhá ukázka · 3:40 · 2048 → LibreOffice → Excalidraw → tapeta](../demo/stargazing-preview.jpg)](https://Akshu1245.github.io/astradesk/#stargazing)
+[![Druhá ukázka · 3:40 · 2048 → LibreOffice → Excalidraw → tapeta](../demo/stargazing-preview.jpg)](https://anilkumara9.github.io/astradesk/#stargazing)
 
-[Druhá ukázka · 3:40 · 2048 → LibreOffice → Excalidraw → tapeta](https://Akshu1245.github.io/astradesk/#stargazing)
+[Druhá ukázka · 3:40 · 2048 → LibreOffice → Excalidraw → tapeta](https://anilkumara9.github.io/astradesk/#stargazing)
 
 ## První spuštění
 

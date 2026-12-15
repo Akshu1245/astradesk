@@ -12,9 +12,9 @@ Opensky ಎನ್ನುವುದು macOS, Windows ಮತ್ತು Linux ಡೆ�
 
 ## ಡೌನ್‌ಲೋಡ್
 
-macOS · Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/SHA256SUMS)
+macOS · Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/SHA256SUMS)
 
-Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Linux / Omarchy](../linux.md)
+Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Linux / Omarchy](../linux.md)
 
 **Windows 0.6.3** · [Settings → Preferences → Pointer tolerance → Controller](../commands.md#gamepads-and-pointer-drift)
 
@@ -22,9 +22,9 @@ Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.
 
 | OS | ಡೌನ್‌ಲೋಡ್ | ಸ್ಥಾಪನೆ |
 | --- | --- | --- |
-| macOS · Apple Silicon · 0.6.2 | [DMG](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | DMG ತೆರೆದು Opensky ಅನ್ನು **Applications** ಫೋಲ್ಡರ್‌ಗೆ ಎಳೆಯಿರಿ. |
-| Windows · x64 · 0.6.3 | [Setup EXE](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | ಸ್ಥಾಪಕವನ್ನು ಚಲಾಯಿಸಿ. ZIP ಆಗಿದ್ದರೆ ಪೂರ್ತಿ ಫೋಲ್ಡರ್ ಹೊರತೆಗೆದು `Opensky.exe` ತೆರೆಯಿರಿ. |
-| Linux · x64 · 0.6.2 | [AppImage](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | AppImage ಗಾಗಿ `chmod +x AstraDesk-0.6.2-linux-x64.AppImage && ./AstraDesk-0.6.2-linux-x64.AppImage`. **tar.gz** · [ಡೆಸ್ಕ್‌ಟಾಪ್ ಉಪಕರಣಗಳನ್ನು](../linux.md) ಸ್ಥಾಪಿಸಿ, ಆರ್ಕೈವ್ ಬಿಚ್ಚಿ `./opensky` ಚಲಾಯಿಸಿ. |
+| macOS · Apple Silicon · 0.6.2 | [DMG](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | DMG ತೆರೆದು Opensky ಅನ್ನು **Applications** ಫೋಲ್ಡರ್‌ಗೆ ಎಳೆಯಿರಿ. |
+| Windows · x64 · 0.6.3 | [Setup EXE](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | ಸ್ಥಾಪಕವನ್ನು ಚಲಾಯಿಸಿ. ZIP ಆಗಿದ್ದರೆ ಪೂರ್ತಿ ಫೋಲ್ಡರ್ ಹೊರತೆಗೆದು `Opensky.exe` ತೆರೆಯಿರಿ. |
+| Linux · x64 · 0.6.2 | [AppImage](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | AppImage ಗಾಗಿ `chmod +x AstraDesk-0.6.2-linux-x64.AppImage && ./AstraDesk-0.6.2-linux-x64.AppImage`. **tar.gz** · [ಡೆಸ್ಕ್‌ಟಾಪ್ ಉಪಕರಣಗಳನ್ನು](../linux.md) ಸ್ಥಾಪಿಸಿ, ಆರ್ಕೈವ್ ಬಿಚ್ಚಿ `./opensky` ಚಲಾಯಿಸಿ. |
 
 Mac ಮತ್ತು Windows ಡೌನ್‌ಲೋಡ್‌ಗಳಿಗೆ ಡಿಜಿಟಲ್ ಸಹಿ ಇದೆ. Mac ಆ್ಯಪ್ ಮತ್ತು ಡಿಸ್ಕ್ ಇಮೇಜ್ ಅನ್ನು Apple ನೋಟರೈಸ್ ಮಾಡಿದೆ. Omarchy / Hyprland ಬೆಂಬಲ ಪ್ರಯೋಗಾತ್ಮಕ, ಒಂದೇ ಸಕ್ರಿಯ ಪ್ರದರ್ಶಕ ಬೇಕು. X11 ಗೆ `xdotool` ಬಳಕೆಯಾಗುತ್ತದೆ.
 
@@ -32,11 +32,11 @@ Mac ಮತ್ತು Windows ಡೌನ್‌ಲೋಡ್‌ಗಳಿಗೆ ಡಿ
 
 JB Hi-Fi ನಲ್ಲಿ ಗುಲಾಬಿ Instax Mini 13 ಹುಡುಕಲು, ವಿಮರ್ಶೆ ತೆರೆಯಲು ಮತ್ತು ಕ್ಯಾಮೆರಾವನ್ನು ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಲು ಕೇಳಿದೆ. ಖರೀದಿ ಮಾಡುವ ಮೊದಲೇ ಕೆಲಸ ನಿಂತಿತು. ಶೀರ್ಷಿಕೆಗಳಿರುವ ವೀಡಿಯೊ 33 ಸೆಕೆಂಡುಗಳು. Linux ನಲ್ಲಿ ChatGPT ಮತ್ತು GPT-6.3 Astra **Fast** ಬಳಸಿ ನಿಜವಾದ ಕೆಲಸಕ್ಕೆ 73 ಸೆಕೆಂಡುಗಳು ಬೇಕಾಯಿತು. ವೀಡಿಯೊದ ಕಾಯುವಿಕೆ ಕಡಿಮೆ ಮಾಡಿ ಕೃತಕ ಧ್ವನಿ ಮತ್ತು ಸಂಗೀತ ಸೇರಿಸಿದೆ. [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
 
-[![ಮಾತಿನ ಮೂಲಕ ಖರೀದಿ](../demo/shopping-preview.jpg)](https://Akshu1245.github.io/astradesk/#demo)
+[![ಮಾತಿನ ಮೂಲಕ ಖರೀದಿ](../demo/shopping-preview.jpg)](https://anilkumara9.github.io/astradesk/#demo)
 
-[![ಡೆಸ್ಕ್‌ಟಾಪ್ ಡೆಮೊ · 3 ನಿಮಿಷ 40 ಸೆಕೆಂಡು · 2048 → LibreOffice → Excalidraw → ಹಿನ್ನೆಲೆ ಚಿತ್ರ](../demo/stargazing-preview.jpg)](https://Akshu1245.github.io/astradesk/#stargazing)
+[![ಡೆಸ್ಕ್‌ಟಾಪ್ ಡೆಮೊ · 3 ನಿಮಿಷ 40 ಸೆಕೆಂಡು · 2048 → LibreOffice → Excalidraw → ಹಿನ್ನೆಲೆ ಚಿತ್ರ](../demo/stargazing-preview.jpg)](https://anilkumara9.github.io/astradesk/#stargazing)
 
-[ಡೆಸ್ಕ್‌ಟಾಪ್ ಡೆಮೊ · 3 ನಿಮಿಷ 40 ಸೆಕೆಂಡು · 2048 → LibreOffice → Excalidraw → ಹಿನ್ನೆಲೆ ಚಿತ್ರ](https://Akshu1245.github.io/astradesk/#stargazing)
+[ಡೆಸ್ಕ್‌ಟಾಪ್ ಡೆಮೊ · 3 ನಿಮಿಷ 40 ಸೆಕೆಂಡು · 2048 → LibreOffice → Excalidraw → ಹಿನ್ನೆಲೆ ಚಿತ್ರ](https://anilkumara9.github.io/astradesk/#stargazing)
 
 <a id="quick-start"></a>
 

@@ -14,8 +14,8 @@ const [heading, , byline, first, ...sections] = content.trim().split(/\n\n/);
 const title = heading.match(/!\[([^\]]+)\]\(cover\.png\)/)?.[1];
 if (!title) throw Error("Use the article title as the cover alt text.");
 const date = byline.replaceAll("*", "");
-const repo = "https://github.com/Akshu1245/astradesk";
-const base = "https://Akshu1245.github.io/astradesk/";
+const repo = "https://github.com/anilkumara9/astradesk";
+const base = "https://anilkumara9.github.io/astradesk/";
 const url = base + "inside-astradesk/";
 const { Resvg } = require("@resvg/resvg-js");
 // GitHub renders Markdown with its own styles. Reuse the site's illustration

@@ -1,10 +1,10 @@
-[← Opensky](../../README.md) · [Download](https://github.com/saadkamal/opensky/releases/latest) · [Watch the demo](https://Akshu1245.github.io/astradesk/#demo)
+[← Opensky](../../README.md) · [Download](https://github.com/saadkamal/opensky/releases/latest) · [Watch the demo](https://anilkumara9.github.io/astradesk/#demo)
 
 # Opensky in your language
 
 Choose one of 74 translated READMEs below, or [read in English](../../README.md). Each guide covers downloads, permissions, voice setup, model choices, costs, latency, troubleshooting and building from source. Setting names match the English interface.
 
-[Watch the Linux demo](https://Akshu1245.github.io/astradesk/#stargazing) · [Local commands](../commands.md) · [Report a problem](https://github.com/saadkamal/opensky/issues/new?template=bug.yml)
+[Watch the Linux demo](https://anilkumara9.github.io/astradesk/#stargazing) · [Local commands](../commands.md) · [Report a problem](https://github.com/saadkamal/opensky/issues/new?template=bug.yml)
 
 [العربية](ar.md) · [বাংলা](bn.md) · [简体中文](zh.md) · [Deutsch](de.md) · [Español](es.md) · [Français](fr.md) · [हिन्दी](hi.md) · [日本語](ja.md) · [Kiswahili](sw.md) · [Português](pt.md) · [Русский](ru.md) · [اردو](ur.md)
 

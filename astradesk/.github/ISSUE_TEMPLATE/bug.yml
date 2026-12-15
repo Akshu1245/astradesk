@@ -5,7 +5,7 @@ body:
     attributes:
       value: |
         Please use sample data and remove private prompts, screenshots and keys.
-        [Report security issues privately](https://github.com/Akshu1245/astradesk/security/advisories/new).
+        [Report security issues privately](https://github.com/anilkumara9/astradesk/security/advisories/new).
   - type: input
     id: environment
     attributes:

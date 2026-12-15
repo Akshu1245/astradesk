@@ -33,7 +33,7 @@ I recorded five takes while working on the voice, pacing and files. One stopped 
 
 I read the desktop setting back from Xfce and checked SHA-256 for both copies. The active wallpaper was `/home/sky/Pictures/Orbit.jpg`. Both files matched [the published image](../../docs/wallpapers/Orbit.jpg). To check the recorded hashes, action batches and median from the repo root, run `node --test test/desktop-demo.test.js`.
 
-To repeat the task, use a fresh test desktop, point Chromium’s startup page at [the gallery](https://Akshu1245.github.io/astradesk/wallpapers/), and give the six commands above. Use the [source build](../../README.md#build-from-source) with ChatGPT selected to try the same model. These read-only checks work on the single-display Xfce setup I used.
+To repeat the task, use a fresh test desktop, point Chromium’s startup page at [the gallery](https://anilkumara9.github.io/astradesk/wallpapers/), and give the six commands above. Use the [source build](../../README.md#build-from-source) with ChatGPT selected to try the same model. These read-only checks work on the single-display Xfce setup I used.
 
 ```sh
 sha256sum "$HOME/Downloads/Orbit.jpg" "$HOME/Pictures/Orbit.jpg"
