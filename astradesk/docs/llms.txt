@@ -1,0 +1,28 @@
+# Opensky
+
+[Linux test results](https://github.com/saadkamal/opensky/tree/main/demo/desktop) · [Gemini Live and four other model runs](https://github.com/saadkamal/opensky/tree/main/demo)
+
+> Opensky is an experimental open-source alternative to [OpenAI Skydive](https://openai.com/index/meet-skydive/) for macOS, Windows and Linux. I built it with [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) in Codex. It’s an independent project under the MIT license.
+
+You can speak or type a request to highlight a button, click, scroll or type in the current app. Built-in commands run locally. Gemini Live streams microphone audio and changes on the primary screen during actions, with up to one video frame per second. ChatGPT through Codex uses voice clips and screenshots. Google AI Studio defaults to Gemini 4 Live. Standard OpenRouter defaults to Gemini 4 Neon. Vercel AI Gateway defaults to Gemini 4 Neon Fast and supports on-demand screenshots and text with optional local Whisper transcription. Hosted services have their own prices and terms. Supervise desktop actions and use Stop to end sharing.
+
+## Project resources
+
+- [Desktop demo](https://saadkamal.github.io/opensky/#stargazing) · 2048, LibreOffice Writer, Excalidraw and a new wallpaper on Linux. Edited with voiceover.
+
+- [Source and quick start](https://github.com/saadkamal/opensky)
+- [Setup, models and troubleshooting in 74 languages](https://github.com/saadkamal/opensky/blob/main/docs/languages/README.md)
+- [Built-in desktop commands](https://github.com/saadkamal/opensky/blob/main/docs/commands.md)
+- [Voice setup and scroll benchmark](https://github.com/saadkamal/opensky/blob/main/docs/fast-voice.md) — Gemini Live, local Whisper with a ChatGPT subscription, and offline vision. The 266 ms median measures a local scroll in an offscreen window. No cloud model handled that command.
+- [Desktop downloads](https://github.com/saadkamal/opensky/releases/latest)
+- [Where the milliseconds go in Opensky](https://saadkamal.github.io/opensky/inside-opensky/) — Architecture, local and hosted latency, live streaming and interactive pointing results.
+- [Local setup](https://github.com/saadkamal/opensky/blob/main/docs/local.md) — Ollama, MonstarX Studio, Whisper and MiniCPM Live.
+- [Latency results and methodology](https://github.com/saadkamal/opensky/blob/main/docs/latency.md)
+- [API cost estimates](https://github.com/saadkamal/opensky/blob/main/docs/costs.md)
+- [Linux and Omarchy setup](https://github.com/saadkamal/opensky/blob/main/docs/linux.md)
+- [Security and privacy](https://github.com/saadkamal/opensky/blob/main/SECURITY.md)
+- [License](https://github.com/saadkamal/opensky/blob/main/LICENSE)
+
+## Original product
+
+- [OpenAI's Skydive for ChatGPT](https://learn.chatgpt.com/docs/features/skydive)

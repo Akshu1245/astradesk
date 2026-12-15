@@ -1,0 +1,148 @@
+{
+  "name": "opensky",
+  "productName": "Opensky",
+  "version": "0.6.3",
+  "private": true,
+  "description": "Control your desktop by voice or text",
+  "author": "Saad Kamal and Opensky contributors",
+  "main": "app/main.js",
+  "scripts": {
+    "start": "node scripts/start.js",
+    "test": "node --test",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder",
+    "smoke": "node scripts/start.js scripts/smoke.js",
+    "check": "prettier --check app scripts test package.json && node --test",
+    "audit:deps": "node scripts/check-dependencies.js && npm audit --include=dev --include=optional --include=peer --audit-level=moderate && npm audit signatures",
+    "dist:linux": "electron-builder --linux AppImage --x64 --publish never --config.appImage.artifactName='Opensky-${version}-linux-x64.${ext}' && electron-builder --linux tar.gz --x64 --publish never",
+    "test:chatgpt": "node scripts/start.js scripts/check-chatgpt.js",
+    "test:gemini": "node scripts/check-gemini.js",
+    "test:local": "node scripts/start.js scripts/check-local.js",
+    "test:scroll": "node scripts/start.js scripts/check-scroll.js",
+    "results": "node scripts/results.js",
+    "post": "node scripts/post.js",
+    "verify:mac": "bash scripts/verify-mac.sh",
+    "assets": "node scripts/assets.js",
+    "demo-previews": "node scripts/start.js scripts/demo-previews.js",
+    "screenshots": "node scripts/start.js scripts/screenshots.js",
+    "costs": "node scripts/costs.js"
+  },
+  "build": {
+    "appId": "app.opensky.desktop",
+    "files": [
+      "app/**",
+      "assets/**",
+      "!node_modules/@tesseract.js-data/eng/4.0.0/**"
+    ],
+    "npmRebuild": false,
+    "publish": {
+      "provider": "generic",
+      "url": "https://github.com/saadkamal/opensky/releases/latest/download/",
+      "publisherName": [
+        "Monstar Lab Pte Ltd"
+      ]
+    },
+    "mac": {
+      "target": [
+        "zip",
+        "dmg"
+      ],
+      "hardenedRuntime": true,
+      "entitlements": "packaging/entitlements.mac.plist",
+      "entitlementsInherit": "packaging/entitlements.mac.plist",
+      "signIgnore": [
+        "\\.(pak|bin|dat|car|asar|icns)$"
+      ],
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Opensky listens while voice control is active."
+      },
+      "files": [
+        "app/**",
+        "assets/**",
+        "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+        "!node_modules/@koromix/koffi-win32-*/**",
+        "!node_modules/@koromix/koffi-linux-*/**"
+      ]
+    },
+    "win": {
+      "target": [
+        "zip",
+        "nsis"
+      ],
+      "files": [
+        "app/**",
+        "assets/**",
+        "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+        "!node_modules/@koromix/koffi-darwin-*/**",
+        "!node_modules/@koromix/koffi-linux-*/**"
+      ]
+    },
+    "icon": "assets/icon.png",
+    "afterPack": "./scripts/verify-package.js",
+    "linux": {
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ],
+      "category": "Utility",
+      "executableName": "opensky",
+      "files": [
+        "app/**",
+        "assets/**",
+        "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+        "!node_modules/koffi/**",
+        "!node_modules/@koromix/**"
+      ],
+      "extraResources": [
+        "packaging/omarchy/opensky.lua",
+        "assets/icon.png"
+      ]
+    },
+    "artifactName": "Opensky-${version}-${os}-${arch}.${ext}",
+    "extraResources": [
+      "LICENSE"
+    ],
+    "compression": "normal",
+    "toolsets": {
+      "nsis": "1.2.1"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "packElevateHelper": false,
+      "artifactName": "Opensky-${version}-win-${arch}-Setup.exe"
+    }
+  },
+  "devDependencies": {
+    "@electron/asar": "4.3.4",
+    "@resvg/resvg-js": "^2.6.2",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "marked": "18.4.1",
+    "prettier": "^3.10.3"
+  },
+  "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "electron-updater": "6.8.11",
+    "koffi": "^3.5.0",
+    "tesseract-wasm": "0.11.0",
+    "ws": "^8.23.2"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/saadkamal/opensky.git"
+  },
+  "homepage": "https://github.com/saadkamal/opensky",
+  "bugs": {
+    "url": "https://github.com/saadkamal/opensky/issues"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "overrides": {
+    "@electron/asar": "$@electron/asar",
+    "tar": "8.1.8",
+    "minimatch@>=7": "11.0.13"
+  }
+}
