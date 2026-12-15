@@ -1,4 +1,26 @@
 const $ = (id) => document.getElementById(id);
+// GlassyUI theme hook: mirror the OS scheme (and the reduced-
+// transparency preference) onto <html> so the [data-lg-theme] tokens
+// in glassy.css follow it. Flipping the native theme (tests do) flows
+// through matchMedia.
+function syncGlassTheme() {
+  const dark = matchMedia("(prefers-color-scheme: dark)");
+  document.documentElement.dataset.lgTheme = dark.matches ? "dark" : "light";
+  document.documentElement.dataset.lgReduceTransparency = matchMedia(
+    "(prefers-reduced-transparency: reduce)",
+  ).matches
+    ? "1"
+    : "0";
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener(
+  "change",
+  syncGlassTheme,
+);
+matchMedia("(prefers-reduced-transparency: reduce)").addEventListener(
+  "change",
+  syncGlassTheme,
+);
+syncGlassTheme();
 const input = $("prompt");
 const defaultPrompt = input.placeholder;
 // Orb + pill (round 3): the orb is the primary presence. Orb mode is the

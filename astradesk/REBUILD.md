@@ -1,6 +1,6 @@
 # AstraDesk rebuild — what changed and how it was verified
 
-**Current state (16 Dec 2026):** AstraDesk 0.6.3, local head `690a41e`. Robot-head character (square, `robot-heads` vendored, MIT), pill-only bar (conversation lives in the Listening pill only, nothing below it), Skydive-style orb + pill + black agent cursor, live stream, provider fallback, privacy mode, macros, dual-theme OCR, history + cost cap. **263 tests pass, 0 fail.** Install: `npm install` (`node_modules/` is not in the repo) then `npm start`; build: `npm run pack`. No Skydive parity claimed — see the honest comparison below. Home: https://github.com/anilkumara9/astradesk
+**Current state (16 Dec 2026):** AstraDesk 0.6.3, local head is the GlassyUI glass round commit below. Robot-head character (square, `robot-heads` vendored, MIT), pill-only bar (conversation lives in the Listening pill only, nothing below it), Skydive-style orb + pill + black agent cursor, live stream, provider fallback, privacy mode, macros, dual-theme OCR, history + cost cap. **283 tests pass, 0 fail.** Install: `npm install` (`node_modules/` is not in the repo) then `npm start`; build: `npm run pack`. No Skydive parity claimed — see the honest comparison below. Home: https://github.com/anilkumara9/astradesk
 
 Source: OpenSky v0.6.3 (MIT, saadkamal/opensky), cloned at `source/` (HEAD `4bed6b4`).
 Rebuilt tree: `rebuilt/` — same files plus the changes below. Earlier commits
@@ -1454,3 +1454,177 @@ decision model, (3) Background mode, (4) transient status pill,
 mode, local STT + spoken replies, instant-command grammar,
 onboarding dry run, per-app notes, and real OSWorld 2.1 on a
 dedicated Ubuntu VM before any task-level parity claim.
+
+## GlassyUI glass round (16 Dec 2026) — one glass system, vendored CSS
+
+Boss order: do whatever is best, pick option 1, GlassyUI vendored-CSS.
+The stopped liquid-glass round is NOT used: its WebGL engine cannot see
+the desktop behind a transparent window, and its shadcn route needs a
+React project. GlassyUI is real CSS glass — backdrop-filter blur + tint
++ specular rim — MIT, plain CSS, no React/Tailwind. The registry JSON
+(`glass-button.json`, `glass-panel.json`) and `liquid.css` were extracted
+to `/tmp/glassy-scratch` in the earlier round and were still there; the
+registry files are React TSX and the stylesheet is a ~160KB Tailwind-4
+file, so neither was vendored whole. `app/glassy.css` is a hand port of
+the material only, with credit in its header and here.
+
+### What was vendored, and what was not
+
+Vendored into `app/glassy.css` (~250 lines): `.lg-glass-surface` with
+the frost on `::before` (translucent tint + white-only top sheen +
+`backdrop-filter: blur() brightness() contrast() saturate()`), the
+specular ring on `::after` (1px `mask-composite: exclude` ring), the
+`[data-lg-theme]` light/dark tokens, six presets, reduced-transparency
+and forced-colours fallbacks, reduced-motion. NOT vendored: the React
+components, the SVG refraction lens, the GlassScene context, the noise
+layer, the `@property` light-direction math — the rim here is a fixed
+top-lit bevel instead of upstream's distance-aware rim. Two deliberate
+deviations from upstream, both documented in the file: the frost sits
+at `z-index: -1` instead of 0 (upstream's 0 dims unwrapped text — see
+the teach-chip defect below), and the host never sets `overflow:
+hidden` (upstream does; `#orb`'s hop/glow canvas must overflow).
+
+AstraDesk adaptations: accent `#2456c8` light / `#8fb4ff` dark
+(GlassyUI's own blue replaced — one accent only), pill tint
+rgb(191 233 245) at 0.72, panel tint at 0.86, no coloured gradients
+(sheen, highlight and ring are white-only).
+
+### Where the glass went (one system, file:line)
+
+- `app/glassy.css` (new): the vendored material + presets `subtle`
+  (head disc, gear), `pill`, `panel`, `control` (stop dot), `teach`,
+  `cursor`.
+- `app/bar.html`: `glassy.css` linked before `style.css`; `lg-glass-surface`
+  on `#orb` (subtle), `#taskPill` (pill, interactive), `#pillStop`
+  (control), `#pillGear` (subtle).
+- `app/bar.js` (top): `syncGlassTheme()` mirrors `prefers-color-scheme`
+  and `prefers-reduced-transparency` onto `<html>` as `data-lg-theme` /
+  `data-lg-reduce-transparency`, so the tokens follow the OS theme
+  (tests flip `themeSource`; it flows through `matchMedia`).
+- `app/setup.js`: `openSettings()` adds `lg-glass-surface` + panel
+  preset to `<main>`; `closeSettings()` removes both. The bar has no
+  shell in either mode: `body.settings-open main` is transparent now.
+- `app/style.css`: `--surface` / `--surface-2` are translucent (0.55)
+  — inner settings controls sit on the panel frost, not on the bare
+  desktop, and add no second blur layer. `#taskPill` and `.pill-stop`
+  lost their solid fills (the frost owns the tint); `#pillGear:hover`
+  no longer paints a solid disc.
+- `app/overlay.html`: `glassy.css` linked before `label.css`.
+  `app/overlay.js`: same theme hook (own window, no shared module);
+  glass on the teach head mark (subtle), the teach-text chip (teach)
+  and the cursor label (cursor). `app/label.css`: those two chips lost
+  their solid fills and own shadows; the pin label (`.label span`) and
+  the annotate ring stay solid on purpose (see below).
+- `test/glassy.test.js` (new, 11 tests): material structure, one-accent
+  + no coloured gradients, both windows load the stylesheet, all
+  surfaces wired, theme hook, panel glass + no shell, overlay chips,
+  and the contrast table recomputed in JS.
+- `test/attach-bot.test.js`, `test/skydive-round3.test.js`: three
+  assertions that pinned the old solid fills (`#bfe9f5`, `#111`,
+  `var(--surface)` under settings-open) updated to the glass design.
+- `scripts/glassy-shots.js` (new): 19 shots + a desktopCapturer screen
+  grab, all with a sharp striped test backdrop injected in-page (see
+  Verification).
+
+### Measured contrast (recomputed, worst case = pure white and pure black behind)
+
+| Text on glass | White behind | Black behind |
+|---|---:|---:|
+| Pill ink `#16202e` on 191 233 245 @ 0.72 | 13.6:1 | 6.5:1 |
+| Panel light ink / muted @ 0.86 | 15.6 / 6.9:1 | 11.2 / 5.0:1 |
+| Panel dark ink / muted @ 0.86 | 8.5 / 6.2:1 | 15.6 / 11.3:1 |
+| Input ink / muted, double composite (0.55 over panel 0.86) | 13.4 / 6.0:1 worst | 12.6 / 9.1:1 worst |
+| Teach white on navy 15 42 92 @ 0.82 | 8.0:1 | 15.5:1 |
+| Cursor-label white on accent 36 86 200 @ 0.88 | 5.0:1 | 7.7:1 |
+| Stop white square on black 17 17 17 @ 0.72 | 7.6:1 | 19.5:1 |
+
+Corrections to the brief's numbers, measured not assumed: the panel
+at the brief's 0.82 gives light muted 4.51:1 over black — above AA but
+too tight — so the panel ships at 0.86 (worst case 4.98:1). The cursor
+label at 0.82 gives 4.42:1 over white — below AA — so it ships at 0.88
+(5.03:1). The annotate ring as glass gives blue 3.25:1 over black, so
+it stays solid white; the pin label stays solid `#2456c8` for the same
+reason.
+
+### Defects found by looking at the shots, and fixed
+
+- Teach chip text dimmed to dark slate on navy: upstream's frost at
+  `z-index: 0` paints over raw text nodes (no child selector can lift
+  a text node). Fixed by moving the frost to `z-index: -1` inside the
+  surface's own stacking context — text, wrapped or not, stays crisp
+  and the blur still samples the backdrop. Verified in
+  `glassy-teach-overlay.png` (crisp white text) and by the test
+  asserting the `-1`.
+- Overlay shots were black voids twice: first because `annotate`
+  wipes `body` children (the test backdrop went with it), then because
+  the re-injected backdrop had no frame to paint before `capturePage`.
+  Fixed in the shot script (re-inject + 400 ms wait). A one-off diag
+  script proved the backdrop renders in the overlay; it was deleted
+  after use.
+- Dark settings shots came out 198 px tall (the bar, not settings):
+  the script had closed settings and a click on a hidden tab does
+  nothing. Fixed by calling `openSettings()` first.
+- Privacy lock hidden in the shot: the harness invoked `privacyMode`
+  without assigning the returned prefs, so `refresh()` still read
+  privacy off. Real app path assigns it in the checkbox handler
+  (`setup.js:980`); the shot now does the same. Not an app bug.
+
+### Verification
+
+- `npm run check`: 283 tests pass, 0 fail (272 + 11 new
+  `test/glassy.test.js`).
+- Smoke (`scripts/smoke.js` under Xvfb): pass, all sections.
+- Pack: pass, `dist/linux-unpacked`, `app.asar` contains
+  `/app/glassy.css` (verified with `asar list`).
+- Bar frame rate with glass on: 59.7 / 59.6 / 60.2 fps across three
+  runs (2 s rAF probe in the bar window while the head animates;
+  Xvfb has no vsync, so this is a smoke number, not a refresh rate).
+- Frost read back live in the shot run: pill `::before` computed
+  `backdrop-filter: blur(14px) brightness(1) contrast(0.9)
+  saturate(1.8)`, tint `rgba(191, 233, 245, 0.72)`, theme dark then
+  light. PIL pixel check on `glassy-listening.png`: a sharp backdrop
+  edge reads max row-step 230 outside the pill vs 16–18 inside it —
+  the 14 px blur spreads the edge as designed.
+- `scripts/glassy-shots.js`: 19 shots + `glassy-screen-idle.png`,
+  all opened and inspected:
+  `glassy-idle/listening/thinking/working/pill-expanded/privacy/safety/teach-bar/settings-top/middle/bottom/dashboard/light-settings-top/middle/bottom/light-bar/teach-overlay/cursor`
+  plus `glassy-target-comparison.png` (Skydive target vs
+  `glassy-listening.png`).
+- Anti-Slop: NOT run — there is no `anti-slop` binary on this VM; the
+  repo at `~/workspace/agent-repos/anti-slop` is an oxlint plugin, and
+  vendoring it into this repo would be unrequested scope. The changed
+  JS is ~40 lines of plain JS, reviewed, and covered by the 11 new
+  tests. Flagging for the parent, not hidden.
+
+### How the glass blur was verified, honestly
+
+Xvfb has no compositor, so a transparent window over a real desktop
+cannot be screenshotted here. What was proven: (1) the frost renders
+— computed `backdrop-filter` + tint read back live, and the PIL edge
+measurement shows the blur working over a sharp in-page backdrop;
+(2) the desktopCapturer screen grab (`glassy-screen-idle.png`) shows
+the bar floating over the fullscreen overlay window's stripes with
+the pill frosting them — cross-window backdrop blur, the closest this
+harness gets to a real desktop. What only a real composited desktop
+proves: that the same frost blurs the live desktop behind the
+transparent window (a photo, a browser, another app). That check is
+still open and needs a real machine, not Xvfb.
+
+### Still not perfect
+
+- The head's glass is a flat frosted disc behind the robot, not the
+  target's puffy 3D flower orb. The head is canvas-drawn and cannot
+  be re-shaped by CSS; matching the orb would mean redrawing the
+  character. The pill matches the target closely (pale frosted pill,
+  Listening, black stop dot); the head differs by boss order (square
+  robot character kept).
+- The `glassy-screen-idle.png` grab is 1000x800, not the requested
+  1280x800 (desktopCapturer thumbnail size), and its bottom quarter
+  is black because the overlay window is only 720 px tall — a harness
+  quirk, not a glass result.
+- The settings panel's bottom row at scroll-top shows a sliver of the
+  next row peeking above the footer (normal scrollport behaviour, same
+  as before glass); the middle/bottom shots assert rows are whole.
+- GlassyUI's SVG refraction lens is not vendored: the frost is a blur,
+  not a lens bend. The specular rim is a static top-lit bevel, not the
+  light-following rim. Both are visible only on close inspection.

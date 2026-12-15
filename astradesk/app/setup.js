@@ -626,6 +626,10 @@ function closeSettings() {
   $("settings").hidden = true;
   $("orbView").hidden = false;
   document.body.classList.remove("settings-open");
+  // Glass panel off: main goes back to a transparent floating shell.
+  const mainEl = document.querySelector("main");
+  mainEl.classList.remove("lg-glass-surface");
+  delete mainEl.dataset.lgPreset;
   $("key").value = "";
   collapseCommand();
 }
@@ -643,6 +647,12 @@ async function openSettings(saved, reconnect = false) {
   $("orbView").hidden = true;
   $("settings").hidden = false;
   document.body.classList.add("settings-open");
+  // Glass panel on: main becomes one GlassyUI surface (preset
+  // "panel" in glassy.css) — the frost carries the tint, so
+  // style.css keeps the host transparent under it.
+  const mainEl = document.querySelector("main");
+  mainEl.classList.add("lg-glass-surface");
+  mainEl.dataset.lgPreset = "panel";
   $("shortcut").textContent = prefs.shortcut;
   $("pointerMode").value = prefs.pointerMode;
   $("appVersion").textContent = "AstraDesk " + prefs.version;

@@ -7,6 +7,7 @@
       content="default-src 'self'; media-src 'self' blob:; style-src 'self' 'unsafe-inline'"
     />
     <title>AstraDesk</title>
+    <link rel="stylesheet" href="glassy.css" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
@@ -24,6 +25,8 @@
         <button
           id="orb"
           type="button"
+          class="lg-glass-surface"
+          data-lg-preset="subtle"
           title="AstraDesk — click to talk, click again to stop"
           aria-label="AstraDesk — click to talk, click again to stop"
         >
@@ -35,6 +38,9 @@
             id="taskPill"
             role="button"
             tabindex="0"
+            class="lg-glass-surface"
+            data-lg-preset="pill"
+            data-lg-interactive="true"
             aria-label="Current task — click to see the full text, or type a command"
           >
             <span id="pillText" role="status">Listening</span>
@@ -60,7 +66,8 @@
             <button
               id="pillStop"
               type="button"
-              class="pill-stop"
+              class="pill-stop lg-glass-surface"
+              data-lg-preset="control"
               hidden
               title="Stop"
               aria-label="Stop"
@@ -86,6 +93,8 @@
           <button
             id="pillGear"
             type="button"
+            class="lg-glass-surface"
+            data-lg-preset="subtle"
             title="Settings"
             aria-label="Settings"
           >

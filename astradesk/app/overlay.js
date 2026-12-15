@@ -1,5 +1,29 @@
 // The teach head: one robot head per annotate, destroyed with it.
 // A replaced annotate must not leave its animation loop running.
+// GlassyUI theme hook (same as bar.js — the overlay is its own
+// window, no shared module): mirror the OS scheme onto <html> so the
+// [data-lg-theme] tokens in glassy.css follow it.
+function syncGlassTheme() {
+  document.documentElement.dataset.lgTheme = matchMedia(
+    "(prefers-color-scheme: dark)",
+  ).matches
+    ? "dark"
+    : "light";
+  document.documentElement.dataset.lgReduceTransparency = matchMedia(
+    "(prefers-reduced-transparency: reduce)",
+  ).matches
+    ? "1"
+    : "0";
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener(
+  "change",
+  syncGlassTheme,
+);
+matchMedia("(prefers-reduced-transparency: reduce)").addEventListener(
+  "change",
+  syncGlassTheme,
+);
+syncGlassTheme();
 let teachHead = null;
 function clearTeachHead() {
   if (teachHead) {
@@ -32,7 +56,10 @@ sky.on("cursor", (s) => {
     img.alt = "";
     agentCursor.append(img);
     const label = document.createElement("span");
-    label.className = "cursor-label";
+    // Glass cursor chip (preset "cursor"): accent tint at 0.88, white
+    // text at 5.0:1 worst case. 0.82 measured 4.42:1 — too tight.
+    label.className = "cursor-label lg-glass-surface";
+    label.dataset.lgPreset = "cursor";
     agentCursor.append(label);
     const ripple = document.createElement("span");
     ripple.className = "cursor-ripple";
@@ -82,7 +109,9 @@ sky.on("annotate", (s) => {
   // head read as a tilted speck under the ring, not as the character.
   if (window.RobotHeadEngine) {
     const host = document.createElement("span");
-    host.className = "robot-head-mark";
+    // Glass disc behind the head, like #orb in the bar.
+    host.className = "robot-head-mark lg-glass-surface";
+    host.dataset.lgPreset = "subtle";
     el.append(host);
     try {
       teachHead = window.RobotHeadEngine.mountRobotHead(host, {
@@ -102,7 +131,10 @@ sky.on("annotate", (s) => {
   }
   if (s.text) {
     const label = document.createElement("span");
-    label.className = "teach-text";
+    // Glass teach chip (preset "teach"): navy tint at 0.82 over the
+    // blurred desktop, white text at 8.0:1 worst case.
+    label.className = "teach-text lg-glass-surface";
+    label.dataset.lgPreset = "teach";
     label.dir = "auto";
     label.textContent = s.text;
     el.append(label);

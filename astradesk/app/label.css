@@ -1,5 +1,10 @@
-/* AstraDesk overlay labels. Solid colours only, no gradients.
-   White text on #2456c8 is 6.5:1; teach text on #0f2a5c is 13.9:1. */
+/* AstraDesk overlay labels. Solid colours only, no gradients, except
+   the glass chips: teach text and the cursor label are GlassyUI
+   surfaces now (glassy.css, presets "teach" and "cursor") — the frost
+   carries their tint. White text on #2456c8 is 6.5:1; teach text on
+   #0f2a5c is 13.9:1 solid, 8.0:1 worst case as glass. The pin label
+   (.label span) and the annotate ring stay solid: blue on glass
+   measured 3.25:1 over a dark desktop, too tight for a 20px number. */
 .label {
   filter: drop-shadow(0 1px 1px #fff);
   position: absolute;
@@ -73,8 +78,8 @@
   color: #fff;
   border-radius: 14px;
   padding: 8px 14px;
-  box-shadow: 0 3px 16px #182b5650;
-  background: #0f2a5c;
+  /* Glass chip now: navy tint + blur from glassy.css, no solid fill,
+     no own shadow — the surface owns both. */
   width: max-content;
   max-width: 36vw;
   overflow-wrap: anywhere;
@@ -87,6 +92,8 @@
   top: 46px;
   width: 64px;
   height: 64px;
+  /* Glass disc behind the head, like #orb in the bar. */
+  border-radius: 50%;
   overflow: visible;
 }
 /* Agent cursor: black rounded-triangle pointer, white outline.
@@ -118,11 +125,12 @@
   top: 30px;
   font: 600 13px/1.4 system-ui;
   color: #fff;
-  background: #2456c8;
+  background: transparent;
   border-radius: 10px;
   padding: 5px 10px;
   white-space: nowrap;
-  box-shadow: 0 3px 12px #182b5650;
+  /* Glass chip now: accent tint + blur from glassy.css, no solid
+     fill, no own shadow — the surface owns both. */
 }
 #agentCursor .cursor-label:empty {
   display: none;

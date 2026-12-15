@@ -83,7 +83,12 @@ test("strip-clean: the bar is head + pill + stop, nothing else visible", () => {
   assert.match(barJs, /if \(voice\) sky\.send\("stop"\);/);
   assert.match(barJs, /else beginVoice\(\);/);
   assert.match(barHtml, /id="pillStop"/);
-  assert.match(css, /\.pill-stop \{[^}]*background: #111;/);
+  // Glass round: the stop dot's black is the GlassyUI frost now
+  // (preset "control" in glassy.css), not a solid fill — the dot
+  // still reads black, white square on top.
+  assert.match(barHtml, /id="pillStop"[^>]*lg-glass-surface/);
+  assert.match(barHtml, /id="pillStop"[^>]*data-lg-preset="control"/);
+  assert.doesNotMatch(css, /\.pill-stop \{[^}]*background: #111;/);
   assert.match(css, /#pillGear \{[^}]*width: 24px;/);
   // No second row, no extra label or box in the bar window: the only
   // top-level section is #orbView, and the settings form is hidden
@@ -113,11 +118,18 @@ test("floating: no big dark shell, the bar floats over the app", () => {
   assert.match(css, /main \{[^}]*background: transparent;/);
   assert.match(css, /main \{[^}]*border: none;/);
   assert.match(css, /main \{[^}]*box-shadow: none;/);
-  assert.match(
+  // Glass round: the settings shell is a glass panel now, not a solid
+  // surface — the frost carries the tint, so the host stays
+  // transparent. A solid background under the frost would kill the
+  // blur. setup.js adds the glass class when settings opens.
+  assert.match(css, /body\.settings-open main \{[^}]*background: transparent;/);
+  assert.doesNotMatch(
     css,
     /body\.settings-open main \{[^}]*background: var\(--surface\);/,
   );
   const setupJs = read("app/setup.js");
   assert.match(setupJs, /classList\.add\("settings-open"\)/);
   assert.match(setupJs, /classList\.remove\("settings-open"\)/);
+  assert.match(setupJs, /classList\.add\("lg-glass-surface"\)/);
+  assert.match(setupJs, /classList\.remove\("lg-glass-surface"\)/);
 });

@@ -83,7 +83,11 @@ test("robot head: the presence is the head + pill, orb retired", () => {
   assert.match(css, /#robotHead \{[^}]*width: 112px;/);
   // Pill matches the target: pale blue, dark text, 52px tall (taller
   // than the old 44px so the attached head's overlap clears its text).
-  assert.match(css, /#taskPill \{[^}]*background: #bfe9f5;/);
+  // Glass round: the pale blue is the GlassyUI frost (preset "pill"
+  // in glassy.css, rgba(191,233,245,0.72)), not a solid fill.
+  assert.match(read("app/bar.html"), /id="taskPill"[^>]*lg-glass-surface/);
+  assert.match(read("app/bar.html"), /id="taskPill"[^>]*data-lg-preset="pill"/);
+  assert.doesNotMatch(css, /#taskPill \{[^}]*background: #bfe9f5;/);
   assert.match(css, /#taskPill \{[^}]*color: #16202e;/);
   assert.match(css, /#taskPill \{[^}]*min-height: 52px;/);
   // Pill-only: there is no command row to collapse any more. The

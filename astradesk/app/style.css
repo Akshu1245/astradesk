@@ -11,7 +11,10 @@
    - white on teach navy #0f2a5c: 13.9:1
    One solid accent, no gradients, no glow. Motion is transform /
    opacity only, at most 150ms, and off under prefers-reduced-motion.
-   Text contrast meets WCAG 2.2 AA on both themes. */
+   Text contrast meets WCAG 2.2 AA on both themes. Surfaces are
+   translucent (0.55): they sit on the GlassyUI frost of the settings
+   panel or the pill, never on the bare desktop — text contrast
+   through the double composite is measured in test/glassy.test.js. */
 * {
   box-sizing: border-box;
 }
@@ -21,8 +24,8 @@
   --muted: light-dark(#47586c, #c0ccdd);
   --line: light-dark(#1b2a441f, #ffffff29);
   --line-strong: light-dark(#1b2a4440, #ffffff40);
-  --surface: light-dark(#f7f8fa, #141926);
-  --surface-2: light-dark(#e9edf3, #1d2536);
+  --surface: light-dark(#f7f8fa8c, #1419268c);
+  --surface-2: light-dark(#e9edf38c, #1d25368c);
   --accent: light-dark(#2456c8, #8fb4ff);
   --accent-solid: #2456c8;
   --accent-hover: #1d46a6;
@@ -62,9 +65,14 @@ main {
   overflow: hidden;
 }
 body.settings-open main {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
+  /* Glass panel now (setup.js adds .lg-glass-surface + the panel
+     preset to main when settings opens): the frost carries the tint,
+     the rim and the shadow, so the host stays transparent with no
+     border — a solid background here would sit under the frost and
+     kill the blur. */
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 .row,
 header,
@@ -552,7 +560,8 @@ button:disabled {
 }
 footer {
   /* Static flex child after #settingsBody — never sticky, never overlaying
-     content. Solid surface so nothing shows through. */
+     content, so the translucent surface is safe: nothing scrolls under
+     it. The panel frost is behind it. */
   flex: none;
   margin: 0;
   padding: 14px 10px 16px;
@@ -711,10 +720,11 @@ footer button {
   cursor: pointer;
   padding: 10px 10px 10px 18px;
   border-radius: 999px;
-  border: 1px solid #9fd4e8;
+  border: 1px solid #9fd4e88c;
   /* Pale blue pill, dark text — the target. Always light, so it reads
-     the same in both themes, like the conversation card. */
-  background: #bfe9f5;
+     the same in both themes, like the conversation card. The tint is
+     the GlassyUI frost now (glassy.css, preset "pill"), not a solid
+     fill: rgba(191,233,245,0.72) over the blurred desktop. */
   color: #16202e;
   font-size: 15px;
   font-weight: 600;
@@ -747,7 +757,8 @@ footer button {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: #111;
+  /* Glass stop dot (glassy.css, preset "control"): translucent black
+     over the blurred desktop, white square on top. */
   color: #fff;
   padding: 0;
   min-height: 30px;
@@ -777,7 +788,7 @@ footer button {
   opacity: 0.45;
 }
 #pillGear:hover {
-  background: var(--surface-2);
+  background: transparent;
   opacity: 1;
 }
 #pillGear:focus-visible {
