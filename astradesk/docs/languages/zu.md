@@ -10,14 +10,14 @@ I-Opensky ivula izinhlelo, ichofoze futhi ithayiphe kumawindi e-macOS, Windows k
 
 ## Ukulanda
 
-- macOS / Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/SHA256SUMS) · [Linux / Omarchy](../linux.md)
-- Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/SHA256SUMS)
+- macOS / Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/SHA256SUMS) · [Linux / Omarchy](../linux.md)
+- Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/SHA256SUMS)
 
 | Uhlelo | Ukulanda | Ukufaka |
 | --- | --- | --- |
-| macOS · Apple Silicon · 0.6.2 | [**DMG**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | Vula i-DMG bese uhudulela i-Opensky ku-**Applications**. |
-| Windows · x64 · 0.6.3 | [**EXE**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | Qalisa i-`Setup.exe`. Nge-ZIP, khipha yonke ifolda bese uvula i-`Opensky.exe`. |
-| Linux · x64 · 0.6.2 | [**AppImage**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [**tar.gz**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | Faka [amathuluzi edeskithophu](../linux.md), khipha amafayela bese usebenzisa `./opensky`. Ukuqalisa i-AppImage (`chmod +x AstraDesk-0.6.2-linux-x64.AppImage && ./AstraDesk-0.6.2-linux-x64.AppImage`). |
+| macOS · Apple Silicon · 0.6.2 | [**DMG**](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | Vula i-DMG bese uhudulela i-Opensky ku-**Applications**. |
+| Windows · x64 · 0.6.3 | [**EXE**](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | Qalisa i-`Setup.exe`. Nge-ZIP, khipha yonke ifolda bese uvula i-`Opensky.exe`. |
+| Linux · x64 · 0.6.2 | [**AppImage**](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [**tar.gz**](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | Faka [amathuluzi edeskithophu](../linux.md), khipha amafayela bese usebenzisa `./opensky`. Ukuqalisa i-AppImage (`chmod +x AstraDesk-0.6.2-linux-x64.AppImage && ./AstraDesk-0.6.2-linux-x64.AppImage`). |
 
 Amaphakheji e-Mac ne-Windows asayiniwe. I-Apple iqinisekise uhlelo lwe-Mac nesithombe sediski. I-X11 isebenzisa `xdotool`. Ku-Omarchy, landela umhlahlandlela we-Hyprland ukuze ibha intante futhi usethe izinqamuleli. Ukwesekwa kwe-Hyprland kusekuhlolweni futhi kudinga isikrini esisodwa esisebenzayo.
 
@@ -60,13 +60,13 @@ Cindezela **Stop** kubha noma kuthreyi ukuze uqede ukusakaza ngaphambi kokuthayi
 
 Embukisweni i-Opensky ithole ikhamera ephinki i-Instax Mini 13 e-JB Hi-Fi, yavula izibuyekezo, yayifaka kubhasikidi lapho icelwa. Umsebenzi we-Linux nge-GPT-6.3 Astra nange-**Fast** uthathe imizuzwana engu-73. Izikhawu zisikiwe, kwafakwa ukulandisa nomculo.
 
-[![Ukuthenga ngezwi · 33 s](../demo/shopping-preview.jpg)](https://anilkumara9.github.io/astradesk/#demo)
+[![Ukuthenga ngezwi · 33 s](../demo/shopping-preview.jpg)](https://Akshu1245.github.io/astradesk/#demo)
 
-[**Ukuthenga ngezwi · 33 s**](https://anilkumara9.github.io/astradesk/#demo) · [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
+[**Ukuthenga ngezwi · 33 s**](https://Akshu1245.github.io/astradesk/#demo) · [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
 
-[![3:40 · 2048 → LibreOffice → Excalidraw → isithombe sangemuva esisha](../demo/stargazing-preview.jpg)](https://anilkumara9.github.io/astradesk/#stargazing)
+[![3:40 · 2048 → LibreOffice → Excalidraw → isithombe sangemuva esisha](../demo/stargazing-preview.jpg)](https://Akshu1245.github.io/astradesk/#stargazing)
 
-[**3:40 · 2048 → LibreOffice → Excalidraw → isithombe sangemuva esisha**](https://anilkumara9.github.io/astradesk/#stargazing)
+[**3:40 · 2048 → LibreOffice → Excalidraw → isithombe sangemuva esisha**](https://Akshu1245.github.io/astradesk/#stargazing)
 
 ### Amawindi e-Opensky
 

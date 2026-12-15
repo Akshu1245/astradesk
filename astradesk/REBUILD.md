@@ -1,18 +1,21 @@
 # AstraDesk rebuild — what changed and how it was verified
 
+**Current state (16 Dec 2026):** AstraDesk 0.6.3, local head `690a41e`. Robot-head character (square, `robot-heads` vendored, MIT), pill-only bar (conversation lives in the Listening pill only, nothing below it), Skydive-style orb + pill + black agent cursor, live stream, provider fallback, privacy mode, macros, dual-theme OCR, history + cost cap. **263 tests pass, 0 fail.** Install: `npm install` (`node_modules/` is not in the repo) then `npm start`; build: `npm run pack`. No Skydive parity claimed — see the honest comparison below. Home: https://github.com/Akshu1245/astradesk
+
 Source: OpenSky v0.6.3 (MIT, saadkamal/opensky), cloned at `source/` (HEAD `4bed6b4`).
-Rebuilt tree: `rebuilt/` — same files plus the changes below. Pushed to
-https://github.com/anilkumara9/opensky (commit `733d381`, 140 tests);
-the Skydive-beating features below were pushed as a second commit
-(`070a121`). The beat-Skydive round 2 commit (`83ff077`) is ready locally
-but NOT pushed — the GitHub token was revoked. The new home for this
-renamed build is https://github.com/anilkumara9/astradesk (repo not yet
-created). All paths below are relative to `rebuilt/` unless stated.
+Rebuilt tree: `rebuilt/` — same files plus the changes below. Earlier commits
+`733d381` and `070a121` were pushed to anilkumara9/opensky; the full history
+now lives at https://github.com/Akshu1245/astradesk. All paths below are
+relative to `rebuilt/` unless stated.
+
+## Pill-only bar (latest, commit `690a41e`)
+
+Conversation lives in the Listening pill only, like Skydive on Mac: robot head + one-line pale blue pill + black stop button, nothing below the bar. Pill shows Listening / Thinking / the current utterance or task (48 chars + ellipsis), click to expand to full text and recent exchange, click again to collapse. Typing happens inside the pill. Privacy mode is a lock in the pill, no box below. Window height 94 → 216.
 
 ## AstraDesk rename + premium UI (this round)
 
 **New name: AstraDesk** — Astra (stars) + Desk (desktop). Checked before
-renaming: `anilkumara9/astradesk` returns 404 (free under that account);
+renaming: `Akshu1245/astradesk` returns 404 (free under that account);
 only 13 repos globally are named `astradesk` on GitHub search, vs
 SkyForge 419, Zephyr 13,916, Aether 27,199. Backups if boss rejects it:
 OrbitMind (33 global), NovaDesk (167).
@@ -28,7 +31,7 @@ OrbitMind (33 global), NovaDesk (167).
   `packaging/omarchy/astradesk.lua` (file renamed), `docs/*` including
   `docs/inside-astradesk/` (directory renamed) and `docs/index.html`
   metadata. GitHub/update URLs now point to
-  `anilkumara9/astradesk` (repo not yet created).
+  `Akshu1245/astradesk` (repo not yet created).
 - Env vars renamed `OPENSKY_*` → `ASTRADESK_*`, with a deprecated
   fallback: new `app/env.js` (`envValue`) reads `ASTRADESK_` first, then
   `OPENSKY_`, so existing setups keep working. Wired into
@@ -42,8 +45,8 @@ OrbitMind (33 global), NovaDesk (167).
 - Translated READMEs (`docs/languages/*`, 75 files): prose NOT
   retranslated. Only mechanical links updated so tests and links stay
   true: Omarchy file path, download URLs (now
-  `anilkumara9/astradesk` + `AstraDesk-` artifacts), demo preview links
-  (`anilkumara9.github.io/astradesk/#demo`, `#stargazing`).
+  `Akshu1245/astradesk` + `AstraDesk-` artifacts), demo preview links
+  (`Akshu1245.github.io/astradesk/#demo`, `#stargazing`).
 - Intentionally NOT renamed, with reasons: `LICENSE` (upstream
   copyright "Saad Kamal and Opensky contributors"); `docs/benchmarks/*`
   (measurement data); `docs/demo/*` media files (upstream demo
@@ -106,9 +109,9 @@ purple/cyan, one solid accent (`#1765e8`, hover `#1459cc`).
 
 Commit ready locally, NOT pushed: the GitHub token was revoked after
 the last push, and no valid token was supplied for this job. The new
-repo `anilkumara9/astradesk` does not exist yet — it needs creating
+repo `Akshu1245/astradesk` does not exist yet — it needs creating
 (with a fresh repo-scope token) before this commit can land. Nothing
-was pushed to `anilkumara9/opensky` (remote still `070a121`) or to
+was pushed to `Akshu1245/opensky` (remote still `070a121`) or to
 Akshu1245.
 
 ## UI audit fix + Alfred conversation view (this round)
@@ -247,8 +250,8 @@ CSS/JS and credited here and in `assets/alfred.svg`:
 ### Push status (this round)
 
 Commit ready locally, NOT pushed: no valid token, and
-`anilkumara9/astradesk` does not exist yet. Nothing was pushed to
-`anilkumara9/opensky` or Akshu1245.
+`Akshu1245/astradesk` does not exist yet. Nothing was pushed to
+`Akshu1245/opensky` or Akshu1245.
 
 ## Known-issue fixes (each re-verified in source first)
 
@@ -1038,7 +1041,7 @@ event retires the button in the bar.
   after a successful `act()`), so a session of only failures shows 0
   history entries. The dashboard safety-block counter still counts
   blocks.
-- Push still blocked: `anilkumara9/astradesk` does not exist yet and
+- Push still blocked: `Akshu1245/astradesk` does not exist yet and
   there is no valid token. Commit locally only.
 
 ## UI-final check (16 Dec 2026) — check the UI, fix all the issues
@@ -1116,7 +1119,7 @@ Still not perfect (updated): speaking face never triggers (no
 spoken replies) — honest, not faked; failed local steps record
 nothing in history; live stream fps not re-measured this round
 (round 3's 7.8–10.0 fps stands, not claimed as current); push
-still blocked — `anilkumara9/astradesk` does not exist yet and
+still blocked — `Akshu1245/astradesk` does not exist yet and
 there is no valid token.
 - The bar head showing idle while a teach/safety confirm was pending,
   and the thinking screenshot staging the pill idle: both fixed in
@@ -1126,7 +1129,7 @@ there is no valid token.
   after a successful `act()`), so a session of only failures shows 0
   history entries. The dashboard safety-block counter still counts
   blocks.
-- Push still blocked: `anilkumara9/astradesk` does not exist yet and
+- Push still blocked: `Akshu1245/astradesk` does not exist yet and
   there is no valid token. Commit locally only.
 
 ## Pill-only bar (16 Dec 2026) — conversation lives in the pill, nothing below it
@@ -1219,5 +1222,5 @@ nothing in history; live stream fps not re-measured this round
 (round 3's 7.8–10.0 fps stands, not claimed as current); the
 "Sharing mic + screen" i18n string is now unused (the pill says
 "Listening" while voice is on) and was left in the locale files;
-push still blocked — `anilkumara9/astradesk` does not exist yet and
+push still blocked — `Akshu1245/astradesk` does not exist yet and
 there is no valid token.

@@ -12,15 +12,15 @@
 
 ## Изтегляне и инсталиране
 
-**macOS / Linux** · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/SHA256SUMS)
+**macOS / Linux** · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/SHA256SUMS)
 
-**Windows** · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Компилиране от изходния код](#build-from-source)
+**Windows** · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Компилиране от изходния код](#build-from-source)
 
 | Платформа | Изтегляне | Инсталация |
 | --- | --- | --- |
-| macOS · Apple Silicon | [DMG](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | На Mac отворете DMG файла и плъзнете Opensky в **Applications**. |
-| Windows · x64 | [Setup.exe](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | В Windows стартирайте `Setup.exe`. За портативния ZIP, извадете цялата папка и стартирайте `Opensky.exe`. |
-| Linux · x64 | [AppImage](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | **AppImage** — `chmod +x AstraDesk-0.6.2-linux-x64.AppImage` → `./AstraDesk-0.6.2-linux-x64.AppImage`. **tar.gz** — Под Linux инсталирайте нужните инструменти, разархивирайте файла и изпълнете `./opensky`. [Линукс ръководство](../linux.md) |
+| macOS · Apple Silicon | [DMG](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | На Mac отворете DMG файла и плъзнете Opensky в **Applications**. |
+| Windows · x64 | [Setup.exe](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | В Windows стартирайте `Setup.exe`. За портативния ZIP, извадете цялата папка и стартирайте `Opensky.exe`. |
+| Linux · x64 | [AppImage](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | **AppImage** — `chmod +x AstraDesk-0.6.2-linux-x64.AppImage` → `./AstraDesk-0.6.2-linux-x64.AppImage`. **tar.gz** — Под Linux инсталирайте нужните инструменти, разархивирайте файла и изпълнете `./opensky`. [Линукс ръководство](../linux.md) |
 
 **Windows 0.6.3** · [Settings → Preferences → Pointer tolerance → Controller](../commands.md#gamepads-and-pointer-drift)
 
@@ -30,13 +30,13 @@
 
 ## Демонстрация
 
-[![Opensky пазаруване по глас на Linux](../demo/shopping-preview.jpg)](https://anilkumara9.github.io/astradesk/#demo)
+[![Opensky пазаруване по глас на Linux](../demo/shopping-preview.jpg)](https://Akshu1245.github.io/astradesk/#demo)
 
-В демонстрацията Opensky намира розов Instax Mini 13 в JB Hi-Fi, отваря отзив и добавя фотоапарата в количката при поискване. Записът е от Linux с ChatGPT и GPT-6.3 Astra в режим Fast. Изпълнението отне 73 секунди. В 33-секундния клип паузите са изрязани и са добавени синтезиран глас и музика. [Гледайте със субтитри](https://anilkumara9.github.io/astradesk/#demo) · [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
+В демонстрацията Opensky намира розов Instax Mini 13 в JB Hi-Fi, отваря отзив и добавя фотоапарата в количката при поискване. Записът е от Linux с ChatGPT и GPT-6.3 Astra в режим Fast. Изпълнението отне 73 секунди. В 33-секундния клип паузите са изрязани и са добавени синтезиран глас и музика. [Гледайте със субтитри](https://Akshu1245.github.io/astradesk/#demo) · [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
 
-[![Втора демонстрация · 3:40 · 2048 → LibreOffice → Excalidraw → тапет](../demo/stargazing-preview.jpg)](https://anilkumara9.github.io/astradesk/#stargazing)
+[![Втора демонстрация · 3:40 · 2048 → LibreOffice → Excalidraw → тапет](../demo/stargazing-preview.jpg)](https://Akshu1245.github.io/astradesk/#stargazing)
 
-[Втора демонстрация · 3:40 · 2048 → LibreOffice → Excalidraw → тапет](https://anilkumara9.github.io/astradesk/#stargazing)
+[Втора демонстрация · 3:40 · 2048 → LibreOffice → Excalidraw → тапет](https://Akshu1245.github.io/astradesk/#stargazing)
 
 ## Първо стартиране
 

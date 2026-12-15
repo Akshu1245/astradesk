@@ -90,7 +90,7 @@ function fixture(answers, overrides = {}) {
     request: async (url) => {
       assert.match(
         url,
-        /^https:\/\/api.github.com\/repos\/anilkumara9\/astradesk\/releases\?/,
+        /^https:\/\/api.github.com\/repos\/Akshu1245\/astradesk\/releases\?/,
       );
       return Response.json([mac]);
     },
@@ -116,7 +116,7 @@ test("download and restart are separate user choices", async () => {
   assert.equal(engine.autoDownload, false);
   assert.ok(
     events.includes(
-      "https://github.com/anilkumara9/astradesk/releases/download/v0.10.1/",
+      "https://github.com/Akshu1245/astradesk/releases/download/v0.10.1/",
     ),
   );
   assert.ok(!events.includes("install"));
@@ -145,7 +145,7 @@ test("a source build only opens the official release page", async () => {
   await client.check();
   assert.equal(
     target,
-    "https://github.com/anilkumara9/astradesk/releases/tag/v0.10.1",
+    "https://github.com/Akshu1245/astradesk/releases/tag/v0.10.1",
   );
   assert.deepEqual(events, ["View release"]);
 });

@@ -10,14 +10,14 @@ Manokatra rindranasa, manindry bokotra ary manoratra amin’ny macOS, Windows sy
 
 ## Fampidinana
 
-- macOS / Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/SHA256SUMS) · [Linux / Omarchy](../linux.md)
-- Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/SHA256SUMS)
+- macOS / Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/SHA256SUMS) · [Linux / Omarchy](../linux.md)
+- Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/SHA256SUMS)
 
 | Rafitra | Fampidinana | Fametrahana |
 | --- | --- | --- |
-| macOS · Apple Silicon · 0.6.2 | [**DMG**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | Sokafy ny DMG ary tariho mankany amin’ny **Applications** ny Opensky. |
-| Windows · x64 · 0.6.3 | [**EXE**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | Alefaso `Setup.exe`. Raha ZIP no ampiasaina, vahao ny lahatahiry manontolo ary sokafy `Opensky.exe`. |
-| Linux · x64 · 0.6.2 | [**AppImage**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [**tar.gz**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | Apetraho ny [fitaovana ho an’ny birao](../linux.md), vahao ny tahiry ary alefaso `./opensky`. Raha hampandeha ny AppImage (`chmod +x AstraDesk-0.6.2-linux-x64.AppImage && ./AstraDesk-0.6.2-linux-x64.AppImage`). |
+| macOS · Apple Silicon · 0.6.2 | [**DMG**](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | Sokafy ny DMG ary tariho mankany amin’ny **Applications** ny Opensky. |
+| Windows · x64 · 0.6.3 | [**EXE**](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | Alefaso `Setup.exe`. Raha ZIP no ampiasaina, vahao ny lahatahiry manontolo ary sokafy `Opensky.exe`. |
+| Linux · x64 · 0.6.2 | [**AppImage**](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [**tar.gz**](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | Apetraho ny [fitaovana ho an’ny birao](../linux.md), vahao ny tahiry ary alefaso `./opensky`. Raha hampandeha ny AppImage (`chmod +x AstraDesk-0.6.2-linux-x64.AppImage && ./AstraDesk-0.6.2-linux-x64.AppImage`). |
 
 Voasonia ny fonosana Mac sy Windows. Nohamarinin’i Apple ny rindranasa Mac sy ny sarin’ny kapila. Ny X11 mampiasa `xdotool`. Ho an’ny Omarchy, araho ny torolalana Hyprland hampitsingevana ny bara sy hametrahana hitsin-dàlana. Andrana ny fanohanana Hyprland ary mitaky seho iray miasa.
 
@@ -60,13 +60,13 @@ Tsindrio **Stop** eo amin’ny bara na faritry ny fampandrenesana hampitsahatra 
 
 Tao amin’ny lahatsary, nahita Instax Mini 13 mavokely tao amin’ny JB Hi-Fi i Opensky, nanokatra hevitra avy amin’ny mpividy, ary nampiditra azy tao anaty harona rehefa nangatahina. Naharitra 73 segondra ny fitsapana Linux tamin’ny GPT-6.3 Astra sy **Fast**. Nofohezina ny fiandrasana ary nampiana feo sy mozika.
 
-[![Miantsena amin’ny feo · 33 s](../demo/shopping-preview.jpg)](https://anilkumara9.github.io/astradesk/#demo)
+[![Miantsena amin’ny feo · 33 s](../demo/shopping-preview.jpg)](https://Akshu1245.github.io/astradesk/#demo)
 
-[**Miantsena amin’ny feo · 33 s**](https://anilkumara9.github.io/astradesk/#demo) · [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
+[**Miantsena amin’ny feo · 33 s**](https://Akshu1245.github.io/astradesk/#demo) · [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
 
-[![3:40 · 2048 → LibreOffice → Excalidraw → sary afara vaovao](../demo/stargazing-preview.jpg)](https://anilkumara9.github.io/astradesk/#stargazing)
+[![3:40 · 2048 → LibreOffice → Excalidraw → sary afara vaovao](../demo/stargazing-preview.jpg)](https://Akshu1245.github.io/astradesk/#stargazing)
 
-[**3:40 · 2048 → LibreOffice → Excalidraw → sary afara vaovao**](https://anilkumara9.github.io/astradesk/#stargazing)
+[**3:40 · 2048 → LibreOffice → Excalidraw → sary afara vaovao**](https://Akshu1245.github.io/astradesk/#stargazing)
 
 ### Ny varavarankelin’i Opensky
 

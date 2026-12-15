@@ -1,12 +1,12 @@
 > **Powerful rebuild** — based on [saadkamal/opensky](https://github.com/saadkamal/opensky) v0.6.3 (MIT), renamed and rebuilt as AstraDesk. All known issues fixed plus provider fallback, offline-first privacy mode, macros, dual-theme OCR with re-verify, session history + daily cost cap, and fuzzy local commands. New in this round: live screen stream, start-while-talking, overlay annotations + teach mode, a real-time safety guard on every batch, planner + verifier loop, task memory, mouse speed, a speed dashboard with measured local latencies, and a robot-head character (square, AstraDesk colours) as the visible agent in place of the flower orb. Cross-platform (macOS + Windows + Linux), no paywall, no weekly usage cap. We do not claim GPT-6-level intelligence — see the honest Skydive comparison in [REBUILD.md](REBUILD.md).
 
 <p align="center">
-  <a href="https://anilkumara9.github.io/astradesk/"><img src="docs/banner.png" width="100%" alt="AstraDesk — Your desktop, by voice or text."></a>
+  <a href="https://Akshu1245.github.io/astradesk/"><img src="docs/banner.png" width="100%" alt="AstraDesk — Your desktop, by voice or text."></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/anilkumara9/astradesk/actions/workflows/ci.yml"><img alt="Build and test" src="https://github.com/anilkumara9/astradesk/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/anilkumara9/astradesk/releases"><img alt="GitHub release" src="https://img.shields.io/github/v/release/anilkumara9/astradesk?include_prereleases&amp;color=2768ed&amp;label=download"></a>
+  <a href="https://github.com/Akshu1245/astradesk/actions/workflows/ci.yml"><img alt="Build and test" src="https://github.com/Akshu1245/astradesk/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/Akshu1245/astradesk/releases"><img alt="GitHub release" src="https://img.shields.io/github/v/release/Akshu1245/astradesk?include_prereleases&amp;color=2768ed&amp;label=download"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-1767d6"></a>
   <a href="docs/linux.md"><img alt="Omarchy setup" src="https://img.shields.io/badge/Omarchy-Hyprland-165d74"></a>
 </p>
@@ -28,12 +28,12 @@
 
 <p align="center">
   <a href="#download">Download</a> ·
-  <a href="https://anilkumara9.github.io/astradesk/#demo">Shopping demo</a> ·
-  <a href="https://anilkumara9.github.io/astradesk/#stargazing">Desktop demo</a> ·
+  <a href="https://Akshu1245.github.io/astradesk/#demo">Shopping demo</a> ·
+  <a href="https://Akshu1245.github.io/astradesk/#stargazing">Desktop demo</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#inside-astradesk">Screenshots</a> ·
   <a href="#how-fast-is-it">Latency</a> ·
-  <a href="https://anilkumara9.github.io/astradesk/inside-astradesk/">Engineering blog</a> ·
+  <a href="https://Akshu1245.github.io/astradesk/inside-astradesk/">Engineering blog</a> ·
   <a href="#choose-a-connection">Models</a> ·
   <a href="#what-does-it-cost">Costs</a> ·
   <a href="docs/linux.md">Omarchy</a> ·
@@ -52,13 +52,13 @@ I built AstraDesk with **[GPT-6.3 Astra](https://developers.openai.com/api/docs/
 
 ## Download
 
-[Mac and Linux 0.6.2](https://github.com/anilkumara9/astradesk/releases/tag/v0.6.2) · [Mac and Linux SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/SHA256SUMS) · [Windows 0.6.3](https://github.com/anilkumara9/astradesk/releases/tag/v0.6.3) · [Windows SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Build from source](#build-from-source)
+[Mac and Linux 0.6.2](https://github.com/Akshu1245/astradesk/releases/tag/v0.6.2) · [Mac and Linux SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/SHA256SUMS) · [Windows 0.6.3](https://github.com/Akshu1245/astradesk/releases/tag/v0.6.3) · [Windows SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Build from source](#build-from-source)
 
 | Desktop               | Download                                                                                                                                                                                                                                   | First launch                                                                                                               |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| macOS · Apple Silicon | [**Mac installer (.dmg)**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip)       | Open the DMG and drag AstraDesk to Applications.                                                                           |
-| Windows · x64         | [**Windows installer (.exe)**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | Run Setup. For the ZIP, extract the whole folder and open `AstraDesk.exe`.                                                 |
-| Linux · x64           | [**AppImage**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz)        | Install the [desktop tools](docs/linux.md) and make the AppImage executable. For tar.gz, extract it and run `./astradesk`. |
+| macOS · Apple Silicon | [**Mac installer (.dmg)**](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip)       | Open the DMG and drag AstraDesk to Applications.                                                                           |
+| Windows · x64         | [**Windows installer (.exe)**](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | Run Setup. For the ZIP, extract the whole folder and open `AstraDesk.exe`.                                                 |
+| Linux · x64           | [**AppImage**](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz)        | Install the [desktop tools](docs/linux.md) and make the AppImage executable. For tar.gz, extract it and run `./astradesk`. |
 
 We signed the Mac and Windows downloads. Apple notarized the Mac app and disk image.
 
@@ -76,9 +76,9 @@ Keep the AppImage in a folder you can write to. The Linux archive and source bui
 
 I asked AstraDesk to find a pink Instax Mini 13 at JB Hi-Fi. Then I asked, **“Can you pull up the reviews?”** It opened the review, added the camera to my cart when I asked and stopped there.
 
-[![Watch the 33-second AstraDesk demo of shopping by voice on Linux](docs/demo/shopping-preview.jpg)](https://anilkumara9.github.io/astradesk/#demo)
+[![Watch the 33-second AstraDesk demo of shopping by voice on Linux](docs/demo/shopping-preview.jpg)](https://Akshu1245.github.io/astradesk/#demo)
 
-[**Watch with captions · 33 seconds**](https://anilkumara9.github.io/astradesk/#demo) · [Download the MP4](https://anilkumara9.github.io/astradesk/demo/shopping.mp4) · [Latency tests](#how-fast-is-it)
+[**Watch with captions · 33 seconds**](https://Akshu1245.github.io/astradesk/#demo) · [Download the MP4](https://Akshu1245.github.io/astradesk/demo/shopping.mp4) · [Latency tests](#how-fast-is-it)
 
 I recorded this on Linux with ChatGPT and GPT-6.3 Astra in Fast mode. The run took 73 seconds. I trimmed the pauses and added a generated voiceover and music.
 
@@ -86,9 +86,9 @@ I recorded this on Linux with ChatGPT and GPT-6.3 Astra in Fast mode. The run to
 
 **“Hey AstraDesk, can you open Chrome?”** I play a few moves, hand over the game, then ask AstraDesk to put a screenshot of the board beside a poem in LibreOffice. We plan a night of stargazing in Excalidraw and pick a new desktop background from the Webb gallery.
 
-[![Play the 3 minute 40 second AstraDesk desktop demo on Linux](docs/demo/stargazing-preview.jpg)](https://anilkumara9.github.io/astradesk/#stargazing)
+[![Play the 3 minute 40 second AstraDesk desktop demo on Linux](docs/demo/stargazing-preview.jpg)](https://Akshu1245.github.io/astradesk/#stargazing)
 
-[**Watch with captions · 3 min 40 s**](https://anilkumara9.github.io/astradesk/#stargazing) · [MP4](https://anilkumara9.github.io/astradesk/demo/stargazing.mp4) · [How I recorded it and image credits](https://anilkumara9.github.io/astradesk/#recording)
+[**Watch with captions · 3 min 40 s**](https://Akshu1245.github.io/astradesk/#stargazing) · [MP4](https://Akshu1245.github.io/astradesk/demo/stargazing.mp4) · [How I recorded it and image credits](https://Akshu1245.github.io/astradesk/#recording)
 
 I edited together several real Linux runs, shortened the waits and added a voiceover. For unedited timings, see [the latency tests](#how-fast-is-it).
 
@@ -149,7 +149,7 @@ These screenshots show AstraDesk on macOS with sample data. Permission checks va
 
 All 20 warm scrolls went the right way in **262–271 ms**. I used generated speech on an M3 Max. A real microphone, OS input and physical display add work. Finding a button or finishing a task takes a different test.
 
-**[Get the same setup, see how it works and rerun the test →](docs/fast-voice.md)** · [Raw data](docs/benchmarks/README.md) · [Engineering blog](https://anilkumara9.github.io/astradesk/inside-astradesk/)
+**[Get the same setup, see how it works and rerun the test →](docs/fast-voice.md)** · [Raw data](docs/benchmarks/README.md) · [Engineering blog](https://Akshu1245.github.io/astradesk/inside-astradesk/)
 
 ### Which setup should I use?
 
@@ -271,7 +271,7 @@ I ran `label` 20 times on an Apple Silicon Mac with the bar already open. The me
 Use Node.js 24 and npm. On Linux, install the [desktop tools](docs/linux.md) first.
 
 ```sh
-git clone https://github.com/anilkumara9/astradesk.git
+git clone https://github.com/Akshu1245/astradesk.git
 cd astradesk
 npm ci
 npm start
@@ -288,7 +288,7 @@ npm start
 | `npm run dist`                 | Build installers and archives for your platform.                                                                                        |
 | `npm run test:local -- ollama` | [Test a local model](docs/latency.md#local-models) on the sample screenshots.                                                           |
 
-If you try AstraDesk on a new desktop, I’d love to hear which shortcuts worked and whether the clicks landed where you expected. [Report a bug](https://github.com/anilkumara9/astradesk/issues/new?template=bug.yml) or [find your way around the code](CONTRIBUTING.md).
+If you try AstraDesk on a new desktop, I’d love to hear which shortcuts worked and whether the clicks landed where you expected. [Report a bug](https://github.com/Akshu1245/astradesk/issues/new?template=bug.yml) or [find your way around the code](CONTRIBUTING.md).
 
 ## License
 

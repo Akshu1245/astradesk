@@ -17,7 +17,7 @@ For the tray icon, your desktop needs a status notifier host. To save an API key
 
 ## 2. Install AstraDesk
 
-Download the Linux x64 AppImage or tar.gz archive and `SHA256SUMS` from [AstraDesk 0.6.2](https://github.com/anilkumara9/astradesk/releases/tag/v0.6.2). From your downloads folder, verify the file you downloaded.
+Download the Linux x64 AppImage or tar.gz archive and `SHA256SUMS` from [AstraDesk 0.6.2](https://github.com/Akshu1245/astradesk/releases/tag/v0.6.2). From your downloads folder, verify the file you downloaded.
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS

@@ -1,6 +1,6 @@
 # Contributing to AstraDesk
 
-If a click lands a few pixels off on your display or AstraDesk cuts you off mid-sentence, I’d like to hear about it. A [bug report](https://github.com/anilkumara9/astradesk/issues/new?template=bug.yml) with a command I can try is a good place to start.
+If a click lands a few pixels off on your display or AstraDesk cuts you off mid-sentence, I’d like to hear about it. A [bug report](https://github.com/Akshu1245/astradesk/issues/new?template=bug.yml) with a command I can try is a good place to start.
 
 ## Run a local copy
 

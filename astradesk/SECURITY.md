@@ -1,6 +1,6 @@
 # Security and privacy
 
-[Report a vulnerability privately on GitHub](https://github.com/anilkumara9/astradesk/security/advisories/new). Include the version, your desktop setup, steps to reproduce the problem with sample data and the likely impact. Keep keys, recordings, personal screenshots and exploit details out of public issues. Security fixes target the latest release.
+[Report a vulnerability privately on GitHub](https://github.com/Akshu1245/astradesk/security/advisories/new). Include the version, your desktop setup, steps to reproduce the problem with sample data and the likely impact. Keep keys, recordings, personal screenshots and exploit details out of public issues. Security fixes target the latest release.
 
 ## Before you let AstraDesk act
 

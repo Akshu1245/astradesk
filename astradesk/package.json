@@ -37,7 +37,7 @@
     "npmRebuild": false,
     "publish": {
       "provider": "generic",
-      "url": "https://github.com/anilkumara9/astradesk/releases/latest/download/",
+      "url": "https://github.com/Akshu1245/astradesk/releases/latest/download/",
       "publisherName": [
         "Monstar Lab Pte Ltd"
       ]
@@ -132,11 +132,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/anilkumara9/astradesk.git"
+    "url": "git+https://github.com/Akshu1245/astradesk.git"
   },
-  "homepage": "https://github.com/anilkumara9/astradesk",
+  "homepage": "https://github.com/Akshu1245/astradesk",
   "bugs": {
-    "url": "https://github.com/anilkumara9/astradesk/issues"
+    "url": "https://github.com/Akshu1245/astradesk/issues"
   },
   "engines": {
     "node": ">=22.13.0"
