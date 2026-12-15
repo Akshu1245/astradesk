@@ -1,6 +1,79 @@
 const $ = (id) => document.getElementById(id);
 const input = $("prompt");
 const defaultPrompt = input.placeholder;
+// Orb + pill (round 3): the orb is the primary presence. Orb mode is the
+// default: the command row collapses away and the orb + pill are the
+// whole window. Clicking the orb (or the shortcut focusing the input)
+// expands the command row. PILL_MAX_CHARS mirrors app/orb.js.
+const PILL_MAX_CHARS = 48;
+let pillFullText = "";
+let orbTask = "";
+let submitAt = 0;
+let latency = { overlay: null, label: null, fps: null };
+document.body.classList.add("orb-mode");
+function setOrb(state) {
+  $("orb").dataset.state = state;
+}
+function setPill(text, state) {
+  const full = String(text || "").trim();
+  pillFullText = full;
+  const short =
+    full.length > PILL_MAX_CHARS
+      ? full.slice(0, PILL_MAX_CHARS - 1).trimEnd() + "…"
+      : full;
+  $("pillText").textContent = short || "AstraDesk ready";
+  $("pillText").title = full;
+  $("pillFull").hidden = true;
+  if (state) setOrb(state);
+}
+function expandCommand() {
+  document.body.classList.remove("orb-mode");
+  input.focus();
+}
+function collapseCommand() {
+  if ($("settings").hidden && !input.value.trim())
+    document.body.classList.add("orb-mode");
+}
+$("orb").onclick = expandCommand;
+$("taskPill").onclick = () => {
+  // Long task text truncates in the pill AND expands here to the full
+  // text — never silently cut off with no way to see it.
+  if (pillFullText.length > PILL_MAX_CHARS) {
+    const full = $("pillFull");
+    full.textContent = pillFullText;
+    full.hidden = !full.hidden;
+  }
+};
+$("pillStop").onclick = (e) => {
+  e.stopPropagation();
+  sky.send("stop");
+};
+$("pillGear").onclick = () => openSettings();
+function renderLatency() {
+  const parts = [];
+  if (latency.overlay != null)
+    parts.push("overlay " + Math.round(latency.overlay) + "ms");
+  if (latency.fps != null) parts.push(Math.round(latency.fps) + "fps");
+  $("pillLatency").textContent = parts.join(" · ");
+}
+async function refreshSelfCheck() {
+  const list = $("selfCheckList");
+  if (!list) return;
+  list.textContent = "Checking…";
+  try {
+    const rows = await sky.invoke("selfCheck");
+    list.replaceChildren();
+    for (const row of rows) {
+      const p = document.createElement("p");
+      p.className = row.ok ? "ok" : "missing";
+      p.textContent = (row.ok ? "✓ " : "✗ ") + row.name + " — " + row.detail;
+      list.append(p);
+    }
+  } catch (e) {
+    list.textContent = "Check failed: " + cleanErrorMessage(e);
+  }
+}
+$("runSelfCheck").onclick = refreshSelfCheck;
 let wording;
 function applyLanguage(settings) {
   const entry = settings.languages.find((l) => l.id === settings.language);
@@ -36,6 +109,13 @@ function refresh() {
       : tr("Start voice");
   $("go").setAttribute("aria-label", $("go").title);
   $("stop").hidden = !busy && !voice;
+  $("pillStop").hidden = !busy && !voice;
+  // The orb mirrors the real state: listening / thinking / working / idle.
+  setOrb(
+    voice ? "listening" : busy ? "thinking" : orbTask ? "working" : "idle",
+  );
+  if (voice) setPill("Listening", "listening");
+  else if (busy && orbTask) setPill(orbTask);
   $("state").textContent = voice
     ? prefs?.liveModels?.[prefs.provider] || prefs?.provider === "minicpm"
       ? tr("Sharing mic + screen")
@@ -54,6 +134,25 @@ function status(text) {
   $("thinking").hidden = true;
   $("response").hidden = !text;
   if (!text) $("userBubble").hidden = true;
+  // Submit-to-overlay latency: time from the command submit to the
+  // first status the main process sends back. Real, measured here.
+  if (submitAt && text) {
+    latency.overlay = performance.now() - submitAt;
+    submitAt = 0;
+    sky.send("latency", { kind: "overlay", ms: latency.overlay });
+    renderLatency();
+  }
+  // The pill shows the live status line, not a stale task.
+  if (!text) {
+    orbTask = "";
+    setPill("AstraDesk ready", "idle");
+    collapseCommand();
+  } else if (text === "Listening…") setPill("Listening", "listening");
+  else if (/…$/.test(text) && (busy || voice)) setPill(text, "working");
+  else {
+    setPill("AstraDesk ready", "idle");
+    collapseCommand();
+  }
   $("answer").textContent =
     wording && text === "Listening…"
       ? wording.listening + "…"
@@ -102,6 +201,8 @@ function reset() {
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
   voice = busy = false;
+  orbTask = "";
+  setPill("AstraDesk ready", "idle");
   refresh();
 }
 async function startVoice(automatic) {
@@ -140,8 +241,12 @@ $("command").onsubmit = async (e) => {
   if (!$("settings").hidden) return;
   if (input.value.trim()) {
     // Conversation view: the command appears as a grey user bubble and
-    // Alfred starts thinking until the first reply arrives.
+    // Alfred starts thinking until the first reply arrives. The pill
+    // shows the live task; the orb goes to working.
     const text = input.value.trim();
+    orbTask = text;
+    submitAt = performance.now();
+    setPill(text, "working");
     $("userBubble").textContent = text;
     $("userBubble").hidden = false;
     $("answer").textContent = "";
@@ -264,6 +369,7 @@ sky.on("ui", async (name, data) => {
       displayModel(prefs.provider, data);
       break;
     case "focus":
+      expandCommand();
       input.focus();
       break;
     case "status":
@@ -284,12 +390,19 @@ sky.on("ui", async (name, data) => {
       if (busy && !$("answer").textContent.trim()) {
         $("response").hidden = false;
         $("thinking").hidden = false;
+        setOrb("thinking");
       } else if (!busy) {
         $("thinking").hidden = true;
+        orbTask = "";
+        setPill("AstraDesk ready", "idle");
       }
       break;
     case "reset":
       reset();
+      break;
+    case "stream":
+      latency.fps = data.fps;
+      renderLatency();
       break;
     case "release":
       release();
@@ -306,20 +419,6 @@ sky.on("ui", async (name, data) => {
   }
 });
 
-// Alfred's eyes glance around, like Dots 10: a random look every
-// 1.2–2.8s, centre 25% of the time. Blink is pure CSS. Both stop under
-// prefers-reduced-motion (the CSS kills the blink; this skips glances).
-if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  const glanceEl = document.querySelector(".alfred-glance");
-  if (glanceEl) {
-    const glance = () => {
-      const centre = Math.random() < 0.25;
-      const x = centre ? 0 : (Math.random() * 2 - 1) * 3;
-      const y = centre ? 0 : (Math.random() * 2 - 1) * 2;
-      glanceEl.style.transform = `translate(${x}px, ${y}px)`;
-      setTimeout(glance, 1200 + Math.random() * 1600);
-    };
-    setTimeout(glance, 800);
-  }
-}
+// The orb pointer is a static mark now (no eyes to glance): the
+// dots-10 behaviour lives on in the "Alfred Thinking..." dots.
 input.focus();

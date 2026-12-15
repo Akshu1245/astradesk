@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const MAX_SAMPLES = 200;
-const KINDS = ["frame", "ocr", "action", "provider", "interrupt"];
+const KINDS = ["frame", "ocr", "action", "provider", "interrupt", "overlay"];
 
 function metricsPath(userData) {
   return path.join(userData, "metrics.json");

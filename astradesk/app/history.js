@@ -25,8 +25,9 @@ function loadHistory(userData, read = fs.readFileSync) {
   } catch {}
   return { entries: [], calls: {} };
 }
+const { atomicWriteJson } = require("./atomic");
 function saveHistory(userData, data, write = fs.writeFileSync) {
-  write(historyPath(userData), JSON.stringify(data));
+  atomicWriteJson(historyPath(userData), data, write);
 }
 
 function recordCall(userData, provider, summary, now = new Date(), io = {}) {

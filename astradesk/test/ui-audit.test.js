@@ -110,11 +110,12 @@ test("Alfred: original SVG — amber blob, round glasses, black bowtie", () => {
   assert.match(svg, /<circle cx="64" cy="46" r="11"/);
   assert.match(svg, /M50 76 33 67v18Z/);
   assert.doesNotMatch(svg, /linearGradient|radialGradient/);
-  // Same character inline in the bar, with animated eyes.
+  // The flower orb in the bar: scalloped petals, black pointer inside.
   const html = read("app/bar.html");
-  assert.match(html, /class="alfred"/);
-  assert.match(html, /class="alfred-glance"/);
-  assert.match(html, /class="alfred-eyes"/);
+  assert.match(html, /class="orb-pointer"/);
+  assert.match(html, /<circle cx="60" cy="30" r="17" \/>/);
+  assert.match(html, /fill="#cfe9ff"/);
+  assert.match(html, /fill="#2f7de0"/);
   assert.match(read("app/overlay.js"), /assets\/alfred\.svg/);
   assert.doesNotMatch(read("app/overlay.js"), /1765e8/);
 });
@@ -134,9 +135,10 @@ test("conversation: grey user bubble, white assistant bubble, Alfred thinking", 
   assert.match(css, /@keyframes dots-bounce/);
   assert.match(css, /\.dots i:nth-child\(2\) \{\s*animation-delay: 0\.2s;/);
   assert.match(css, /\.dots i:nth-child\(3\) \{\s*animation-delay: 0\.4s;/);
-  // Alfred motion: hop + blink, transform/opacity only, reduced-motion off.
-  assert.match(css, /@keyframes alfred-hop/);
-  assert.match(css, /@keyframes alfred-blink/);
+  // Orb motion: breathe/shimmer/work, transform/opacity only,
+  // reduced-motion off. The pointer is a static mark (no blink).
+  assert.match(css, /@keyframes orb-breathe/);
+  assert.match(css, /@keyframes orb-shimmer/);
   // Wired: submit shows the user bubble + thinking, a reply hides it.
   assert.match(js, /\$\("userBubble"\)\.textContent = text;/);
   assert.match(js, /\$\("thinking"\)\.hidden = false;/);

@@ -29,8 +29,9 @@ function loadTasks(userData, read = fs.readFileSync) {
   } catch {}
   return { tasks: [], last: null };
 }
+const { atomicWriteJson } = require("./atomic");
 function saveTasks(userData, data, write = fs.writeFileSync) {
-  write(taskPath(userData), JSON.stringify(data));
+  atomicWriteJson(taskPath(userData), data, write);
 }
 
 function rememberTask(userData, request, steps, io = {}) {

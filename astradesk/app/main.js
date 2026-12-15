@@ -104,6 +104,8 @@ const { groundFromWords } = require("./grounding");
 const { focusedWindowRect } = require("./a11y");
 const { isParallelSafe, runStepsParallel } = require("./parallel");
 const { mouseSpeed, framesFor, settleFor } = require("./mouse-speed");
+const { StreamWatchdog, retryOnce } = require("./watchdog");
+const { selfCheck } = require("./selfcheck");
 const { earlyStep } = require("./early");
 const { planRequest, runPlan } = require("./planner");
 const { rememberTask, recallTask, listTasks } = require("./task-memory");
@@ -250,6 +252,18 @@ ipcMain.handle("streamFps", (_, value) => {
 });
 ipcMain.handle("metrics", () => summary(app.getPath("userData")));
 ipcMain.handle("tasks", () => listTasks(app.getPath("userData")));
+// Startup self-check: what is actually available, reported not assumed.
+// Providers come from the real config; tools are probed with `which`.
+ipcMain.handle("selfCheck", async () => {
+  const providers = detectProviders(config, safeStorage);
+  return selfCheck({ providers, platform: process.platform });
+});
+// Latency samples measured in the renderer (submit-to-overlay): real
+// numbers, recorded under the "overlay" kind for the dashboard + pill.
+ipcMain.on("latency", (_, data) => {
+  if (data && typeof data.ms === "number")
+    recordSample(app.getPath("userData"), data.kind || "overlay", data.ms);
+});
 const parseMacroText = (text) => shortcuts.match(text, config.language);
 ipcMain.handle("macros", () => loadMacros(app.getPath("userData")));
 ipcMain.handle("saveMacro", (_, name, lines) =>
@@ -465,6 +479,7 @@ function stop(message = "") {
   shortcuts.reset();
   clearTimeout(idleTimer);
   stopFrameStream();
+  hideCursor();
   cancel();
   live?.close();
   live = null;
@@ -586,6 +601,25 @@ async function media(kind, arg) {
     ui("media", { id, kind, arg });
   });
 }
+// Agent cursor: drive the overlay pointer during real moves. The
+// overlay is mouse-transparent, so the drawn cursor never blocks input;
+// it is the visible record of what AstraDesk is about to do. Screen
+// coordinates equal overlay-window coordinates (full-screen bounds).
+function showCursor(point, label, click = false) {
+  if (overlay.isDestroyed()) return;
+  if (!overlay.isVisible()) overlay.setBounds(primary().bounds);
+  overlay.showInactive();
+  overlay.webContents.send("cursor", {
+    x: point.x,
+    y: point.y,
+    label,
+    click,
+  });
+}
+function hideCursor() {
+  if (!overlay.isDestroyed())
+    overlay.webContents.send("cursor", { hide: true });
+}
 function mark(s) {
   if (!overlay.isVisible()) overlay.setBounds(primary().bounds);
   overlay.showInactive();
@@ -647,12 +681,23 @@ ipcMain.handle("safetyConfirm", async () => {
 // Live screen stream: poll the active capture, forward only changed frames
 // into a cache, and let the provider's frame() call read the freshest
 // changed frame instead of capturing a new screenshot per round.
+// Watchdog: a stream that silently stops is worse than one that fails
+// loudly — the model would keep working from a stale frame. The
+// watchdog restarts a stalled stream (3 restarts max), then aborts with
+// an honest reason. Frame times also give the real sustained fps.
+let streamWatchdog = null;
+let streamWatchTimer = null;
+let frameTimes = [];
 function startFrameStream() {
   if (frameTimer) return;
+  streamWatchdog = new StreamWatchdog();
+  frameTimes = [];
   frameStream = new FrameStream({
     fps: Math.max(1, Math.min(10, Number(config.streamFps) || 2)),
     onFrame: (buffer) => {
       frameCache = { data: buffer.toString("utf8"), at: Date.now() };
+      frameTimes.push(Date.now());
+      streamWatchdog?.tick();
     },
   });
   frameTimer = setInterval(async () => {
@@ -664,7 +709,9 @@ function startFrameStream() {
     if (!active) return;
     const started = performance.now();
     try {
-      const frame = await media("frame");
+      // One transient capture failure is retried once; a second failure
+      // is reported by the watchdog path, never swallowed.
+      const frame = await retryOnce(() => media("frame"));
       if (frame) {
         frameStream.tick(Buffer.from(frame, "utf8"));
         recordSample(
@@ -676,10 +723,30 @@ function startFrameStream() {
     } catch {}
   }, 100);
   frameTimer.unref?.();
+  streamWatchTimer = setInterval(() => {
+    if (!live && !voice) return;
+    const now = Date.now();
+    frameTimes = frameTimes.filter((t) => now - t < 1000);
+    const fps = frameTimes.length;
+    ui("stream", { fps, restarts: streamWatchdog?.restarts || 0 });
+    const verdict = streamWatchdog?.check(now);
+    if (verdict === "restart") {
+      stopFrameStream();
+      startFrameStream();
+      status("Live stream stalled — restarted.");
+    } else if (verdict === "abort") {
+      stopFrameStream();
+      stop("Live stream stopped: no new frames after 3 restarts.");
+    }
+  }, 500);
+  streamWatchTimer.unref?.();
 }
 function stopFrameStream() {
   clearInterval(frameTimer);
   frameTimer = null;
+  clearInterval(streamWatchTimer);
+  streamWatchTimer = null;
+  streamWatchdog = null;
   frameStream = null;
   frameCache = { data: null, at: 0 };
 }
@@ -1022,6 +1089,17 @@ async function act(steps, localOnly = false, opts = {}) {
       if (!overlay.isDestroyed()) overlay.webContents.send("clear");
     }
     if (s.x != null && (a === "move" || pointerInput)) {
+      // The agent cursor shows where AstraDesk is moving and what it is
+      // about to do — the visible record, not a hidden native pointer.
+      const cursorLabel = a.includes("click")
+        ? "Click " + (clickedLabel?.text || s.text || "here")
+        : a === "type"
+          ? "Type"
+          : a === "scroll"
+            ? "Scroll"
+            : a === "press"
+              ? "Press " + (s.text || "")
+              : "";
       const p = {
         x:
           bounds.x +
@@ -1038,6 +1116,7 @@ async function act(steps, localOnly = false, opts = {}) {
           x: Math.round(start.x + ((p.x - start.x) * i) / frames),
           y: Math.round(start.y + ((p.y - start.y) * i) / frames),
         };
+        showCursor(last, cursorLabel);
         await driver.move(
           mac || driver.hypr ? last : screen.dipToScreenPoint(last),
         );
@@ -1064,6 +1143,7 @@ async function act(steps, localOnly = false, opts = {}) {
         a === "right_click" ? "right" : "left",
         a === "double_click" ? 2 : 1,
       );
+      showCursor(last, "", true);
     }
     if (a === "scroll") await driver.scroll(s.dy);
     if (a === "press") {
@@ -1103,6 +1183,7 @@ async function act(steps, localOnly = false, opts = {}) {
     }
   }
   recordSample(app.getPath("userData"), "action", performance.now() - started);
+  hideCursor();
   return result;
 }
 function configured() {

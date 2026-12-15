@@ -11,6 +11,112 @@
   </head>
   <body>
     <main>
+      <!-- Primary presence: the orb + pill, not the settings box.
+           The target: a blue flower orb with the black pointer inside,
+           and a pale blue pill under it. Click the orb (or press the
+           shortcut) to type. -->
+      <section id="orbView" aria-label="AstraDesk">
+        <button
+          id="orb"
+          type="button"
+          title="AstraDesk — click to type a command"
+          aria-label="AstraDesk — click to type a command"
+        >
+          <svg viewBox="0 0 120 120" role="img" aria-label="AstraDesk orb">
+            <defs>
+              <filter id="orbMelt" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="1.6" />
+              </filter>
+              <filter
+                id="orbGloss"
+                x="-40%"
+                y="-40%"
+                width="180%"
+                height="180%"
+              >
+                <feGaussianBlur stdDeviation="4" />
+              </filter>
+            </defs>
+            <g filter="url(#orbMelt)">
+              <g fill="#cfe9ff">
+                <circle cx="60" cy="30" r="17" />
+                <circle cx="79.3" cy="37" r="17" />
+                <circle cx="89.5" cy="54.8" r="17" />
+                <circle cx="86" cy="75" r="17" />
+                <circle cx="70.3" cy="88.2" r="17" />
+                <circle cx="49.7" cy="88.2" r="17" />
+                <circle cx="34" cy="75" r="17" />
+                <circle cx="30.5" cy="54.8" r="17" />
+                <circle cx="40.7" cy="37" r="17" />
+                <circle cx="60" cy="60" r="40" />
+              </g>
+              <g fill="#63a0f2">
+                <circle cx="60" cy="32" r="14" />
+                <circle cx="78" cy="38.6" r="14" />
+                <circle cx="87.6" cy="55.1" r="14" />
+                <circle cx="84.2" cy="74" r="14" />
+                <circle cx="69.6" cy="86.3" r="14" />
+                <circle cx="50.4" cy="86.3" r="14" />
+                <circle cx="35.8" cy="74" r="14" />
+                <circle cx="32.4" cy="55.1" r="14" />
+                <circle cx="42" cy="38.6" r="14" />
+                <circle cx="60" cy="60" r="32" />
+              </g>
+              <circle cx="60" cy="60" r="26" fill="#2f7de0" />
+            </g>
+            <ellipse
+              cx="47"
+              cy="41"
+              rx="17"
+              ry="10"
+              fill="#ffffff"
+              fill-opacity="0.45"
+              filter="url(#orbGloss)"
+              transform="rotate(-25 47 41)"
+            />
+            <g
+              class="orb-pointer"
+              transform="translate(60 60) rotate(90) scale(0.95) translate(-24 -27.5)"
+            >
+              <path
+                d="M7 3 L7 45 L18 34 L24 52 L30 49 L24 31 L41 31 Z"
+                fill="#000000"
+                stroke="#000000"
+                stroke-width="4"
+                stroke-linejoin="round"
+              />
+            </g>
+          </svg>
+        </button>
+        <div id="pillRow">
+          <button
+            id="taskPill"
+            type="button"
+            aria-label="Current task — click to see the full text"
+          >
+            <span id="pillText" role="status">Listening</span>
+            <span id="pillLatency" title="Measured on this computer"></span>
+            <span id="pillStop" class="pill-stop" hidden aria-hidden="true">
+              <svg viewBox="0 0 12 12" aria-hidden="true">
+                <rect x="2.5" y="2.5" width="7" height="7" rx="1.5" />
+              </svg>
+            </span>
+          </button>
+          <button
+            id="pillGear"
+            type="button"
+            title="Settings"
+            aria-label="Settings"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h7m4 0h5M4 17h3m4 0h9" />
+              <circle cx="13" cy="7" r="2.5" />
+              <circle cx="9" cy="17" r="2.5" />
+            </svg>
+          </button>
+        </div>
+        <div id="pillFull" hidden></div>
+      </section>
       <form id="command">
         <img
           src="../assets/icon.svg"
@@ -60,43 +166,8 @@
       <section id="response" hidden>
         <div id="userBubble" class="bubble user" hidden></div>
         <div class="assistant-row">
-          <span class="alfred" role="img" aria-label="Alfred">
-            <svg viewBox="0 0 100 100" aria-hidden="true">
-              <circle cx="50" cy="48" r="38" fill="#f6c945" />
-              <g
-                fill="#ffffff"
-                fill-opacity="0.22"
-                stroke="#161616"
-                stroke-width="3.5"
-              >
-                <circle cx="36" cy="46" r="11" />
-                <circle cx="64" cy="46" r="11" />
-              </g>
-              <path
-                d="M47 46h6M25 46l-11-4M75 46l11-4"
-                fill="none"
-                stroke="#161616"
-                stroke-width="3.5"
-                stroke-linecap="round"
-              />
-              <g class="alfred-glance">
-                <g
-                  class="alfred-eyes"
-                  stroke="#161616"
-                  stroke-width="3"
-                  stroke-linecap="round"
-                >
-                  <path d="M31 46h8" />
-                  <path d="M61 46h8" />
-                </g>
-              </g>
-              <g fill="#161616">
-                <path d="M50 76 33 67v18Z" />
-                <path d="M50 76 67 67v18Z" />
-                <circle cx="50" cy="76" r="4" />
-              </g>
-            </svg>
-          </span>
+          <!-- No Alfred avatar here any more: Alfred lives in the orb
+               above. The assistant bubble stands on its own. -->
           <div class="bubble assistant">
             <div id="thinking" hidden>
               <span>Alfred Thinking...</span>
@@ -432,6 +503,11 @@
             <details id="speedBox">
               <summary>Speed — measured on this computer</summary>
               <div id="speedList">No samples yet. Run a task to measure.</div>
+            </details>
+            <details id="selfCheckBox">
+              <summary>System check</summary>
+              <div id="selfCheckList">Not run yet.</div>
+              <button type="button" id="runSelfCheck">Run check</button>
             </details>
             <p>
               While working, AstraDesk moves to the tray. Use the shortcut to

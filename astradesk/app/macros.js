@@ -26,8 +26,11 @@ function loadMacros(userData, read = fs.readFileSync) {
     return [];
   }
 }
+const { atomicWriteJson } = require("./atomic");
 function saveMacros(userData, macros, write = fs.writeFileSync) {
-  write(macroPath(userData), JSON.stringify(macros.slice(0, MAX_MACROS)));
+  // Crash-safe: temp file + rename, so a crash mid-write cannot leave a
+  // half-written macros.json that loses every macro on next launch.
+  atomicWriteJson(macroPath(userData), macros.slice(0, MAX_MACROS), write);
 }
 
 // Parse one macro line into a step. "click x y" takes explicit coordinates;

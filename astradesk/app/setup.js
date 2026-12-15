@@ -622,9 +622,11 @@ window.addEventListener("focus", () => {
 function closeSettings() {
   generation++;
   $("settings").hidden = true;
+  $("orbView").hidden = false;
   $("command").hidden = false;
   $("identity").hidden = !prefs?.onboarded;
   $("key").value = "";
+  collapseCommand();
   input.focus();
 }
 async function openSettings(saved, reconnect = false) {
@@ -639,6 +641,7 @@ async function openSettings(saved, reconnect = false) {
     ? tr("Choose a connection, then check access.")
     : tr("Manage your connection and desktop access.");
   $("command").hidden = $("identity").hidden = true;
+  $("orbView").hidden = true;
   $("settings").hidden = false;
   $("shortcut").textContent = prefs.shortcut;
   $("pointerMode").value = prefs.pointerMode;
@@ -674,6 +677,7 @@ async function openSettings(saved, reconnect = false) {
   refreshMacros();
   refreshHistory();
   refreshSpeed();
+  refreshSelfCheck();
   tabs("Connection");
   sky.send("resize", document.querySelector("main").offsetHeight + 32);
   await loadProvider(false, first || reconnect);

@@ -1,4 +1,49 @@
 sky.on("clear", () => document.body.replaceChildren());
+// Agent cursor: AstraDesk's own pointer — a black rounded-triangle with
+// a white outline (assets/cursor.svg, original drawing). Main sends its
+// position during real moves; the element glides on a GPU transform.
+// The label chip names the next action; a click fires a ripple.
+let agentCursor = null;
+let cursorPos = null;
+sky.on("cursor", (s) => {
+  if (s.hide || !s) {
+    agentCursor?.remove();
+    agentCursor = null;
+    cursorPos = null;
+    return;
+  }
+  if (!agentCursor) {
+    agentCursor = document.createElement("div");
+    agentCursor.id = "agentCursor";
+    const img = document.createElement("img");
+    img.src = "../assets/cursor.svg";
+    img.alt = "";
+    agentCursor.append(img);
+    const label = document.createElement("span");
+    label.className = "cursor-label";
+    agentCursor.append(label);
+    const ripple = document.createElement("span");
+    ripple.className = "cursor-ripple";
+    agentCursor.append(ripple);
+    document.body.append(agentCursor);
+  }
+  // Smooth the jumpy native positions: ease 35% toward the target.
+  const target = { x: s.x, y: s.y };
+  cursorPos = cursorPos
+    ? {
+        x: cursorPos.x + (target.x - cursorPos.x) * 0.35,
+        y: cursorPos.y + (target.y - cursorPos.y) * 0.35,
+      }
+    : target;
+  agentCursor.style.transform = `translate3d(${cursorPos.x}px, ${cursorPos.y}px, 0)`;
+  const label = agentCursor.querySelector(".cursor-label");
+  label.textContent = s.label || "";
+  if (s.click) {
+    agentCursor.classList.remove("rippling");
+    void agentCursor.offsetWidth;
+    agentCursor.classList.add("rippling");
+  }
+});
 sky.on("annotate", (s) => {
   document.body.replaceChildren();
   const el = document.createElement("div");

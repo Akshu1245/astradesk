@@ -87,6 +87,65 @@
   width: 36px;
   height: 36px;
 }
+/* Agent cursor: black rounded-triangle pointer, white outline.
+   Positioned by GPU transform only; the label chip names the next
+   action. The element is created by overlay.js; these rules live here
+   because the overlay page loads label.css, not style.css. */
+#agentCursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 10;
+  pointer-events: none;
+  will-change: transform;
+}
+#agentCursor img {
+  width: 30px;
+  height: 35px;
+  display: block;
+  /* White halo: the cursor is black, so on a dark desktop only its
+     white outline would read. The halo keeps the triangle visible on
+     any background, dark or light. */
+  filter: drop-shadow(0 0 2px #ffffffcc) drop-shadow(0 1px 2px #00000066);
+}
+#agentCursor .cursor-label {
+  position: absolute;
+  left: 26px;
+  top: 30px;
+  font: 600 13px/1.4 system-ui;
+  color: #fff;
+  background: #2456c8;
+  border-radius: 10px;
+  padding: 5px 10px;
+  white-space: nowrap;
+  box-shadow: 0 3px 12px #182b5650;
+}
+#agentCursor .cursor-label:empty {
+  display: none;
+}
+#agentCursor .cursor-ripple {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid #2456c8;
+  opacity: 0;
+}
+#agentCursor.rippling .cursor-ripple {
+  animation: cursor-ripple 0.45s ease-out;
+}
+@keyframes cursor-ripple {
+  from {
+    transform: scale(0.4);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .label,
   .annotate {

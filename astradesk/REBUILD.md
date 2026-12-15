@@ -767,3 +767,135 @@ offline phrases, Hyprland typing signal) and are documented, not hidden.
 - Model safety only runs for REST providers on type/press/open batches.
 - Baseline p95 (518 ms) is dominated by real desktop waits (open
   calculator, labelled click), not model time.
+
+## Round 3 — Skydive-level presence: orb + pill, agent cursor, watchdog
+
+Boss's verdict on round 2's UI was right: a big dark settings box is
+low level next to Skydive's tiny floating orb + pill. Round 3 makes
+the orb + pill the whole presence, and matches the exact target image
+he sent (blue flower orb, black pointer inside, pale blue
+"Listening" pill with a black stop circle).
+
+### The target match
+
+- Orb (`assets/orb.svg`, inlined in `app/bar.html`): original SVG
+  drawing, no copied image. Nine scalloped petals — overlapping
+  circles in one fill per layer, so the silhouette is a flower and
+  the seams melt away: pale rim `#cfe9ff`, mid `#63a0f2`, deep
+  centre `#2f7de0`, glossy white highlight top-left. No gradients.
+  The black pointer inside is the agent cursor mark
+  (`assets/cursor.svg` shape), rotated so its tip points up-right.
+  Orb is 112px; the pill is 44px tall, so the orb dominates the way
+  it does in the target.
+- Pill (`#taskPill`): always pale blue `#bfe9f5`, dark text
+  `#16202e`, 15px semibold, black stop circle (30px, white square
+  inside) on the right. One line, truncated with an ellipsis; click
+  expands `#pillFull` to the full text — never silently cut off.
+  Live latency sits in the pill (e.g. "overlay 3ms").
+- Alfred no longer lives in the orb: his face is gone from it and
+  the pointer is the mark now. He is still the assistant's name
+  ("Alfred Thinking...") and his mark still sits beside teach-mode
+  text on the overlay (`assets/alfred.svg`). The dots-10 blink/glance
+  behaviour now lives in the thinking dots only.
+- Side-by-side: `verification/screenshots/skydive-target-comparison.png`
+  (target left, AstraDesk right) and the same-framing shot
+  `skydive-target-match.png`. Honest differences left: the target
+  orb is glossier/more 3D (stronger highlight); ours is flatter,
+  and our shell is dark navy while the target sits on a blue
+  background — ours is a window over the user's desktop, so the
+  shell is the frame, not the picture.
+
+### Orb + pill as the primary UI
+
+- Orb mode is the default (`body.orb-mode`): the command row and
+  identity line collapse away; the orb + pill (+ any open
+  conversation) are the whole window. Click the orb, or press the
+  shortcut, to expand the command row (`expandCommand()`); it
+  collapses again when a task finishes (`collapseCommand()`).
+- Orb states (`app/orb.js`, pure): idle, listening, thinking,
+  working, paused — one `data-state` class drives the animation
+  (calm breathe 2.4s, thinking shimmer 0.9s, working bounce 0.6s,
+  paused still). Transform/opacity only, off under
+  `prefers-reduced-motion`.
+- Settings demoted: opened on demand from the pill gear or the
+  command gear, never the main screen. `openSettings()` hides the
+  orb; `closeSettings()` restores it.
+
+### Agent cursor
+
+- `assets/cursor.svg`: original black rounded-triangle pointer,
+  white outline (stroke widened to 6 + white halo after the first
+  screenshot showed the black fill vanishing on dark desktops).
+- `app/overlay.js` draws it on the mouse-transparent overlay during
+  real moves (`main.js` `showCursor()` in the move loop), eased 35%
+  toward each target on GPU transforms, with a label chip naming the
+  next action ("Click Save") and a ripple on click. Hidden at the
+  end of every action and on stop. The system cursor stays usable
+  when AstraDesk is idle.
+
+### Robustness (measured, not claimed)
+
+- Stream watchdog (`app/watchdog.js`): restarts a stalled live
+  stream, 3 restarts max, then aborts with an honest reason
+  ("Live stream stopped: no new frames after 3 restarts."). Frame
+  capture retries once (`retryOnce`) before counting as a stall.
+- Self-check (`app/selfcheck.js`, `ipcMain.handle("selfCheck")`):
+  startup + on-demand report of what is actually available
+  (xdotool, gnome-calculator, ollama, tesseract, configured
+  providers) in Settings → System check. No silent failure.
+- Crash-safe state (`app/atomic.js`): macros, history and task
+  memory now write temp file + rename, so a crash mid-write cannot
+  leave a half-written JSON that loses everything on next launch.
+- Live latency: submit-to-overlay is measured in the renderer and
+  recorded under a new `overlay` metrics kind, shown live in the
+  pill and the speed dashboard. Missing samples render as "—",
+  never as a made-up number.
+
+### Measured performance (live Electron app under Xvfb)
+
+Four screenshot-script runs + one smoke run, 15 Dec 2026:
+
+| Budget | Result |
+| ------ | ------ |
+| Stream 10 fps sustained | 7.8–10.0 fps across runs (10.0, 9.9, 9.9, 7.8) — met on three runs, missed on one loaded run |
+| Submit-to-overlay p95 < 50 ms | 28.8–70.4 ms across runs (median 6.4–18.3 ms); smoke 20-sample run: median 6.4 ms, p95 48.5 ms — met on the good runs, missed on loaded runs |
+| Label < 100 ms | Label dispatch observed within 48 ms in smoke — met |
+
+Plainly: both budgets are met when the machine is quiet and missed
+when Xvfb is loaded. The p95 (n=10, so the single slowest sample)
+is dominated by the first cold dispatch; the median sits at 6–18 ms.
+The cause is timer scheduling under load, not steady-state cost —
+the stream gate itself allows 10 fps and the overlay path is a few
+milliseconds warm. No number here is a Skydive parity claim.
+
+### Verification
+
+- `npm run check`: 236 tests pass, 0 fail (225 + 11 new round-3
+  tests in `test/skydive-round3.test.js`: orb states, pill
+  truncation/expand, cursor easing, watchdog restart/abort,
+  retry-once, self-check, atomic writes, latency formatting).
+- Smoke under Xvfb: pass (all existing flows, incl. settings,
+  overlay, RTL, permissions, voice).
+- Pack: pass, `astradesk` binary in `dist/linux-unpacked/` (235 MB,
+  `dist/` removed after).
+- Screenshots, all opened and inspected:
+  `skydive-orb-idle/listening/thinking/working.png`,
+  `skydive-pill-expanded.png`, `skydive-cursor.png`,
+  `skydive-settings.png`, `skydive-target-match.png`,
+  `skydive-target-comparison.png` under
+  `verification/screenshots/`.
+- Script: `scripts/skydive-round3-screenshots.js` (also measures
+  stream fps + submit-to-overlay and asserts each shot in-page).
+
+### Still honestly behind Skydive
+
+- Frontier model intelligence: bounded by the provider picked
+  (GPT-6 family via Codex is the strongest route); Skydive ships
+  GPT-6 natively.
+- OSWorld: not run. The 12-task local proxy is not OSWorld and no
+  task-level parity is claimed.
+- Live view: changed-frames feed at up to 10 fps, not Skydive's
+  streamed video; the stream fps varies 7.8–10.0 under load.
+- Grounding: OCR + window geometry, no accessibility tree yet.
+- The orb is flatter/glossier-less than the target's; the full
+  light-theme settings UI is still not screenshot-verified headless.
