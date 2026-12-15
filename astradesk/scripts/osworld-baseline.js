@@ -214,18 +214,18 @@ function gitHead() {
 async function main() {
   const { app, BrowserWindow, nativeTheme } = require("electron");
   const { setTimeout: wait } = require("node:timers/promises");
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-baseline-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "astradesk-baseline-"));
   app.setPath("userData", dir);
   app.getPreferredSystemLanguages = () => ["en-US"];
   for (const name of [
     "OPENAI_API_KEY",
     "AI_GATEWAY_API_KEY",
-    "OPENSKY_CUSTOM_API_KEY",
-    "OPENSKY_CUSTOM_BASE_URL",
+    "ASTRADESK_CUSTOM_API_KEY",
+    "ASTRADESK_CUSTOM_BASE_URL",
     "OPENROUTER_API_KEY",
     "GEMINI_API_KEY",
     "HYPRLAND_INSTANCE_SIGNATURE",
-    "OPENSKY_MODEL",
+    "ASTRADESK_MODEL",
   ])
     delete process.env[name];
   require("../app/codex").Server = class {

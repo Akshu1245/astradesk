@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="564" viewBox="0 0 800 564" role="img" aria-labelledby="title desc">
-  <title id="title">Two ways Opensky handles speech</title>
+  <title id="title">Two ways AstraDesk handles speech</title>
   <desc id="desc">Whisper starts during the pause, waits for the end of speech, and routes an exact scroll locally. Gemini Live receives audio and changed screen images during actions.</desc>
   <defs>
     <linearGradient id="sky" x2="0.9" y2="1">

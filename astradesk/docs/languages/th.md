@@ -12,9 +12,9 @@ Opensky เป็นแอปโอเพนซอร์สขั้นทดล
 
 ## ดาวน์โหลด
 
-macOS · Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/saadkamal/opensky/releases/download/v0.6.2/SHA256SUMS)
+macOS · Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/SHA256SUMS)
 
-Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/saadkamal/opensky/releases/download/v0.6.3/SHA256SUMS) · [Linux / Omarchy](../linux.md)
+Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Linux / Omarchy](../linux.md)
 
 **Windows 0.6.3** · [Settings → Preferences → Pointer tolerance → Controller](../commands.md#gamepads-and-pointer-drift)
 
@@ -22,9 +22,9 @@ Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.
 
 | OS | ดาวน์โหลด | ติดตั้ง |
 | --- | --- | --- |
-| macOS · Apple Silicon · 0.6.2 | [DMG](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-mac-arm64.zip) | เปิดไฟล์ DMG แล้วลาก Opensky ไปที่ **Applications** |
-| Windows · x64 · 0.6.3 | [Setup EXE](https://github.com/saadkamal/opensky/releases/download/v0.6.3/Opensky-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.6.3/Opensky-0.6.3-win-x64.zip) | เรียกใช้ตัวติดตั้ง ถ้าใช้ ZIP ให้แตกไฟล์ทั้งโฟลเดอร์แล้วเปิด `Opensky.exe` |
-| Linux · x64 · 0.6.2 | [AppImage](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-linux-x64.tar.gz) | สำหรับ AppImage ให้รัน `chmod +x Opensky-0.6.2-linux-x64.AppImage && ./Opensky-0.6.2-linux-x64.AppImage`. **tar.gz** · ติดตั้ง[เครื่องมือเดสก์ท็อป](../linux.md) แตกไฟล์ แล้วเรียกใช้ `./opensky` |
+| macOS · Apple Silicon · 0.6.2 | [DMG](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | เปิดไฟล์ DMG แล้วลาก Opensky ไปที่ **Applications** |
+| Windows · x64 · 0.6.3 | [Setup EXE](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | เรียกใช้ตัวติดตั้ง ถ้าใช้ ZIP ให้แตกไฟล์ทั้งโฟลเดอร์แล้วเปิด `Opensky.exe` |
+| Linux · x64 · 0.6.2 | [AppImage](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | สำหรับ AppImage ให้รัน `chmod +x AstraDesk-0.6.2-linux-x64.AppImage && ./AstraDesk-0.6.2-linux-x64.AppImage`. **tar.gz** · ติดตั้ง[เครื่องมือเดสก์ท็อป](../linux.md) แตกไฟล์ แล้วเรียกใช้ `./opensky` |
 
 ไฟล์ดาวน์โหลด Mac และ Windows มีลายเซ็นดิจิทัล และ Apple รับรองแอปกับอิมเมจดิสก์ Mac แล้ว การรองรับ Omarchy / Hyprland ยังเป็นขั้นทดลอง ใช้จอที่เปิดอยู่เพียงจอเดียว ส่วน X11 ใช้ `xdotool`
 
@@ -32,11 +32,11 @@ Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.
 
 ผมให้ Opensky ค้นหากล้อง Instax Mini 13 สีชมพูที่ JB Hi-Fi เปิดหน้ารีวิว แล้วใส่กล้องในรถเข็นก่อนหยุด วิดีโอพร้อมคำบรรยายยาว 33 วินาที ส่วนการใช้งานจริงบน Linux กับ ChatGPT และ GPT-6.3 Astra **Fast** ใช้ 73 วินาที ผมตัดช่วงรอออกบางส่วนและเพิ่มเสียงบรรยายสังเคราะห์กับเพลง [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
 
-[![ซื้อของด้วยเสียง](../demo/shopping-preview.jpg)](https://saadkamal.github.io/opensky/#demo)
+[![ซื้อของด้วยเสียง](../demo/shopping-preview.jpg)](https://anilkumara9.github.io/astradesk/#demo)
 
-[![เดโมเดสก์ท็อป · 3 นาที 40 วินาที · 2048 → LibreOffice → Excalidraw → ภาพพื้นหลัง](../demo/stargazing-preview.jpg)](https://saadkamal.github.io/opensky/#stargazing)
+[![เดโมเดสก์ท็อป · 3 นาที 40 วินาที · 2048 → LibreOffice → Excalidraw → ภาพพื้นหลัง](../demo/stargazing-preview.jpg)](https://anilkumara9.github.io/astradesk/#stargazing)
 
-[เดโมเดสก์ท็อป · 3 นาที 40 วินาที · 2048 → LibreOffice → Excalidraw → ภาพพื้นหลัง](https://saadkamal.github.io/opensky/#stargazing)
+[เดโมเดสก์ท็อป · 3 นาที 40 วินาที · 2048 → LibreOffice → Excalidraw → ภาพพื้นหลัง](https://anilkumara9.github.io/astradesk/#stargazing)
 
 <a id="quick-start"></a>
 
@@ -169,7 +169,7 @@ Opensky ใช้ฟรี คำสั่งในตัวและโมเ�
 
 ถ้าคลิกผิดที่ ให้ใช้เอกสารเปล่าทดสอบตำแหน่งและการปรับสเกล Hyprland ใช้ XWayland, `grim`, `wtype` และ `wlrctl` ยังไม่รองรับการควบคุมเดสก์ท็อป Wayland อื่น Linux ต้องมีตัวรับแจ้งสถานะสำหรับไอคอนถาด และ Secret Service หรือ KWallet สำหรับคีย์ ถ้ารายการโมเดลว่าง ให้เปิดเซิร์ฟเวอร์แล้วกด **Refresh** ถ้าเจอ **Text only** ให้ตรวจ Whisper ทดสอบแป้นลัดหยุดบน Omarchy และใช้บัญชีผู้ใช้ปกติ
 
-[Linux / Omarchy](../linux.md) · [`opensky.lua`](../../packaging/omarchy/opensky.lua) · [GitHub Issues](https://github.com/saadkamal/opensky/issues/new?template=bug.yml)
+[Linux / Omarchy](../linux.md) · [`opensky.lua`](../../packaging/omarchy/astradesk.lua) · [GitHub Issues](https://github.com/saadkamal/opensky/issues/new?template=bug.yml)
 
 <a id="build-from-source"></a>
 

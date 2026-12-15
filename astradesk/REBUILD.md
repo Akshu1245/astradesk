@@ -1,10 +1,115 @@
-# OpenSky rebuild — what changed and how it was verified
+# AstraDesk rebuild — what changed and how it was verified
 
-Source: OpenSky v0.6.3 (MIT), cloned at `source/` (HEAD `4bed6b4`).
+Source: OpenSky v0.6.3 (MIT, saadkamal/opensky), cloned at `source/` (HEAD `4bed6b4`).
 Rebuilt tree: `rebuilt/` — same files plus the changes below. Pushed to
 https://github.com/anilkumara9/opensky (commit `733d381`, 140 tests);
-this round adds the Skydive-beating features below and is pushed as a
-second commit. All paths below are relative to `rebuilt/` unless stated.
+the Skydive-beating features below were pushed as a second commit
+(`070a121`). The beat-Skydive round 2 commit (`83ff077`) is ready locally
+but NOT pushed — the GitHub token was revoked. The new home for this
+renamed build is https://github.com/anilkumara9/astradesk (repo not yet
+created). All paths below are relative to `rebuilt/` unless stated.
+
+## AstraDesk rename + premium UI (this round)
+
+**New name: AstraDesk** — Astra (stars) + Desk (desktop). Checked before
+renaming: `anilkumara9/astradesk` returns 404 (free under that account);
+only 13 repos globally are named `astradesk` on GitHub search, vs
+SkyForge 419, Zephyr 13,916, Aether 27,199. Backups if boss rejects it:
+OrbitMind (33 global), NovaDesk (167).
+
+### Rename log
+
+- Product name everywhere it is the product: `package.json`
+  (`astradesk` / `AstraDesk` / `app.astradesk.desktop`, executable
+  `astradesk`, artifact `AstraDesk-*`), `app/*` (bar, tray, setup,
+  updates, i18n keys + Korean values, record filenames
+  `AstraDesk-<ms>-<hex>.webm`), `scripts/*`, `test/*`, `README.md`,
+  `REBUILD.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/*`,
+  `packaging/omarchy/astradesk.lua` (file renamed), `docs/*` including
+  `docs/inside-astradesk/` (directory renamed) and `docs/index.html`
+  metadata. GitHub/update URLs now point to
+  `anilkumara9/astradesk` (repo not yet created).
+- Env vars renamed `OPENSKY_*` → `ASTRADESK_*`, with a deprecated
+  fallback: new `app/env.js` (`envValue`) reads `ASTRADESK_` first, then
+  `OPENSKY_`, so existing setups keep working. Wired into
+  `providers.js`, `local-services.js`, `realtime.js`.
+- Spoken wake word: `app/commands.js` `spoken()` now strips
+  "Hey AstraDesk," / "AstraDesk,"; "Hey, Open Sky" stays as a legacy
+  alias. Test: `test/shortcuts.test.js`.
+- Icon: new solid-navy Astra star mark (`assets/icon.svg`, no gradient),
+  regenerated with `npm run assets` (`icon.png` 1024, `tray.png` 36,
+  `banner.png`, `social.png`).
+- Translated READMEs (`docs/languages/*`, 75 files): prose NOT
+  retranslated. Only mechanical links updated so tests and links stay
+  true: Omarchy file path, download URLs (now
+  `anilkumara9/astradesk` + `AstraDesk-` artifacts), demo preview links
+  (`anilkumara9.github.io/astradesk/#demo`, `#stargazing`).
+- Intentionally NOT renamed, with reasons: `LICENSE` (upstream
+  copyright "Saad Kamal and Opensky contributors"); `docs/benchmarks/*`
+  (measurement data); `docs/demo/*` media files (upstream demo
+  recordings); upstream links that must stay — `saadkamal/opensky`
+  credit in README/REBUILD, `saadkamal/monstarx-studio` paths, and the
+  upstream demo/blog links still present in translated READMEs.
+- After the rename, `grep -rni opensky` over the tree (excluding
+  `node_modules`, `.git`) returns only those intentional upstream
+  references. Test: `test/rename.test.js` asserts no visible UI string
+  says OpenSky, the package identity, the README credit, and the env
+  fallback.
+
+### Premium UI changes
+
+Followed `local-ui-skills`: `baseline-ui`, `fixing-accessibility`
+(WCAG 2.2 AA), `fixing-motion-performance`. No gradients, no glow, no
+purple/cyan, one solid accent (`#1765e8`, hover `#1459cc`).
+
+- Tokens: higher-contrast muted text (`#55647a` light / `#b3bfd4`
+  dark), solid surfaces, one shadow scale, 14px card radius.
+- Bar: solid accent mic button (was a blue gradient), 36–40px touch
+  targets, privacy status as a card, new star icon, placeholder
+  "Ask AstraDesk to do something…".
+- Settings: sections with consistent labels/controls, `details`
+  (Macros / History / Speed) as bordered cards, visible
+  `:focus-visible` outlines everywhere, `aria-label` on the dismiss
+  button. The sticky footer is now solid (was translucent, so text
+  peeked out below it) with `scroll-padding-bottom: 84px`; the bottom
+  shot shows Skip/Continue fully visible, nothing cut off. A row
+  half-hidden under the sticky footer mid-scroll is expected sticky
+  behaviour, not a defect — scrolling reveals it.
+- Overlay: teach ring stays white/blue; teach text is now solid dark
+  navy `#0f2a5c` with white text (12:1) instead of `#1765e8` (4.6:1).
+  Highlight boxes use a solid `#1765e8` border.
+- Motion: transform/opacity only, at most 150ms `ease-out`, and
+  `prefers-reduced-motion: reduce` disables all animation.
+- Flaky-test fix found on the way: `test/speed.test.js` parallel bound
+  was 100 ms and measured 158 ms under a loaded full-suite run while
+  passing alone 3/3 — bound relaxed to 300 ms with a comment;
+  parallelism is proven by `maxActive`, not the wall clock.
+
+### Verification (this round, Linux x64, Xvfb)
+
+- `npm run check`: exit 0, **215 tests pass, 0 fail** (209 + 6 new
+  rename tests). Prettier clean.
+- `npm run smoke` (`ELECTRON_DISABLE_SANDBOX=1 xvfb-run`): exit 0 —
+  label dispatch 53 ms, warm submit-to-overlay median 7.5 ms, p95
+  29.6 ms (`verification/smoke-astradesk.log`; DBus errors are VM noise).
+- `npm run pack -- --publish never`: exit 0, `dist/linux-unpacked/`
+  contained the `astradesk` binary (284M; `dist/` removed after).
+- Screenshots (`scripts/astradesk-screenshots.js`, all opened and
+  inspected; one defect found and fixed — translucent footer letting
+  text peek below it — then re-shot):
+  `verification/screenshots/astradesk-bar.png`,
+  `astradesk-options.png`, `astradesk-options-bottom.png`,
+  `astradesk-teach-overlay.png`, `astradesk-teach-bar.png`,
+  `astradesk-safety.png`, `astradesk-dashboard.png`.
+
+### Push status
+
+Commit ready locally, NOT pushed: the GitHub token was revoked after
+the last push, and no valid token was supplied for this job. The new
+repo `anilkumara9/astradesk` does not exist yet — it needs creating
+(with a fresh repo-scope token) before this commit can land. Nothing
+was pushed to `anilkumara9/opensky` (remote still `070a121`) or to
+Akshu1245.
 
 ## Known-issue fixes (each re-verified in source first)
 
@@ -49,7 +154,7 @@ to use coordinates.
 
 ### d. Record filename was `Date.now()` only — `app/main.js:620`
 
-Now `Opensky-<ms>-<8 hex random>.webm`. Two recordings in the same
+Now `AstraDesk-<ms>-<8 hex random>.webm`. Two recordings in the same
 millisecond no longer overwrite each other.
 
 ### e. `mods.reverse()` mutated in place — `app/linux.js`
@@ -128,7 +233,7 @@ model). `askWithFallback()` tries each in turn; on failure the bar shows
 "X failed, trying Y…" and the next provider is tried. ChatGPT
 subscription is never auto-tried: it needs an interactive sign-in, so it
 can only be primary. The chain is shown in Settings ("If gemini fails,
-Opensky retries with api."). Limit: fallback triggers on thrown errors
+AstraDesk retries with api."). Limit: fallback triggers on thrown errors
 from `connect()`/`ask()`; a provider that fails only through its async
 `fail` callback still ends the turn with its own message.
 Test: `test/rebuild.test.js` — chain order, retry order, all-fail throw.
@@ -441,7 +546,7 @@ ms}]`. Measured overhead 0.39 ms per click.
   fixed on the way: routing sent the display-only `label` command
   through grounding, and the fallback dropped its x/y placeholder —
   both fixed, smoke green again).
-- `npm run pack`: exit 0, `dist/linux-unpacked/opensky` present.
+- `npm run pack`: exit 0, `dist/linux-unpacked/astradesk` present.
 - `scripts/skydive-verify.js`: exit 0 — label→overlay 85 ms this run
   (was 9–65 ms; jitter, recorded honestly).
 - `scripts/osworld-baseline.js`: exit 0 — 12/12, median 63 ms, p95

@@ -12,9 +12,9 @@ Opensky — экспериментальное приложение с откр�
 
 ## Скачать
 
-macOS · Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/saadkamal/opensky/releases/download/v0.6.2/SHA256SUMS)
+macOS · Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/SHA256SUMS)
 
-Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/saadkamal/opensky/releases/download/v0.6.3/SHA256SUMS) · [Linux / Omarchy](../linux.md)
+Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Linux / Omarchy](../linux.md)
 
 **Windows 0.6.3** · [Settings → Preferences → Pointer tolerance → Controller](../commands.md#gamepads-and-pointer-drift)
 
@@ -22,9 +22,9 @@ Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.
 
 | OS | Скачать | Установка |
 | --- | --- | --- |
-| macOS · Apple Silicon · 0.6.2 | [DMG](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-mac-arm64.zip) | Откройте DMG и перетащите Opensky в **Applications**. |
-| Windows · x64 · 0.6.3 | [Setup EXE](https://github.com/saadkamal/opensky/releases/download/v0.6.3/Opensky-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.6.3/Opensky-0.6.3-win-x64.zip) | Запустите установщик. Если скачали ZIP, распакуйте всю папку и откройте `Opensky.exe`. |
-| Linux · x64 · 0.6.2 | [AppImage](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-linux-x64.tar.gz) | Для AppImage выполните `chmod +x Opensky-0.6.2-linux-x64.AppImage && ./Opensky-0.6.2-linux-x64.AppImage`. **tar.gz** · Установите [утилиты для рабочего стола](../linux.md), распакуйте архив и запустите `./opensky`. |
+| macOS · Apple Silicon · 0.6.2 | [DMG](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | Откройте DMG и перетащите Opensky в **Applications**. |
+| Windows · x64 · 0.6.3 | [Setup EXE](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | Запустите установщик. Если скачали ZIP, распакуйте всю папку и откройте `Opensky.exe`. |
+| Linux · x64 · 0.6.2 | [AppImage](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | Для AppImage выполните `chmod +x AstraDesk-0.6.2-linux-x64.AppImage && ./AstraDesk-0.6.2-linux-x64.AppImage`. **tar.gz** · Установите [утилиты для рабочего стола](../linux.md), распакуйте архив и запустите `./opensky`. |
 
 Загрузки для Mac и Windows подписаны. Apple также нотариально заверила приложение и образ диска Mac. Поддержка Omarchy с Hyprland экспериментальная и рассчитана на один активный дисплей. В X11 используется `xdotool`.
 
@@ -32,11 +32,11 @@ Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.
 
 Я попросил Opensky найти розовый Instax Mini 13 на сайте JB Hi-Fi, открыть отзывы и положить камеру в корзину. На этом сеанс закончился. Ролик с субтитрами занимает 33 секунды. Сам сеанс на Linux с ChatGPT и GPT-6.3 Astra в режиме **Fast** длился 73 секунды. Я вырезал паузы и добавил в видео синтезированный голос и музыку. [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
 
-[![Покупки голосом](../demo/shopping-preview.jpg)](https://saadkamal.github.io/opensky/#demo)
+[![Покупки голосом](../demo/shopping-preview.jpg)](https://anilkumara9.github.io/astradesk/#demo)
 
-[![Демонстрация рабочего стола · 3 мин 40 с · 2048 → LibreOffice → Excalidraw → обои](../demo/stargazing-preview.jpg)](https://saadkamal.github.io/opensky/#stargazing)
+[![Демонстрация рабочего стола · 3 мин 40 с · 2048 → LibreOffice → Excalidraw → обои](../demo/stargazing-preview.jpg)](https://anilkumara9.github.io/astradesk/#stargazing)
 
-[Демонстрация рабочего стола · 3 мин 40 с · 2048 → LibreOffice → Excalidraw → обои](https://saadkamal.github.io/opensky/#stargazing)
+[Демонстрация рабочего стола · 3 мин 40 с · 2048 → LibreOffice → Excalidraw → обои](https://anilkumara9.github.io/astradesk/#stargazing)
 
 <a id="quick-start"></a>
 
@@ -169,7 +169,7 @@ Opensky бесплатен. Встроенные команды и локаль�
 
 Если щелчки смещены, проверьте масштаб и фокус на пустом документе. Для Hyprland нужны XWayland, `grim`, `wtype` и `wlrctl`. Управление другими окружениями Wayland пока недоступно. Для значка в трее Linux нужен хост уведомлений, а для сохранения ключа — Secret Service или KWallet. Если моделей нет в списке, запустите службу и нажмите **Refresh**. При **Text only** проверьте Whisper. В Omarchy заранее проверьте остановку и работайте от обычного пользователя.
 
-[Linux / Omarchy](../linux.md) · [`opensky.lua`](../../packaging/omarchy/opensky.lua) · [GitHub Issues](https://github.com/saadkamal/opensky/issues/new?template=bug.yml)
+[Linux / Omarchy](../linux.md) · [`opensky.lua`](../../packaging/omarchy/astradesk.lua) · [GitHub Issues](https://github.com/saadkamal/opensky/issues/new?template=bug.yml)
 
 <a id="build-from-source"></a>
 

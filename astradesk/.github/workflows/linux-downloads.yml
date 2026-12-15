@@ -25,11 +25,11 @@ jobs:
       - name: Check both files and the updater manifest
         run: |
           version=$(node -p 'require("./package.json").version')
-          image="Opensky-$version-linux-x64.AppImage"
+          image="AstraDesk-$version-linux-x64.AppImage"
           "dist/$image" --appimage-extract > /dev/null
-          test -x squashfs-root/opensky
+          test -x squashfs-root/astradesk
           test -f squashfs-root/resources/app-update.yml
-          tar -tzf "dist/Opensky-$version-linux-x64.tar.gz" > "$RUNNER_TEMP/files"
+          tar -tzf "dist/AstraDesk-$version-linux-x64.tar.gz" > "$RUNNER_TEMP/files"
           grep '/resources/app.asar$' "$RUNNER_TEMP/files"
           grep -F "url: $image" dist/latest-linux.yml
           grep -F "sha512: $(openssl dgst -sha512 -binary "dist/$image" | openssl base64 -A)" dist/latest-linux.yml

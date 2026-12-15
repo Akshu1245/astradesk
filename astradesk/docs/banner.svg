@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 450" role="img" aria-labelledby="name">
-<title id="name">Opensky — Your desktop, by voice or text.</title>
+<title id="name">AstraDesk — Your desktop, by voice or text.</title>
 <defs>
   <linearGradient id="sky" x1="0" y1="0" x2=".35" y2="1">
     <stop stop-color="#071d57"/><stop offset=".48" stop-color="#1252b6"/><stop offset="1" stop-color="#74c6ff"/>
@@ -29,7 +29,7 @@
 <path fill="url(#near)" d="M0 350 145 397 186 389 229 394 323 380 391 405 438 400 547 424 704 405 842 444 1004 436 1128 405 1188 398 1248 378 1310 384 1440 339V450H0Z"/>
 <g fill="white" font-family="Arial, sans-serif">
 <use href="#logo" transform="translate(106,149) scale(.94)"/>
-<text x="226" y="226" font-size="104" font-weight="700" letter-spacing="-6">Opensky</text>
+<text x="226" y="226" font-size="104" font-weight="700" letter-spacing="-6">AstraDesk</text>
 <text x="112" y="285" font-size="32" letter-spacing="-.6" fill="#e2f5ff">Your desktop, by voice or text.</text>
 </g>
 <g transform="translate(768 177)">

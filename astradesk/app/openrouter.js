@@ -13,7 +13,7 @@ async function catalog(request = fetch) {
 class OpenRouter extends ChatCompletions {
   static label = "OpenRouter";
   static endpoint = "https://openrouter.ai/api/v1/chat/completions";
-  static headers = { "X-Title": "Opensky" };
+  static headers = { "X-Title": "AstraDesk" };
   static rate = 24000;
   options() {
     return ["google/gemini-3.5-flash", "google/gemini-4-neon"].includes(

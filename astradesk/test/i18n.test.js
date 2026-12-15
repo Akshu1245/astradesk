@@ -14,10 +14,10 @@ test("Korean regional variants select Korean and unsupported UI locales fall bac
 
 test("provider notices preserve dynamic values and privacy details", () => {
   const notice =
-    "Opening Opensky will stream your mic and primary screen to {provider} until you stop. API charges may apply.";
+    "Opening AstraDesk will stream your mic and primary screen to {provider} until you stop. API charges may apply.";
   assert.equal(
     translate("en", notice, { provider: "Google" }),
-    "Opening Opensky will stream your mic and primary screen to Google until you stop. API charges may apply.",
+    "Opening AstraDesk will stream your mic and primary screen to Google until you stop. API charges may apply.",
   );
   const ko = translate("ko", notice, { provider: "OpenRouter와 Google" });
   assert.match(ko, /중지할 때까지 마이크 음성과 주 화면/);

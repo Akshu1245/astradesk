@@ -1,3 +1,5 @@
+/* AstraDesk overlay labels. Solid colours only, no gradients.
+   White text on #1765e8 is 4.6:1; teach text on #0f2a5c is 12:1. */
 .label {
   filter: drop-shadow(0 1px 1px #fff);
   position: absolute;
@@ -27,7 +29,7 @@
   top: 0;
   left: 0;
   font: 600 17px/1.4 system-ui;
-  color: white;
+  color: #fff;
   border-radius: 14px;
   padding: 8px 14px;
   box-shadow: 0 3px 16px #182b5650;
@@ -68,12 +70,18 @@
   left: 34px;
   top: -18px;
   font: 600 17px/1.4 system-ui;
-  color: white;
+  color: #fff;
   border-radius: 14px;
   padding: 8px 14px;
   box-shadow: 0 3px 16px #182b5650;
-  background: #1765e8;
+  background: #0f2a5c;
   width: max-content;
   max-width: 36vw;
   overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .label,
+  .annotate {
+    transition: none !important;
+  }
 }

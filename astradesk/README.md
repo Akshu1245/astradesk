@@ -1,12 +1,12 @@
-> **Powerful rebuild** — based on [saadkamal/opensky](https://github.com/saadkamal/opensky) v0.6.3 (MIT). All known issues fixed plus provider fallback, offline-first privacy mode, macros, dual-theme OCR with re-verify, session history + daily cost cap, and fuzzy local commands. New in this round: live screen stream, start-while-talking, overlay annotations + teach mode, a real-time safety guard on every batch, planner + verifier loop, task memory, mouse speed, and a speed dashboard with measured local latencies. Cross-platform (macOS + Windows + Linux), no paywall, no weekly usage cap. We do not claim GPT-6-level intelligence — see the honest Skydive comparison in [REBUILD.md](REBUILD.md).
+> **Powerful rebuild** — based on [saadkamal/opensky](https://github.com/saadkamal/opensky) v0.6.3 (MIT), renamed and rebuilt as AstraDesk. All known issues fixed plus provider fallback, offline-first privacy mode, macros, dual-theme OCR with re-verify, session history + daily cost cap, and fuzzy local commands. New in this round: live screen stream, start-while-talking, overlay annotations + teach mode, a real-time safety guard on every batch, planner + verifier loop, task memory, mouse speed, and a speed dashboard with measured local latencies. Cross-platform (macOS + Windows + Linux), no paywall, no weekly usage cap. We do not claim GPT-6-level intelligence — see the honest Skydive comparison in [REBUILD.md](REBUILD.md).
 
 <p align="center">
-  <a href="https://saadkamal.github.io/opensky/"><img src="docs/banner.png" width="100%" alt="Opensky — Your desktop, by voice or text."></a>
+  <a href="https://anilkumara9.github.io/astradesk/"><img src="docs/banner.png" width="100%" alt="AstraDesk — Your desktop, by voice or text."></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/saadkamal/opensky/actions/workflows/ci.yml"><img alt="Build and test" src="https://github.com/saadkamal/opensky/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/saadkamal/opensky/releases"><img alt="GitHub release" src="https://img.shields.io/github/v/release/saadkamal/opensky?include_prereleases&amp;color=2768ed&amp;label=download"></a>
+  <a href="https://github.com/anilkumara9/astradesk/actions/workflows/ci.yml"><img alt="Build and test" src="https://github.com/anilkumara9/astradesk/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/anilkumara9/astradesk/releases"><img alt="GitHub release" src="https://img.shields.io/github/v/release/anilkumara9/astradesk?include_prereleases&amp;color=2768ed&amp;label=download"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-1767d6"></a>
   <a href="docs/linux.md"><img alt="Omarchy setup" src="https://img.shields.io/badge/Omarchy-Hyprland-165d74"></a>
 </p>
@@ -28,12 +28,12 @@
 
 <p align="center">
   <a href="#download">Download</a> ·
-  <a href="https://saadkamal.github.io/opensky/#demo">Shopping demo</a> ·
-  <a href="https://saadkamal.github.io/opensky/#stargazing">Desktop demo</a> ·
+  <a href="https://anilkumara9.github.io/astradesk/#demo">Shopping demo</a> ·
+  <a href="https://anilkumara9.github.io/astradesk/#stargazing">Desktop demo</a> ·
   <a href="#quick-start">Quick start</a> ·
-  <a href="#inside-opensky">Screenshots</a> ·
+  <a href="#inside-astradesk">Screenshots</a> ·
   <a href="#how-fast-is-it">Latency</a> ·
-  <a href="https://saadkamal.github.io/opensky/inside-opensky/">Engineering blog</a> ·
+  <a href="https://anilkumara9.github.io/astradesk/inside-astradesk/">Engineering blog</a> ·
   <a href="#choose-a-connection">Models</a> ·
   <a href="#what-does-it-cost">Costs</a> ·
   <a href="docs/linux.md">Omarchy</a> ·
@@ -42,86 +42,86 @@
 
 # An open-source alternative to [OpenAI Skydive](https://openai.com/index/meet-skydive/)
 
-**Opensky lets you control your desktop by voice or text on macOS, Windows and Linux.**
+**AstraDesk lets you control your desktop by voice or text on macOS, Windows and Linux.**
 
-On a video call with an unfamiliar toolbar? Try **“Point to the mute button.”** Browsing a gallery? Try **“Download the one with the rings.”** Opensky can open apps, click, type and work across windows.
+On a video call with an unfamiliar toolbar? Try **“Point to the mute button.”** Browsing a gallery? Try **“Download the one with the rings.”** AstraDesk can open apps, click, type and work across windows.
 
-What caught my eye in [OpenAI’s Skydive demo](https://openai.com/index/meet-skydive/) was the speed. If I can find the button and click it myself before the assistant responds, I’ll just use the mouse. I started Opensky as an experiment to see how close I could get with public APIs.
+What caught my eye in [OpenAI’s Skydive demo](https://openai.com/index/meet-skydive/) was the speed. If I can find the button and click it myself before the assistant responds, I’ll just use the mouse. I started AstraDesk as an experiment to see how close I could get with public APIs.
 
-I built Opensky with **[GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) in Codex**. Astra wrote the app and tests, helped me cut latency and packaged the builds for all three platforms. [You choose the model](#choose-a-connection) when you run it.
+I built AstraDesk with **[GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) in Codex**. Astra wrote the app and tests, helped me cut latency and packaged the builds for all three platforms. [You choose the model](#choose-a-connection) when you run it.
 
 ## Download
 
-[Mac and Linux 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [Mac and Linux SHA-256](https://github.com/saadkamal/opensky/releases/download/v0.6.2/SHA256SUMS) · [Windows 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [Windows SHA-256](https://github.com/saadkamal/opensky/releases/download/v0.6.3/SHA256SUMS) · [Build from source](#build-from-source)
+[Mac and Linux 0.6.2](https://github.com/anilkumara9/astradesk/releases/tag/v0.6.2) · [Mac and Linux SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/SHA256SUMS) · [Windows 0.6.3](https://github.com/anilkumara9/astradesk/releases/tag/v0.6.3) · [Windows SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Build from source](#build-from-source)
 
-| Desktop               | Download                                                                                                                                                                                                                       | First launch                                                                                                             |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| macOS · Apple Silicon | [**Mac installer (.dmg)**](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-mac-arm64.zip)       | Open the DMG and drag Opensky to Applications.                                                                           |
-| Windows · x64         | [**Windows installer (.exe)**](https://github.com/saadkamal/opensky/releases/download/v0.6.3/Opensky-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.6.3/Opensky-0.6.3-win-x64.zip) | Run Setup. For the ZIP, extract the whole folder and open `Opensky.exe`.                                                 |
-| Linux · x64           | [**AppImage**](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-linux-x64.tar.gz)        | Install the [desktop tools](docs/linux.md) and make the AppImage executable. For tar.gz, extract it and run `./opensky`. |
+| Desktop               | Download                                                                                                                                                                                                                                   | First launch                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| macOS · Apple Silicon | [**Mac installer (.dmg)**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip)       | Open the DMG and drag AstraDesk to Applications.                                                                           |
+| Windows · x64         | [**Windows installer (.exe)**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | Run Setup. For the ZIP, extract the whole folder and open `AstraDesk.exe`.                                                 |
+| Linux · x64           | [**AppImage**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz)        | Install the [desktop tools](docs/linux.md) and make the AppImage executable. For tar.gz, extract it and run `./astradesk`. |
 
 We signed the Mac and Windows downloads. Apple notarized the Mac app and disk image.
 
-**Using voice on Mac?** Use the current Mac download. Open **Settings → Permissions → Microphone** and click **Allow**. If the button says **Settings**, enable Opensky in **Privacy & Security → Microphone**, then quit and reopen the app. Choose a model marked **Voice** or **Live audio + video** in **Connection**.
+**Using voice on Mac?** Use the current Mac download. Open **Settings → Permissions → Microphone** and click **Allow**. If the button says **Settings**, enable AstraDesk in **Privacy & Security → Microphone**, then quit and reopen the app. Choose a model marked **Voice** or **Live audio + video** in **Connection**.
 
 **Using Omarchy?** Follow the [Hyprland guide](docs/linux.md) to float the bar and bind shortcuts to show and stop it. Hyprland support is experimental and requires one active display. X11 uses `xdotool`.
 
 ### Updates
 
-If you’re on Windows 0.6.0, quit Opensky from the tray and run the 0.6.3 installer once. On Windows, Mac and Linux AppImage, choose **Check for Updates** from the tray or **Settings → Preferences**. Opensky asks before downloading and again before restarting. To hear about new releases automatically, turn on **Check GitHub daily for updates**.
+If you’re on Windows 0.6.0, quit AstraDesk from the tray and run the 0.6.3 installer once. On Windows, Mac and Linux AppImage, choose **Check for Updates** from the tray or **Settings → Preferences**. AstraDesk asks before downloading and again before restarting. To hear about new releases automatically, turn on **Check GitHub daily for updates**.
 
 Keep the AppImage in a folder you can write to. The Linux archive and source builds open the release page for manual updates.
 
 ## Shopping by voice
 
-I asked Opensky to find a pink Instax Mini 13 at JB Hi-Fi. Then I asked, **“Can you pull up the reviews?”** It opened the review, added the camera to my cart when I asked and stopped there.
+I asked AstraDesk to find a pink Instax Mini 13 at JB Hi-Fi. Then I asked, **“Can you pull up the reviews?”** It opened the review, added the camera to my cart when I asked and stopped there.
 
-[![Watch the 33-second Opensky demo of shopping by voice on Linux](docs/demo/shopping-preview.jpg)](https://saadkamal.github.io/opensky/#demo)
+[![Watch the 33-second AstraDesk demo of shopping by voice on Linux](docs/demo/shopping-preview.jpg)](https://anilkumara9.github.io/astradesk/#demo)
 
-[**Watch with captions · 33 seconds**](https://saadkamal.github.io/opensky/#demo) · [Download the MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4) · [Latency tests](#how-fast-is-it)
+[**Watch with captions · 33 seconds**](https://anilkumara9.github.io/astradesk/#demo) · [Download the MP4](https://anilkumara9.github.io/astradesk/demo/shopping.mp4) · [Latency tests](#how-fast-is-it)
 
 I recorded this on Linux with ChatGPT and GPT-6.3 Astra in Fast mode. The run took 73 seconds. I trimmed the pauses and added a generated voiceover and music.
 
 ## From 2048 to a new wallpaper
 
-**“Hey Opensky, can you open Chrome?”** I play a few moves, hand over the game, then ask Opensky to put a screenshot of the board beside a poem in LibreOffice. We plan a night of stargazing in Excalidraw and pick a new desktop background from the Webb gallery.
+**“Hey AstraDesk, can you open Chrome?”** I play a few moves, hand over the game, then ask AstraDesk to put a screenshot of the board beside a poem in LibreOffice. We plan a night of stargazing in Excalidraw and pick a new desktop background from the Webb gallery.
 
-[![Play the 3 minute 40 second Opensky desktop demo on Linux](docs/demo/stargazing-preview.jpg)](https://saadkamal.github.io/opensky/#stargazing)
+[![Play the 3 minute 40 second AstraDesk desktop demo on Linux](docs/demo/stargazing-preview.jpg)](https://anilkumara9.github.io/astradesk/#stargazing)
 
-[**Watch with captions · 3 min 40 s**](https://saadkamal.github.io/opensky/#stargazing) · [MP4](https://saadkamal.github.io/opensky/demo/stargazing.mp4) · [How I recorded it and image credits](https://saadkamal.github.io/opensky/#recording)
+[**Watch with captions · 3 min 40 s**](https://anilkumara9.github.io/astradesk/#stargazing) · [MP4](https://anilkumara9.github.io/astradesk/demo/stargazing.mp4) · [How I recorded it and image credits](https://anilkumara9.github.io/astradesk/#recording)
 
 I edited together several real Linux runs, shortened the waits and added a voiceover. For unedited timings, see [the latency tests](#how-fast-is-it).
 
 ## Quick start
 
-Opensky uses Korean for onboarding, settings, and the main controls when Korean is the operating system’s preferred language. Other locales use English. This does not change built-in command syntax or which languages a model understands.
+AstraDesk uses Korean for onboarding, settings, and the main controls when Korean is the operating system’s preferred language. Other locales use English. This does not change built-in command syntax or which languages a model understands.
 
-To try Opensky without an account or key, choose **Skip for now**, type `label Hello` and press Enter. A label should appear on your screen. [More offline commands ↓](#local-commands)
+To try AstraDesk without an account or key, choose **Skip for now**, type `label Hello` and press Enter. A label should appear on your screen. [More offline commands ↓](#local-commands)
 
 For voice control or questions about your screen, open **Connection** during setup or in **Settings**.
 
-1. **Pick a model.** Opensky starts with **Gemini 4 Live** if you have a Google AI Studio key. It can also pick up a configured provider or an existing ChatGPT sign-in through Codex. If it finds neither, setup offers Gemini 4 Live first. You can always switch providers, change the model or [run one locally](docs/local.md). For speech, look for **Voice** or **Live audio + video** next to the model.
-2. Select **Continue → Check all permissions**. On Mac, allow Accessibility and Screen Recording, then reopen Opensky if prompted. On Windows, Opensky can’t control elevated windows. On Linux, it checks for the required desktop tools. Allow microphone access for voice.
+1. **Pick a model.** AstraDesk starts with **Gemini 4 Live** if you have a Google AI Studio key. It can also pick up a configured provider or an existing ChatGPT sign-in through Codex. If it finds neither, setup offers Gemini 4 Live first. You can always switch providers, change the model or [run one locally](docs/local.md). For speech, look for **Voice** or **Live audio + video** next to the model.
+2. Select **Continue → Check all permissions**. On Mac, allow Accessibility and Screen Recording, then reopen AstraDesk if prompted. On Windows, AstraDesk can’t control elevated windows. On Linux, it checks for the required desktop tools. Allow microphone access for voice.
 3. Choose **Start listening** or **Use text only**. For a text model, choose **Save changes**. The bar shows your provider and model below the input. Change either in **Settings → Connection**.
 
-Press <kbd>Ctrl</kbd> + <kbd>Space</kbd> or choose **Show Opensky** from the tray. The bar gets out of the way while Opensky works. Check **Preferences** for your shortcut if another app already uses it.
+Press <kbd>Ctrl</kbd> + <kbd>Space</kbd> or choose **Show AstraDesk** from the tray. The bar gets out of the way while AstraDesk works. Check **Preferences** for your shortcut if another app already uses it.
 
 > [!IMPORTANT]
-> Use **Stop** in the bar or tray to end the session. **Gemini Live and MiniCPM Live share your mic and primary screen even when you’re silent.** MiniCPM processes them locally. If you enable **Listen automatically on launch**, sharing starts as soon as you open Opensky. Close private windows and watch each action. [What leaves your computer?](SECURITY.md)
+> Use **Stop** in the bar or tray to end the session. **Gemini Live and MiniCPM Live share your mic and primary screen even when you’re silent.** MiniCPM processes them locally. If you enable **Listen automatically on launch**, sharing starts as soon as you open AstraDesk. Close private windows and watch each action. [What leaves your computer?](SECURITY.md)
 
-Where global shortcuts work, press <kbd>Esc</kbd> during a task to stop. Press it again within a second to hide the bar. On Hyprland, use the [stop shortcut](packaging/omarchy/opensky.lua) or run `opensky --stop`.
+Where global shortcuts work, press <kbd>Esc</kbd> during a task to stop. Press it again within a second to hide the bar. On Hyprland, use the [stop shortcut](packaging/omarchy/astradesk.lua) or run `astradesk --stop`.
 
 **Using a gamepad to move the mouse?** In Windows 0.6.3 or the [source build](#build-from-source), choose **Settings → Preferences → Pointer tolerance → Controller** if stick drift keeps pausing commands. It works without an account or API key. [How to test it](docs/commands.md#gamepads-and-pointer-drift)
 
 ### Use your language
 
-[Read Opensky’s README in 74 languages](docs/languages/README.md). Each guide covers installation, permissions, choosing a model, local voice control, latency, costs and troubleshooting. I kept the setting names in English so you can find them in the app.
+[Read AstraDesk’s README in 74 languages](docs/languages/README.md). Each guide covers installation, permissions, choosing a model, local voice control, latency, costs and troubleshooting. I kept the setting names in English so you can find them in the app.
 
 Open **Settings → Connection → Language**. Leave it on **Automatic** to switch languages, or pick one for short voice commands and replies. [See the picker](docs/screenshots/languages.png).
 
 Try typing `Desplázate hacia abajo`, `مرر للأسفل`, `Sogeza chini` or `向下滚动` in Automatic mode. All four scroll down locally. More complex requests depend on your model. For offline speech, use [multilingual Whisper](docs/local.md#add-voice-with-whisper). [See which commands it recognized and how long they took](docs/benchmarks/whisper.md).
 
-## Inside Opensky
+## Inside AstraDesk
 
 <table>
 <tr><td width="50%"><img src="docs/screenshots/command.png" alt="Light command bar with a typed calendar request and active ChatGPT model"></td><td width="50%"><img src="docs/screenshots/listening.png" alt="Dark listening bar with a calendar answer, waveform and stop control"></td></tr>
@@ -141,7 +141,7 @@ Try typing `Desplázate hacia abajo`, `مرر للأسفل`, `Sogeza chini` or `
 </p>
 </details>
 
-These screenshots show Opensky on macOS with sample data. Permission checks vary by desktop.
+These screenshots show AstraDesk on macOS with sample data. Permission checks vary by desktop.
 
 ## How fast is it?
 
@@ -149,7 +149,7 @@ These screenshots show Opensky on macOS with sample data. Permission checks vary
 
 All 20 warm scrolls went the right way in **262–271 ms**. I used generated speech on an M3 Max. A real microphone, OS input and physical display add work. Finding a button or finishing a task takes a different test.
 
-**[Get the same setup, see how it works and rerun the test →](docs/fast-voice.md)** · [Raw data](docs/benchmarks/README.md) · [Engineering blog](https://saadkamal.github.io/opensky/inside-opensky/)
+**[Get the same setup, see how it works and rerun the test →](docs/fast-voice.md)** · [Raw data](docs/benchmarks/README.md) · [Engineering blog](https://anilkumara9.github.io/astradesk/inside-astradesk/)
 
 ### Which setup should I use?
 
@@ -174,7 +174,7 @@ These are medians from real API calls with generated speech. Setup happens once 
 
 ### How fast are local models?
 
-I asked each model to point at seven controls in the [screenshots above](#inside-opensky). The clock starts with an image in memory and stops when Opensky has checked the proposed mark. Every attempt counts, including misses.
+I asked each model to point at seven controls in the [screenshots above](#inside-astradesk). The clock starts with an image in memory and stops when AstraDesk has checked the proposed mark. Every attempt counts, including misses.
 
 | Vision model                                                                    | Median wait | Points inside the control |
 | ------------------------------------------------------------------------------- | ----------: | ------------------------: |
@@ -190,11 +190,11 @@ I asked each model to point at seven controls in the [screenshots above](#inside
 
 ### Does it work like [Skydive](https://learn.chatgpt.com/docs/features/skydive)?
 
-[OpenAI’s Skydive](https://openai.com/index/meet-skydive/) streams screen video and voice to the model while it works. Opensky’s closest option is **Gemini Live**. It streams speech and checks for screen changes about once a second. A change immediately after a frame can take nearly a second to show up.
+[OpenAI’s Skydive](https://openai.com/index/meet-skydive/) streams screen video and voice to the model while it works. AstraDesk’s closest option is **Gemini Live**. It streams speech and checks for screen changes about once a second. A change immediately after a frame can take nearly a second to show up.
 
-For “scroll down” I took a shortcut. Whisper starts transcribing while Opensky waits for the pause at the end of the command. If you keep talking, Opensky throws away that early transcript. If you stop and the command matches, it can scroll immediately.
+For “scroll down” I took a shortcut. Whisper starts transcribing while AstraDesk waits for the pause at the end of the command. If you keep talking, AstraDesk throws away that early transcript. If you stop and the command matches, it can scroll immediately.
 
-![Opensky starts local transcription during the pause. An exact command scrolls locally. Requests that need vision take a separate route.](docs/voice-paths.svg)
+![AstraDesk starts local transcription during the pause. An exact command scrolls locally. Requests that need vision take a separate route.](docs/voice-paths.svg)
 
 [OpenAI’s speed test](https://openai.com/index/meet-skydive/) starts with new information on screen and ends with a click. My scroll test starts with the end of speech and measures a page moving. The results can’t establish which app is faster.
 
@@ -218,19 +218,19 @@ In the [source build](#build-from-source), open **Settings → Connection → He
 <details>
 <summary>Signing in, changing models and tuning voice speed</summary>
 
-- **ChatGPT.** Select **Sign in** or run `codex login`. Opensky keeps Codex ready between requests. On supported models such as [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra), choosing **Fast** or **Ultrafast** also shortens the pause that ends a command from 360 to 260 ms. Both can use more of your allowance. If you pause mid-sentence, stick with **Use Codex settings**. A failed request never switches you to API billing.
-- **Gemini Live.** Use the mic to start sharing. **Stop** ends both streams. In text-only mode, Opensky sends images on demand. Replies appear as text in the bar.
-- **OpenAI Realtime.** Try [GPT-Realtime-2.1 mini](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini) for short commands. Opensky uploads a screenshot when you start speaking and sends a fresh one if the screen has changed by the time you pause. Select a model or enter its ID. A saved choice overrides `OPENSKY_MODEL`.
-- **OpenAI-compatible API.** Open [Settings → Connection](docs/screenshots/custom.png) and enter the model ID your gateway uses. With `https://gateway.example.com/v1` as the base URL, Opensky sends requests to `/v1/chat/completions`. For a server on this computer, you can use an address like `http://127.0.0.1:8080/v1`. Leave the key blank for a server that accepts anonymous requests. For voice, start [local Whisper](docs/local.md#add-voice-with-whisper) and click **Refresh**. [What the server receives and how to set an environment key](SECURITY.md#custom-gateways).
+- **ChatGPT.** Select **Sign in** or run `codex login`. AstraDesk keeps Codex ready between requests. On supported models such as [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra), choosing **Fast** or **Ultrafast** also shortens the pause that ends a command from 360 to 260 ms. Both can use more of your allowance. If you pause mid-sentence, stick with **Use Codex settings**. A failed request never switches you to API billing.
+- **Gemini Live.** Use the mic to start sharing. **Stop** ends both streams. In text-only mode, AstraDesk sends images on demand. Replies appear as text in the bar.
+- **OpenAI Realtime.** Try [GPT-Realtime-2.1 mini](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini) for short commands. AstraDesk uploads a screenshot when you start speaking and sends a fresh one if the screen has changed by the time you pause. Select a model or enter its ID. A saved choice overrides `ASTRADESK_MODEL`.
+- **OpenAI-compatible API.** Open [Settings → Connection](docs/screenshots/custom.png) and enter the model ID your gateway uses. With `https://gateway.example.com/v1` as the base URL, AstraDesk sends requests to `/v1/chat/completions`. For a server on this computer, you can use an address like `http://127.0.0.1:8080/v1`. Leave the key blank for a server that accepts anonymous requests. For voice, start [local Whisper](docs/local.md#add-voice-with-whisper) and click **Refresh**. [What the server receives and how to set an environment key](SECURITY.md#custom-gateways).
 - **Vercel AI Gateway.** In **Settings → Connection**, choose **Vercel AI Gateway**, paste your gateway key and [pick a model](docs/screenshots/vercel.png). The default is [Gemini 4 Neon Fast](https://vercel.com/ai-gateway/models/google/gemini-4-neon-fast). It uses a higher-priced tier. For continuous voice and video, use **Gemini Live · Google AI Studio** with a Google key. The list shows models that advertise image input and tool calls. You can also enter a custom `provider/model` ID. For voice, start [Whisper](docs/local.md#add-voice-with-whisper) and click **Refresh**. Audio stays on your computer. Vercel and the model provider receive the transcript and screen images when you need the model.
 - **API keys.** Paste your key in Settings or set `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `AI_GATEWAY_API_KEY` or `OPENAI_API_KEY` before launch. Both OpenRouter options share one key. Switching providers turns off automatic listening until you enable it again.
-- **Ollama.** Start Ollama, run `ollama pull qwen3-vl:2b-instruct` and select the model in Settings. Opensky connects to `127.0.0.1:11434`. Disable Ollama’s cloud features for offline use.
+- **Ollama.** Start Ollama, run `ollama pull qwen3-vl:2b-instruct` and select the model in Settings. AstraDesk connects to `127.0.0.1:11434`. Disable Ollama’s cloud features for offline use.
 
 </details>
 
 ## What does it cost?
 
-Opensky is free. Built-in commands and [local models](docs/local.md) have no API fees. ChatGPT uses your Codex allowance.
+AstraDesk is free. Built-in commands and [local models](docs/local.md) have no API fees. ChatGPT uses your Codex allowance.
 
 For paid APIs, I assumed 30 six-second voice commands per hour, one action and a follow-up per command, and a new session every three commands.
 
@@ -271,8 +271,8 @@ I ran `label` 20 times on an Apple Silicon Mac with the bar already open. The me
 Use Node.js 24 and npm. On Linux, install the [desktop tools](docs/linux.md) first.
 
 ```sh
-git clone https://github.com/saadkamal/opensky.git
-cd opensky
+git clone https://github.com/anilkumara9/astradesk.git
+cd astradesk
 npm ci
 npm start
 ```
@@ -288,10 +288,10 @@ npm start
 | `npm run dist`                 | Build installers and archives for your platform.                                                                                        |
 | `npm run test:local -- ollama` | [Test a local model](docs/latency.md#local-models) on the sample screenshots.                                                           |
 
-If you try Opensky on a new desktop, I’d love to hear which shortcuts worked and whether the clicks landed where you expected. [Report a bug](https://github.com/saadkamal/opensky/issues/new?template=bug.yml) or [find your way around the code](CONTRIBUTING.md).
+If you try AstraDesk on a new desktop, I’d love to hear which shortcuts worked and whether the clicks landed where you expected. [Report a bug](https://github.com/anilkumara9/astradesk/issues/new?template=bug.yml) or [find your way around the code](CONTRIBUTING.md).
 
 ## License
 
-Opensky is an independent project. You can use, change and fork the app under the [MIT license](LICENSE). The desktop drivers, tests and artwork are here too. You don’t need an Opensky account or a private backend. Third-party tools, models and hosted services have their own terms. [Benchmark credits](demo/README.md#credits).
+AstraDesk is an independent project. You can use, change and fork the app under the [MIT license](LICENSE). The desktop drivers, tests and artwork are here too. You don’t need an AstraDesk account or a private backend. Third-party tools, models and hosted services have their own terms. [Benchmark credits](demo/README.md#credits).
 
-Copyright 2026 Saad Kamal and Opensky contributors.
+Copyright 2026 Saad Kamal and AstraDesk contributors.

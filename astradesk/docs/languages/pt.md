@@ -12,15 +12,15 @@ Pede ao Opensky que indique o botão para silenciar o microfone numa videochamad
 
 ## Transferência e instalação
 
-**macOS / Linux** · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/saadkamal/opensky/releases/download/v0.6.2/SHA256SUMS)
+**macOS / Linux** · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/SHA256SUMS)
 
-**Windows** · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/saadkamal/opensky/releases/download/v0.6.3/SHA256SUMS) · [Compilação do código-fonte](#build-from-source)
+**Windows** · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Compilação do código-fonte](#build-from-source)
 
 | Plataforma | Descarregar | Instalação |
 | --- | --- | --- |
-| macOS · Apple Silicon | [DMG](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-mac-arm64.zip) | No Mac, arrasta o Opensky do DMG para **Applications**. |
-| Windows · x64 | [Setup.exe](https://github.com/saadkamal/opensky/releases/download/v0.6.3/Opensky-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.6.3/Opensky-0.6.3-win-x64.zip) | No Windows, executa `Setup.exe`. Para o ZIP portátil, extrair toda a pasta e iniciar `Opensky.exe`. |
-| Linux · x64 | [AppImage](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-linux-x64.tar.gz) | **AppImage** — `chmod +x Opensky-0.6.2-linux-x64.AppImage` → `./Opensky-0.6.2-linux-x64.AppImage`. **tar.gz** — No Linux, instala as ferramentas, descomprime o ficheiro e executa `./opensky`. [Guia de Linux](../linux.md) |
+| macOS · Apple Silicon | [DMG](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | No Mac, arrasta o Opensky do DMG para **Applications**. |
+| Windows · x64 | [Setup.exe](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | No Windows, executa `Setup.exe`. Para o ZIP portátil, extrair toda a pasta e iniciar `Opensky.exe`. |
+| Linux · x64 | [AppImage](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | **AppImage** — `chmod +x AstraDesk-0.6.2-linux-x64.AppImage` → `./AstraDesk-0.6.2-linux-x64.AppImage`. **tar.gz** — No Linux, instala as ferramentas, descomprime o ficheiro e executa `./opensky`. [Guia de Linux](../linux.md) |
 
 **Windows 0.6.3** · [Settings → Preferences → Pointer tolerance → Controller](../commands.md#gamepads-and-pointer-drift)
 
@@ -30,13 +30,13 @@ Os ficheiros para macOS e Windows têm assinatura digital. A Apple verificou a a
 
 ## Demonstração
 
-[![Opensky compras por voz em Linux](../demo/shopping-preview.jpg)](https://saadkamal.github.io/opensky/#demo)
+[![Opensky compras por voz em Linux](../demo/shopping-preview.jpg)](https://anilkumara9.github.io/astradesk/#demo)
 
-Na demonstração, o Opensky encontra uma Instax Mini 13 cor-de-rosa na JB Hi-Fi, abre uma avaliação e adiciona a câmara ao carrinho quando lhe pedem. A gravação foi feita em Linux com ChatGPT e GPT-6.3 Astra no modo Fast. A execução demorou 73 segundos. O vídeo de 33 segundos corta as pausas e acrescenta uma narração sintética e música. [Ver com legendas](https://saadkamal.github.io/opensky/#demo) · [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
+Na demonstração, o Opensky encontra uma Instax Mini 13 cor-de-rosa na JB Hi-Fi, abre uma avaliação e adiciona a câmara ao carrinho quando lhe pedem. A gravação foi feita em Linux com ChatGPT e GPT-6.3 Astra no modo Fast. A execução demorou 73 segundos. O vídeo de 33 segundos corta as pausas e acrescenta uma narração sintética e música. [Ver com legendas](https://anilkumara9.github.io/astradesk/#demo) · [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
 
-[![Segunda demonstração · 3:40 · 2048 → LibreOffice → Excalidraw → fundo do ambiente de trabalho](../demo/stargazing-preview.jpg)](https://saadkamal.github.io/opensky/#stargazing)
+[![Segunda demonstração · 3:40 · 2048 → LibreOffice → Excalidraw → fundo do ambiente de trabalho](../demo/stargazing-preview.jpg)](https://anilkumara9.github.io/astradesk/#stargazing)
 
-[Segunda demonstração · 3:40 · 2048 → LibreOffice → Excalidraw → fundo do ambiente de trabalho](https://saadkamal.github.io/opensky/#stargazing)
+[Segunda demonstração · 3:40 · 2048 → LibreOffice → Excalidraw → fundo do ambiente de trabalho](https://anilkumara9.github.io/astradesk/#stargazing)
 
 ## Primeira execução
 
@@ -53,7 +53,7 @@ No Mac, escolhe **Settings → Permissions → Microphone → Allow**. Se tivere
 > [!IMPORTANT]
 > **Stop** — Termina a sessão na barra ou no menu da área de notificação. O Gemini Live e o MiniCPM Live partilham o áudio do microfone e o ecrã principal mesmo em silêncio. O MiniCPM processa a transmissão localmente. **Listen automatically on launch** — Com esta opção ativa, a partilha começa assim que abres o Opensky. Fecha as janelas privadas e acompanha as ações. [Privacidade e fluxos de dados](../../SECURITY.md)
 
-<kbd>Esc</kbd> — Prime uma vez durante uma tarefa para a interromper e de novo dentro de um segundo para ocultar a barra. No Omarchy, segue as regras da janela flutuante e os atalhos do guia. <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>O</kbd> / <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>Esc</kbd> · `opensky --stop` · [Hyprland](../../packaging/omarchy/opensky.lua)
+<kbd>Esc</kbd> — Prime uma vez durante uma tarefa para a interromper e de novo dentro de um segundo para ocultar a barra. No Omarchy, segue as regras da janela flutuante e os atalhos do guia. <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>O</kbd> / <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>Esc</kbd> · `opensky --stop` · [Hyprland](../../packaging/omarchy/astradesk.lua)
 
 ### Idioma e comandos locais
 

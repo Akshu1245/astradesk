@@ -5,7 +5,7 @@ const path = require("node:path");
 const { setTimeout: wait } = require("node:timers/promises");
 const assert = require("node:assert/strict");
 const dir = fs.mkdtempSync(
-  path.join(require("node:os").tmpdir(), "opensky-live-"),
+  path.join(require("node:os").tmpdir(), "astradesk-live-"),
 );
 app.setPath("userData", dir);
 delete process.env.OPENAI_API_KEY;

@@ -12,9 +12,9 @@ Opensky हे macOS, Windows आणि Linux डेस्कटॉपवर ब
 
 ## डाउनलोड
 
-macOS · Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/saadkamal/opensky/releases/download/v0.6.2/SHA256SUMS)
+macOS · Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/SHA256SUMS)
 
-Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/saadkamal/opensky/releases/download/v0.6.3/SHA256SUMS) · [Linux / Omarchy](../linux.md)
+Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Linux / Omarchy](../linux.md)
 
 **Windows 0.6.3** · [Settings → Preferences → Pointer tolerance → Controller](../commands.md#gamepads-and-pointer-drift)
 
@@ -22,9 +22,9 @@ Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.
 
 | OS | डाउनलोड | इंस्टॉल करा |
 | --- | --- | --- |
-| macOS · Apple Silicon · 0.6.2 | [DMG](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-mac-arm64.zip) | DMG उघडून Opensky **Applications** फोल्डरमध्ये ओढा. |
-| Windows · x64 · 0.6.3 | [Setup EXE](https://github.com/saadkamal/opensky/releases/download/v0.6.3/Opensky-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.6.3/Opensky-0.6.3-win-x64.zip) | इंस्टॉलर चालवा. ZIP असल्यास संपूर्ण फोल्डर उघडून `Opensky.exe` चालवा. |
-| Linux · x64 · 0.6.2 | [AppImage](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-linux-x64.tar.gz) | AppImage साठी `chmod +x Opensky-0.6.2-linux-x64.AppImage && ./Opensky-0.6.2-linux-x64.AppImage`. **tar.gz** · [डेस्कटॉप साधने](../linux.md) इंस्टॉल करा, संग्रहातील फाइल काढा आणि `./opensky` चालवा. |
+| macOS · Apple Silicon · 0.6.2 | [DMG](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | DMG उघडून Opensky **Applications** फोल्डरमध्ये ओढा. |
+| Windows · x64 · 0.6.3 | [Setup EXE](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | इंस्टॉलर चालवा. ZIP असल्यास संपूर्ण फोल्डर उघडून `Opensky.exe` चालवा. |
+| Linux · x64 · 0.6.2 | [AppImage](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | AppImage साठी `chmod +x AstraDesk-0.6.2-linux-x64.AppImage && ./AstraDesk-0.6.2-linux-x64.AppImage`. **tar.gz** · [डेस्कटॉप साधने](../linux.md) इंस्टॉल करा, संग्रहातील फाइल काढा आणि `./opensky` चालवा. |
 
 Mac आणि Windows डाउनलोडवर डिजिटल स्वाक्षरी आहे. Apple ने Mac अ‍ॅप आणि डिस्क इमेजचे नोटरीकरण केले आहे. Omarchy / Hyprland चा आधार प्रायोगिक आहे आणि एक सक्रिय डिस्प्ले लागतो. X11 साठी `xdotool` वापरले जाते.
 
@@ -32,11 +32,11 @@ Mac आणि Windows डाउनलोडवर डिजिटल स्व�
 
 मी Opensky ला JB Hi-Fi वर गुलाबी Instax Mini 13 शोधायला, परीक्षणे उघडायला आणि कॅमेरा कार्टमध्ये ठेवायला सांगितले. खरेदी करण्यापूर्वी काम थांबले. उपशीर्षकांसह व्हिडिओ 33 सेकंदांचा आहे. Linux वर ChatGPT आणि GPT-6.3 Astra **Fast** वापरून प्रत्यक्ष कामाला 73 सेकंद लागले. व्हिडिओत मी प्रतीक्षा कमी केली आणि कृत्रिम आवाज व संगीत जोडले. [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
 
-[![बोलून खरेदी](../demo/shopping-preview.jpg)](https://saadkamal.github.io/opensky/#demo)
+[![बोलून खरेदी](../demo/shopping-preview.jpg)](https://anilkumara9.github.io/astradesk/#demo)
 
-[![डेस्कटॉप प्रात्यक्षिक · 3 मिनिटे 40 सेकंद · 2048 → LibreOffice → Excalidraw → वॉलपेपर](../demo/stargazing-preview.jpg)](https://saadkamal.github.io/opensky/#stargazing)
+[![डेस्कटॉप प्रात्यक्षिक · 3 मिनिटे 40 सेकंद · 2048 → LibreOffice → Excalidraw → वॉलपेपर](../demo/stargazing-preview.jpg)](https://anilkumara9.github.io/astradesk/#stargazing)
 
-[डेस्कटॉप प्रात्यक्षिक · 3 मिनिटे 40 सेकंद · 2048 → LibreOffice → Excalidraw → वॉलपेपर](https://saadkamal.github.io/opensky/#stargazing)
+[डेस्कटॉप प्रात्यक्षिक · 3 मिनिटे 40 सेकंद · 2048 → LibreOffice → Excalidraw → वॉलपेपर](https://anilkumara9.github.io/astradesk/#stargazing)
 
 <a id="quick-start"></a>
 
@@ -169,7 +169,7 @@ Opensky मोफत आहे. अंगभूत आज्ञा आणि स
 
 क्लिक चुकत असल्यास रिकाम्या दस्तऐवजात स्केल आणि फोकस तपासा. Hyprland ला XWayland, `grim`, `wtype`, `wlrctl` लागतात. इतर Wayland डेस्कटॉपचे नियंत्रण अजून उपलब्ध नाही. Linux ट्रेसाठी स्थिती सूचना सेवा व किल्लीसाठी Secret Service किंवा KWallet लागते. मॉडेल यादी रिकामी असल्यास सर्व्हर सुरू करून **Refresh** करा. **Text only** दिसल्यास Whisper तपासा. Omarchy मध्ये थांबवण्याचा शॉर्टकट आधी तपासा आणि सामान्य वापरकर्ता म्हणून चालवा.
 
-[Linux / Omarchy](../linux.md) · [`opensky.lua`](../../packaging/omarchy/opensky.lua) · [GitHub Issues](https://github.com/saadkamal/opensky/issues/new?template=bug.yml)
+[Linux / Omarchy](../linux.md) · [`opensky.lua`](../../packaging/omarchy/astradesk.lua) · [GitHub Issues](https://github.com/saadkamal/opensky/issues/new?template=bug.yml)
 
 <a id="build-from-source"></a>
 

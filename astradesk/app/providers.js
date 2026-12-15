@@ -1,3 +1,4 @@
+const { envValue } = require("./env");
 const { languageCode } = require("./languages");
 const { localModel, studioId } = require("./local-services");
 const { normalizeBaseUrl } = require("./gateway-url");
@@ -20,7 +21,7 @@ const slots = {
 const variables = {
   api: "OPENAI_API_KEY",
   vercel: "AI_GATEWAY_API_KEY",
-  custom: "OPENSKY_CUSTOM_API_KEY",
+  custom: "ASTRADESK_CUSTOM_API_KEY",
   openrouter: "OPENROUTER_API_KEY",
   routerlive: "OPENROUTER_API_KEY",
   gemini: "GEMINI_API_KEY",
@@ -52,15 +53,17 @@ function modelSettings(config, env = process.env) {
   return {
     ...defaults,
     ollama: config.model || defaults.ollama,
-    api: env.OPENSKY_MODEL || defaults.api,
+    api: envValue(env, "MODEL") || defaults.api,
     ...config.models,
   };
 }
 // A custom key only applies to its configured root, including any tenant path.
 function customEnvRoot(env) {
-  if (!env.OPENSKY_CUSTOM_API_KEY || !env.OPENSKY_CUSTOM_BASE_URL) return "";
+  const key = envValue(env, "CUSTOM_API_KEY");
+  const base = envValue(env, "CUSTOM_BASE_URL");
+  if (!key || !base) return "";
   try {
-    return normalizeBaseUrl(env.OPENSKY_CUSTOM_BASE_URL);
+    return normalizeBaseUrl(base);
   } catch {
     return "";
   }
@@ -189,7 +192,7 @@ function saveConfig(config, prefs, storage, env = process.env) {
       )
         throw Error(
           id === "custom"
-            ? "Unlock the system key store or set both OPENSKY_CUSTOM_BASE_URL and OPENSKY_CUSTOM_API_KEY."
+            ? "Unlock the system key store or set both ASTRADESK_CUSTOM_BASE_URL and ASTRADESK_CUSTOM_API_KEY."
             : "Unlock the system key store or set " + variables[id] + ".",
         );
       const secret = id === "custom" ? next.customBaseUrl + "\n" + key : key;

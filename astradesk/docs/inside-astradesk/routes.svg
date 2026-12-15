@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 446" width="920" height="446" role="img" aria-labelledby="title" font-family="Arial, sans-serif">
-<title id="title">How Opensky handles a local command</title>
+<title id="title">How AstraDesk handles a local command</title>
 <rect x="0" y="0" width="920" height="446" fill="#f2f6fc" rx="22"/>
 <defs><marker id="arrow" orient="auto" markerWidth="8" markerHeight="8" refX="6" refY="3"><path d="M0 0 L6 3 L0 6" fill="#6b85ac"/></marker></defs>
 <text x="32" y="46" font-size="28" fill="#102444" font-weight="700" text-anchor="start">Two ways through a local command</text>

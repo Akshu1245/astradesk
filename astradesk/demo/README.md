@@ -1,18 +1,18 @@
 # Hands full?
 
-[![A pizza recipe open beside the Opensky voice bar](../docs/demo/poster.jpg)](https://saadkamal.github.io/opensky/demo/opensky.mp4)
+[![A pizza recipe open beside the AstraDesk voice bar](../docs/demo/poster.jpg)](https://anilkumara9.github.io/astradesk/demo/astradesk.mp4)
 
-**[Watch the 30-second film](https://saadkamal.github.io/opensky/demo/opensky.mp4)** · [Gemini 4 Live at 1×](https://saadkamal.github.io/opensky/demo/replay.mp4) · [Local at 1×](https://saadkamal.github.io/opensky/demo/local.mp4)
+**[Watch the 30-second film](https://anilkumara9.github.io/astradesk/demo/astradesk.mp4)** · [Gemini 4 Live at 1×](https://anilkumara9.github.io/astradesk/demo/replay.mp4) · [Local at 1×](https://anilkumara9.github.io/astradesk/demo/local.mp4)
 
 Your hands are covered in flour. The recipe is a scroll away. How much mozzarella do you need? I wanted to see if I could get an answer and start the oven timer without touching the keyboard.
 
-I made a [recipe page](scene.html) with a working oven timer and gave Opensky the same minute of [generated speech](results/cues.json) five ways. The film cuts between the kitchen and one Gemini 4 Live session. The full replay shows every command from that session, including the pauses.
+I made a [recipe page](scene.html) with a working oven timer and gave AstraDesk the same minute of [generated speech](results/cues.json) five ways. The film cuts between the kitchen and one Gemini 4 Live session. The full replay shows every command from that session, including the pauses.
 
 ## What ran where
 
-The [recorder](run.cjs) opens a hidden, isolated Electron window. It feeds the same audio in 20 ms chunks to Opensky’s actual provider clients. When a client asks for an image, it gets just the recipe. The microphone and personal desktop stay out of the recording. The model can’t see the subtitles.
+The [recorder](run.cjs) opens a hidden, isolated Electron window. It feeds the same audio in 20 ms chunks to AstraDesk’s actual provider clients. When a client asks for an image, it gets just the recipe. The microphone and personal desktop stay out of the recording. The model can’t see the subtitles.
 
-Only scrolling, drawing a marker and pressing Space work in the demo. The page handles those actions itself. Space starts or pauses its timer. The recorder checks each marker against the button’s bounds **after** Opensky chooses the coordinates. The [replay](scene.js) redraws the recipe and Opensky bar from the recorded events, with a clock and subtitles added for the viewer.
+Only scrolling, drawing a marker and pressing Space work in the demo. The page handles those actions itself. Space starts or pauses its timer. The recorder checks each marker against the button’s bounds **after** AstraDesk chooses the coordinates. The [replay](scene.js) redraws the recipe and AstraDesk bar from the recorded events, with a clock and subtitles added for the viewer.
 
 ## Ten requests in one minute
 
@@ -26,21 +26,21 @@ I ran this on a MacBook Pro with an M3 Max and 48 GB of memory. Click a model na
 | [Whisper base.en + Qwen3-VL 2B · Ollama](results/qwen-local.json) | 10/10 | 320 ms | 1,451 ms |
 | [GPT-6.3 Astra Fast · ChatGPT via Codex](results/astra-fast.json) | 7/10 | 2,942 ms | 3,677 ms |
 
-I picked Gemini 4 for the film. The two direct Google runs were effectively tied overall, and 4 had the shortest wait on the visual requests. **Simple commands were quicker locally.** Whisper recognized six scroll and Space commands that Opensky could run without asking Qwen to look at the page.
+I picked Gemini 4 for the film. The two direct Google runs were effectively tied overall, and 4 had the shortest wait on the visual requests. **Simple commands were quicker locally.** Whisper recognized six scroll and Space commands that AstraDesk could run without asking Qwen to look at the page.
 
-The clock starts at the end of the last 20 ms block that passes [Opensky’s speech threshold](../app/speech.js). It stops when Opensky hands off an action or displays the first piece of an answer. That distinction matters. In the film, “You need” appeared after 1,185 ms. The amount, **250 grams**, appeared after 1,211 ms. The first scroll took 979 ms and the Start timer marker took 1,237 ms.
+The clock starts at the end of the last 20 ms block that passes [AstraDesk’s speech threshold](../app/speech.js). It stops when AstraDesk hands off an action or displays the first piece of an answer. That distinction matters. In the film, “You need” appeared after 1,185 ms. The amount, **250 grams**, appeared after 1,211 ms. The first scroll took 979 ms and the Start timer marker took 1,237 ms.
 
 Connection time and the target app’s response time are separate. Google took 660 ms to connect to Gemini 4 and 930 ms for 3.8. OpenRouter took 3,695 ms. Astra didn’t finish the last three commands before the next request or the end of the minute. Its median includes only the seven responses I saw.
 
-These are individual runs on one page. I ran the three final Gemini sessions concurrently. The earlier Astra and local recordings used the same speech and page while I was still adjusting the instructions and how Opensky handles markers. I warmed up the local models first. A cold start had already cost me the first ingredient answer. On the local replay the bar shows completion, a millisecond or two after the action request used in the table. [More latency tests](../docs/latency.md) cover other screens and models.
+These are individual runs on one page. I ran the three final Gemini sessions concurrently. The earlier Astra and local recordings used the same speech and page while I was still adjusting the instructions and how AstraDesk handles markers. I warmed up the local models first. A cold start had already cost me the first ingredient answer. On the local replay the bar shows completion, a millisecond or two after the action request used in the table. [More latency tests](../docs/latency.md) cover other screens and models.
 
 ### What broke during filming
 
 In early takes I said “scroll up” and watched the page go down. Sometimes it scrolled twice. The marker also missed the timer. I made three changes to [Gemini Live handling](../app/gemini.js).
 
 - An unambiguous transcript now constrains the requested direction or Space press. Speech alone can’t fire a tool.
-- Opensky suppresses duplicate inputs within the same request. It shows the first answer text while the model is still finishing its audio.
-- For “point to” requests, Opensky [checks the text locally](../app/pointing.js) on the last frame. It can correct a marker when it finds one confident match. This works best with white English text on a colored button. It never clicks on the strength of that match.
+- AstraDesk suppresses duplicate inputs within the same request. It shows the first answer text while the model is still finishing its audio.
+- For “point to” requests, AstraDesk [checks the text locally](../app/pointing.js) on the last frame. It can correct a marker when it finds one confident match. This works best with white English text on a colored button. It never clicks on the strength of that match.
 
 Across the three final Gemini runs, all six markers landed inside the requested controls, all twelve scrolls went the right way exactly once, and all six Space presses and six quantities were correct. Icons, ambiguous labels and moving pages are still harder cases.
 
@@ -93,7 +93,7 @@ Other recorder options are `gemini gemini-3.8-live`, `routerlive` with `OPENROUT
 
 ## Credits
 
-I built Opensky with GPT-6.3 Astra in Codex. [OpenAI’s Skydive](https://openai.com/index/meet-skydive/) inspired the project. This is an independent experiment.
+I built AstraDesk with GPT-6.3 Astra in Codex. [OpenAI’s Skydive](https://openai.com/index/meet-skydive/) inspired the project. This is an independent experiment.
 
 The [music and sound effects](score.py) are original. The voice uses [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) with `af_heart`. The [MIT license](../LICENSE) covers the original code and score. The finished videos, stills and GIF include kitchen footage under the [Mixkit Stock Video Free License](https://mixkit.co/license/#videoFree). Download source clips from Mixkit for your own edits.
 

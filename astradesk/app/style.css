@@ -1,19 +1,31 @@
+/* AstraDesk premium UI.
+   Tokens: one solid accent, no gradients, no glow. Motion is transform /
+   opacity only, at most 150ms, and off under prefers-reduced-motion.
+   Text contrast meets WCAG 2.2 AA on both themes. */
 * {
   box-sizing: border-box;
 }
 :root {
   color-scheme: light dark;
-  --ink: light-dark(#162339, #f1f5ff);
-  --muted: light-dark(#647186, #acb8cd);
-  --line: light-dark(#182c4919, #ffffff21);
-  --surface: light-dark(#fafcfffa, #171c27fa);
-  --blue: light-dark(#155ee9, #89b6ff);
+  --ink: light-dark(#1a2436, #eef2fa);
+  --muted: light-dark(#55647a, #b3bfd4);
+  --line: light-dark(#182c491f, #ffffff26);
+  --surface: light-dark(#fbfcfffa, #171c27fa);
+  --surface-2: light-dark(#eef3fb, #202839);
+  --accent: light-dark(#1765e8, #7fb0ff);
+  --accent-solid: #1765e8;
+  --accent-hover: #1459cc;
+  --accent-soft: light-dark(#e8f1fe, #1d2b45);
+  --danger: #c2410c;
+  --ok: light-dark(#0f7a4d, #5fd3a0);
+  --radius: 14px;
+  --shadow: 0 8px 24px #111f3926, 0 1px 3px #142f451c;
 }
 body {
   margin: 0;
   overflow: hidden;
   font:
-    14px/1.45 -apple-system,
+    14px/1.5 -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
@@ -26,11 +38,9 @@ body {
 main {
   margin: 12px 16px 20px;
   background: var(--surface);
-  border-radius: 26px;
+  border-radius: 24px;
   border: 1px solid var(--line);
-  box-shadow:
-    0 5px 15px #111f392a,
-    0 1px 3px #142f451c;
+  box-shadow: var(--shadow);
   overflow: hidden;
 }
 #command,
@@ -40,10 +50,10 @@ footer,
 #response {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 #command {
-  padding: 9px 10px 9px 14px;
+  padding: 10px 10px 10px 14px;
   -webkit-app-region: drag;
 }
 img {
@@ -53,30 +63,39 @@ img {
 button,
 input,
 textarea,
-summary {
+summary,
+select {
   -webkit-app-region: no-drag;
   font: inherit;
   color: inherit;
 }
 input,
-textarea {
+textarea,
+select {
   min-width: 0;
   border: 1px solid var(--line);
-  background: transparent;
+  background: var(--surface);
   border-radius: 10px;
-  padding: 9px;
+  padding: 9px 10px;
   outline: none;
   width: 100%;
 }
-input:focus,
-textarea:focus {
-  border-color: var(--blue);
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 #prompt {
   border: none;
   padding: 0;
   font-size: 15px;
   flex: 1;
+  background: transparent;
+}
+#prompt:focus-visible {
+  outline: none;
 }
 ::placeholder {
   color: var(--muted);
@@ -85,21 +104,37 @@ button {
   border: none;
   cursor: pointer;
   background: none;
-  padding: 7px 10px;
+  padding: 8px 12px;
+  min-height: 36px;
   border-radius: 10px;
   color: var(--muted);
-  font-weight: 500;
+  font-weight: 550;
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out,
+    transform 150ms ease-out,
+    opacity 150ms ease-out;
 }
 button:hover,
 summary:hover {
-  background: var(--line);
+  background: var(--surface-2);
   color: var(--ink);
+}
+button:focus-visible,
+summary:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+button:active {
+  transform: translateY(1px);
 }
 #command button {
   border-radius: 50%;
-  width: 34px;
-  height: 34px;
-  padding: 7px;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 8px;
   display: grid;
   place-items: center;
 }
@@ -114,24 +149,23 @@ svg {
 }
 #command #go,
 .primary {
-  background: linear-gradient(145deg, #308cff, #2052e5);
-  color: white;
-  box-shadow:
-    inset 0 1px 2px #ffffff36,
-    0 2px 4px #144abe24;
+  background: var(--accent-solid);
+  color: #fff;
+  box-shadow: 0 2px 6px #144abe33;
 }
 #command #go {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
 }
 #go:hover,
 .primary:hover {
-  filter: brightness(1.1);
-  color: white;
+  background: var(--accent-hover);
+  color: #fff;
 }
 #stop {
   color: var(--ink);
-  background: var(--line);
+  background: var(--surface-2);
 }
 .arrow,
 .waves,
@@ -151,7 +185,7 @@ svg {
 i {
   height: 16px;
   width: 2px;
-  background: white;
+  background: #fff;
   border-radius: 3px;
   animation: pulse 0.65s infinite alternate;
 }
@@ -168,13 +202,14 @@ i:last-child {
   }
 }
 #response {
-  border-top: 1px solid var(--line);
-  margin: 0 14px;
-}
-#response {
   align-items: flex-start;
   justify-content: space-between;
-  padding: 10px 0 12px 5px;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  margin: 0 14px;
+  padding: 10px 12px 12px;
+  background: var(--surface-2);
+  border-radius: 12px;
 }
 #answer {
   user-select: text;
@@ -183,19 +218,28 @@ i:last-child {
   max-height: 180px;
   overflow: auto;
   padding-top: 3px;
+  font-size: 13.5px;
 }
 #dismiss {
   font-size: 19px;
-  padding: 0 6px;
+  padding: 0 8px;
+  min-height: 30px;
 }
 #settings {
-  /* Was defined twice (540px here, 590px later); the later rule won, so the
-     merged rule keeps the effective values: no border, 590px max height. */
+  /* One rule (was defined twice at 540px then 590px; 590px won). Flex
+     column + sticky footer so the bottom row is never cut off. */
+  display: flex;
+  flex-direction: column;
   border: 0;
   margin: 0 14px;
-  padding: 20px 7px 16px;
+  padding: 20px 8px 0;
   max-height: 590px;
   overflow: auto;
+  /* Content scrolled to the sticky footer never stops half-hidden under it. */
+  scroll-padding-bottom: 84px;
+}
+#settings[hidden] {
+  display: none;
 }
 header,
 footer,
@@ -214,12 +258,13 @@ kbd {
   border: 1px solid var(--line);
   padding: 3px 7px;
   border-radius: 6px;
+  background: var(--surface-2);
 }
 label {
   display: block;
   font-size: 13px;
   font-weight: 600;
-  margin: 16px 0 6px;
+  margin: 18px 0 8px;
 }
 p,
 details,
@@ -234,10 +279,14 @@ textarea {
   resize: none;
 }
 #teachMode,
-#privacyMode {
-  width: 17px;
-  height: 17px;
-  accent-color: #2369f2;
+#privacyMode,
+#automaticUpdates,
+#localVoice,
+#autoListen {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent-solid);
+  flex: none;
 }
 #dailyCap,
 #streamFps {
@@ -252,23 +301,42 @@ textarea {
 #confirmTeach {
   flex: none;
   color: #fff;
-  background: #c2410c;
+  background: var(--danger);
   border-radius: 8px;
-  padding: 4px 10px;
+  padding: 6px 12px;
+  min-height: 32px;
+}
+#confirmSafety:hover,
+#confirmTeach:hover {
+  background: #a8380a;
+  color: #fff;
 }
 #speedList p {
   margin: 4px 0;
+  font-variant-numeric: tabular-nums;
 }
 #permissions button {
-  color: var(--blue);
+  color: var(--accent);
   padding: 6px 4px;
+}
+details {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 4px 14px 10px;
+  margin: 12px 0;
+  background: var(--surface);
+}
+details summary {
+  font-weight: 650;
+  color: var(--ink);
+  font-size: 13.5px;
 }
 summary {
   cursor: pointer;
-  padding: 7px 0;
+  padding: 8px 0;
 }
 footer {
-  margin-top: 14px;
+  margin-top: 16px;
 }
 #provider {
   font: inherit;
@@ -282,16 +350,16 @@ footer {
 #plan .row {
   margin-top: 8px;
   font-size: 13px;
-  color: var(--blue);
+  color: var(--accent);
 }
 #getKey {
-  color: var(--blue);
+  color: var(--accent);
   margin-top: 10px;
   padding: 0;
   font-size: 12px;
 }
 #login {
-  color: var(--blue);
+  color: var(--accent);
   flex-shrink: 0;
   padding: 4px;
 }
@@ -309,19 +377,19 @@ footer {
   overflow: hidden;
 }
 #dot {
-  height: 6px;
-  width: 6px;
+  height: 7px;
+  width: 7px;
   background: var(--muted);
   border-radius: 50%;
   flex: none;
 }
 #identity.listening #dot {
-  background: #16b77d;
+  background: var(--ok);
 }
 #state {
   white-space: nowrap;
   margin-left: auto;
-  color: var(--blue);
+  color: var(--accent);
 }
 header {
   -webkit-app-region: drag;
@@ -344,13 +412,14 @@ nav {
   display: flex;
   padding: 3px;
   margin: 18px 0 12px;
-  background: var(--line);
+  background: var(--surface-2);
   border-radius: 12px;
 }
 nav button {
   flex: 1;
   font-size: 12px;
   line-height: 18px;
+  min-height: 32px;
 }
 nav [aria-pressed="true"] {
   background: var(--surface);
@@ -389,7 +458,7 @@ nav [aria-pressed="true"] {
   flex: 1;
 }
 #languageExamples {
-  color: var(--blue);
+  color: var(--accent);
   overflow-wrap: anywhere;
 }
 #model {
@@ -397,7 +466,7 @@ nav [aria-pressed="true"] {
 }
 #capability {
   font-size: 12px;
-  color: var(--blue);
+  color: var(--accent);
   margin-top: 10px;
 }
 #notice,
@@ -410,13 +479,13 @@ nav [aria-pressed="true"] {
 #setupError,
 #fallback {
   background: light-dark(#fff4dc, #44311b);
-  color: light-dark(#87510d, #ffdb90);
-  padding: 9px 11px;
+  color: light-dark(#7a4a08, #ffdb90);
+  padding: 10px 12px;
   border-radius: 10px;
 }
 #localPanel button {
   font: inherit;
-  color: var(--blue);
+  color: var(--accent);
   padding: 4px 0;
   flex-shrink: 0;
 }
@@ -426,7 +495,7 @@ nav [aria-pressed="true"] {
 #localPanel,
 #plan {
   font-size: 12px;
-  color: var(--blue);
+  color: var(--accent);
   margin-top: 7px;
 }
 .permission {
@@ -435,7 +504,7 @@ nav [aria-pressed="true"] {
   justify-content: space-between;
   gap: 12px;
   border-bottom: 1px solid var(--line);
-  padding: 10px 0;
+  padding: 12px 0;
   color: var(--ink);
 }
 .permission p {
@@ -444,12 +513,12 @@ nav [aria-pressed="true"] {
 }
 .permission button {
   white-space: nowrap;
-  color: var(--blue);
-  background: var(--line);
+  color: var(--accent);
+  background: var(--surface-2);
   font-size: 12px;
 }
 .permission button:disabled {
-  color: light-dark(#057253, #80e8c5);
+  color: var(--ok);
   background: transparent;
 }
 button:disabled {
@@ -458,22 +527,17 @@ button:disabled {
 }
 #checkAll {
   padding-left: 0;
-  color: var(--blue);
+  color: var(--accent);
   font-size: 13px;
 }
-#automaticUpdates,
-#localVoice,
-#autoListen {
-  width: 17px;
-  height: 17px;
-  accent-color: #2369f2;
-}
 footer {
-  padding-top: 12px;
+  padding: 12px 0 16px;
   border-top: 1px solid var(--line);
   position: sticky;
-  bottom: -16px;
-  background: var(--surface);
+  bottom: 0;
+  /* Solid, not the translucent surface: scrolling text must never show
+     through or peek out below the footer. */
+  background: light-dark(#fbfcff, #171c27);
 }
 footer button {
   padding: 9px 14px;
@@ -488,7 +552,7 @@ footer button {
 #guideBack,
 #guideDocs,
 #guideRefresh {
-  color: var(--blue);
+  color: var(--accent);
   font-size: 13px;
   padding: 6px 0;
 }
@@ -502,6 +566,7 @@ footer button {
 }
 #guideChoices button {
   width: 100%;
+  min-height: 44px;
   position: relative;
   text-align: left;
   font-size: 14px;
@@ -516,13 +581,13 @@ footer button {
   position: absolute;
   right: 12px;
   top: calc(50% - 13px);
-  color: var(--blue);
+  color: var(--accent);
   font-size: 21px;
 }
 #guideChoices button:hover,
 #guideChoices button:focus-visible {
-  border-color: var(--blue);
-  background: light-dark(#eff5ff, #202c42);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 #guideChoices span {
   display: block;
@@ -532,14 +597,14 @@ footer button {
   margin-top: 4px;
 }
 #guideSummary {
-  background: light-dark(#eaf3ff, #1d2b45);
+  background: var(--accent-soft);
   padding: 12px 14px;
   margin: 12px 0;
   border-radius: 12px;
   overflow-wrap: anywhere;
 }
 #guideSummary strong {
-  color: var(--blue);
+  color: var(--accent);
 }
 #guideSummary p {
   margin-bottom: 0;
@@ -553,4 +618,12 @@ footer button {
   width: 100%;
   padding: 10px;
   margin-top: 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

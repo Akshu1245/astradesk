@@ -12,15 +12,15 @@ Pyydä Openskyä osoittamaan videopuhelun mykistyspainiketta tai lataamaan kuva,
 
 ## Lataus ja asennus
 
-**macOS / Linux** · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/saadkamal/opensky/releases/download/v0.6.2/SHA256SUMS)
+**macOS / Linux** · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/SHA256SUMS)
 
-**Windows** · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/saadkamal/opensky/releases/download/v0.6.3/SHA256SUMS) · [Kääntäminen lähdekoodista](#build-from-source)
+**Windows** · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Kääntäminen lähdekoodista](#build-from-source)
 
 | Alusto | Lasketaan | Asennus |
 | --- | --- | --- |
-| macOS · Apple Silicon | [DMG](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-mac-arm64.zip) | Avaa Macissa DMG-tiedosto ja vedä Opensky kansioon **Applications**. |
-| Windows · x64 | [Setup.exe](https://github.com/saadkamal/opensky/releases/download/v0.6.3/Opensky-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.6.3/Opensky-0.6.3-win-x64.zip) | Suorita Windowsissa `Setup.exe`. Lähetettävän ZIP:n osalta otetaan koko kansion ja käynnistetään `Opensky.exe`. |
-| Linux · x64 | [AppImage](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/saadkamal/opensky/releases/download/v0.6.2/Opensky-0.6.2-linux-x64.tar.gz) | **AppImage** — `chmod +x Opensky-0.6.2-linux-x64.AppImage` → `./Opensky-0.6.2-linux-x64.AppImage`. **tar.gz** — Asenna Linuxissa tarvittavat työkalut, pura paketti ja suorita `./opensky`. [Linux-ohje](../linux.md) |
+| macOS · Apple Silicon | [DMG](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | Avaa Macissa DMG-tiedosto ja vedä Opensky kansioon **Applications**. |
+| Windows · x64 | [Setup.exe](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | Suorita Windowsissa `Setup.exe`. Lähetettävän ZIP:n osalta otetaan koko kansion ja käynnistetään `Opensky.exe`. |
+| Linux · x64 | [AppImage](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [tar.gz](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | **AppImage** — `chmod +x AstraDesk-0.6.2-linux-x64.AppImage` → `./AstraDesk-0.6.2-linux-x64.AppImage`. **tar.gz** — Asenna Linuxissa tarvittavat työkalut, pura paketti ja suorita `./opensky`. [Linux-ohje](../linux.md) |
 
 **Windows 0.6.3** · [Settings → Preferences → Pointer tolerance → Controller](../commands.md#gamepads-and-pointer-drift)
 
@@ -30,13 +30,13 @@ macOS- ja Windows-lataukset on allekirjoitettu. Apple on vahvistanut Mac-sovellu
 
 ## Esittely
 
-[![Opensky ostaa äänen kautta Linuxissa](../demo/shopping-preview.jpg)](https://saadkamal.github.io/opensky/#demo)
+[![Opensky ostaa äänen kautta Linuxissa](../demo/shopping-preview.jpg)](https://anilkumara9.github.io/astradesk/#demo)
 
-Esittelyssä Opensky löytää JB Hi-Fi -kaupasta vaaleanpunaisen Instax Mini 13 -kameran, avaa arvostelun ja lisää kameran pyydettäessä ostoskoriin. Tallenne tehtiin Linuxissa ChatGPT:llä ja GPT-6.3 Astran Fast-tilalla. Suoritus kesti 73 sekuntia. 33 sekunnin videosta on poistettu taukoja ja siihen on lisätty synteettinen kertojaääni ja musiikkia. [Katso tekstitettynä](https://saadkamal.github.io/opensky/#demo) · [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
+Esittelyssä Opensky löytää JB Hi-Fi -kaupasta vaaleanpunaisen Instax Mini 13 -kameran, avaa arvostelun ja lisää kameran pyydettäessä ostoskoriin. Tallenne tehtiin Linuxissa ChatGPT:llä ja GPT-6.3 Astran Fast-tilalla. Suoritus kesti 73 sekuntia. 33 sekunnin videosta on poistettu taukoja ja siihen on lisätty synteettinen kertojaääni ja musiikkia. [Katso tekstitettynä](https://anilkumara9.github.io/astradesk/#demo) · [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
 
-[![Toinen esittely · 3:40 · 2048 → LibreOffice → Excalidraw → taustakuva](../demo/stargazing-preview.jpg)](https://saadkamal.github.io/opensky/#stargazing)
+[![Toinen esittely · 3:40 · 2048 → LibreOffice → Excalidraw → taustakuva](../demo/stargazing-preview.jpg)](https://anilkumara9.github.io/astradesk/#stargazing)
 
-[Toinen esittely · 3:40 · 2048 → LibreOffice → Excalidraw → taustakuva](https://saadkamal.github.io/opensky/#stargazing)
+[Toinen esittely · 3:40 · 2048 → LibreOffice → Excalidraw → taustakuva](https://anilkumara9.github.io/astradesk/#stargazing)
 
 ## Ensimmäinen käynnistys
 
@@ -53,7 +53,7 @@ Valitse Macissa **Settings → Permissions → Microphone → Allow**. Jos olet 
 > [!IMPORTANT]
 > **Stop** — Lopeta istunto palkista tai ilmaisinalueen valikosta. Gemini Live ja MiniCPM Live lähettävät mikrofonin ääntä ja ensisijaisen näytön kuvaa myös hiljaisuuden aikana. MiniCPM käsittelee lähetteen paikallisesti. **Listen automatically on launch** — Kun asetus on käytössä, jakaminen alkaa heti Opensky-sovelluksen avautuessa. Sulje yksityiset ikkunat ja seuraa toimintoja. [Yksityisyys ja tietolähteet](../../SECURITY.md)
 
-<kbd>Esc</kbd> — Keskeytä tehtävä painamalla kerran ja piilota palkki painamalla uudelleen sekunnin sisällä. Omarchyssa käytä oppaan kelluvan ikkunan sääntöjä ja pikanäppäimiä. <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>O</kbd> / <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>Esc</kbd> · `opensky --stop` · [Hyprland](../../packaging/omarchy/opensky.lua)
+<kbd>Esc</kbd> — Keskeytä tehtävä painamalla kerran ja piilota palkki painamalla uudelleen sekunnin sisällä. Omarchyssa käytä oppaan kelluvan ikkunan sääntöjä ja pikanäppäimiä. <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>O</kbd> / <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>Esc</kbd> · `opensky --stop` · [Hyprland](../../packaging/omarchy/astradesk.lua)
 
 ### Kieli ja paikalliset komennot
 

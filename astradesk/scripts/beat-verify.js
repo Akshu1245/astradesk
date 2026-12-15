@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { setTimeout: wait } = require("node:timers/promises");
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-beat-shots-"));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "astradesk-beat-shots-"));
 app.setPath("userData", dir);
 app.getPreferredSystemLanguages = () => ["en-US"];
 // OPENAI_API_KEY is intentionally NOT deleted here: the run is started
@@ -14,12 +14,12 @@ app.getPreferredSystemLanguages = () => ["en-US"];
 // store (headless env has none). It is a fake key; nothing calls the API.
 for (const name of [
   "AI_GATEWAY_API_KEY",
-  "OPENSKY_CUSTOM_API_KEY",
-  "OPENSKY_CUSTOM_BASE_URL",
+  "ASTRADESK_CUSTOM_API_KEY",
+  "ASTRADESK_CUSTOM_BASE_URL",
   "OPENROUTER_API_KEY",
   "GEMINI_API_KEY",
   "HYPRLAND_INSTANCE_SIGNATURE",
-  "OPENSKY_MODEL",
+  "ASTRADESK_MODEL",
 ])
   delete process.env[name];
 const output = path.resolve(__dirname, "../../verification/screenshots");

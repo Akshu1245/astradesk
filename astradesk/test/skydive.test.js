@@ -31,7 +31,7 @@ const {
 } = require("../app/metrics");
 const { local } = require("../app/commands");
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "opensky-skydive-"));
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "astradesk-skydive-"));
 
 test("stream forwards only changed frames, at most the configured fps", () => {
   const seen = [];

@@ -35,7 +35,7 @@ function routes() {
     text(x + w / 2, y + 39, label, 22, fill, 600, "middle");
   const path = (d) =>
     `<path fill="none" stroke="#6b85ac" stroke-width="2.5" d="${d}" marker-end="url(#arrow)"/>`;
-  return figure(446, "How Opensky handles a local command", [
+  return figure(446, "How AstraDesk handles a local command", [
     '<defs><marker id="arrow" orient="auto" markerWidth="8" markerHeight="8" refX="6" refY="3"><path d="M0 0 L6 3 L0 6" fill="#6b85ac"/></marker></defs>',
     text(32, 46, "Two ways through a local command", 28, ink, 700),
     box(32, 75, 178, "Microphone"),

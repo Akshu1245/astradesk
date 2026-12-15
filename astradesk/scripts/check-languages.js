@@ -76,7 +76,7 @@ async function main() {
   if (process.platform !== "darwin")
     throw Error("This fixture uses macOS speech synthesis.");
   await ready("whisper");
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-languages-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "astradesk-languages-"));
   try {
     const clips = samples.map(([id, voice, command]) => ({
       id,
@@ -85,9 +85,9 @@ async function main() {
     }));
     const results = { primary: await measure(clips) };
     // Keep the audio samples identical when comparing a second local server.
-    if (process.env.OPENSKY_COMPARE_WHISPER_PORT) {
-      process.env.OPENSKY_WHISPER_PORT =
-        process.env.OPENSKY_COMPARE_WHISPER_PORT;
+    if (process.env.ASTRADESK_COMPARE_WHISPER_PORT) {
+      process.env.ASTRADESK_WHISPER_PORT =
+        process.env.ASTRADESK_COMPARE_WHISPER_PORT;
       await ready("whisper");
       results.comparison = await measure(clips);
     }

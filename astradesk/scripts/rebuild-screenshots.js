@@ -6,18 +6,18 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { setTimeout: wait } = require("node:timers/promises");
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-rebuild-shots-"));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "astradesk-rebuild-shots-"));
 app.setPath("userData", dir);
 app.getPreferredSystemLanguages = () => ["en-US"];
 for (const name of [
   "OPENAI_API_KEY",
   "AI_GATEWAY_API_KEY",
-  "OPENSKY_CUSTOM_API_KEY",
-  "OPENSKY_CUSTOM_BASE_URL",
+  "ASTRADESK_CUSTOM_API_KEY",
+  "ASTRADESK_CUSTOM_BASE_URL",
   "OPENROUTER_API_KEY",
   "GEMINI_API_KEY",
   "HYPRLAND_INSTANCE_SIGNATURE",
-  "OPENSKY_MODEL",
+  "ASTRADESK_MODEL",
 ])
   delete process.env[name];
 const output = path.resolve(__dirname, "../../verification/screenshots");
@@ -81,7 +81,7 @@ app
         $("privacyMode").checked = true;
         $("dailyCap").value = 50;
         $("callsToday").textContent = "Cloud calls today: 3 of 50";
-        $("fallbackNote").textContent = "If gemini fails, Opensky retries with api.";
+        $("fallbackNote").textContent = "If gemini fails, AstraDesk retries with api.";
         await refreshMacros();
         await refreshHistory();
         $("macrosBox").open = true;

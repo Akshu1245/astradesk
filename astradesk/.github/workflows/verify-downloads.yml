@@ -34,7 +34,7 @@ jobs:
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           cd "$RUNNER_TEMP"
           base="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
-          prefix="Opensky-${TAG#v}-mac-arm64"
+          prefix="AstraDesk-${TAG#v}-mac-arm64"
           for asset in SHA256SUMS "$prefix.zip" "$prefix.dmg"; do
             curl --fail --silent --show-error --location --retry 3 "$base/$asset" -o "$asset"
           done
@@ -57,7 +57,7 @@ jobs:
           $ErrorActionPreference = "Stop"
           if ($env:TAG -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw "Expected vMAJOR.MINOR.PATCH" }
           $base = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG"
-          $prefix = "Opensky-$($env:TAG.Substring(1))-win-x64"
+          $prefix = "AstraDesk-$($env:TAG.Substring(1))-win-x64"
           $dest = $env:RUNNER_TEMP
           $sums = (Invoke-RestMethod "$base/SHA256SUMS") -split "\r?\n"
           function Get-VerifiedDownload([string]$name) {
@@ -84,9 +84,9 @@ jobs:
           $zip = Get-VerifiedDownload "$prefix.zip"
           $portable = Join-Path $dest 'portable'
           Expand-Archive -LiteralPath $zip -DestinationPath $portable
-          Assert-Publisher "$portable\Opensky.exe"
+          Assert-Publisher "$portable\AstraDesk.exe"
           Invoke-Installer $setup
-          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Opensky.exe -File
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter AstraDesk.exe -File
           if (@($exe).Count -ne 1) { throw "Expected one per-user installation" }
           $root = $exe.DirectoryName
           Assert-Publisher $exe.FullName
@@ -96,5 +96,5 @@ jobs:
               throw "Installed file differs from ZIP at $relative"
             }
           }
-          Invoke-Installer "$root\Uninstall Opensky.exe"
-          if (Test-Path $exe.FullName) { throw "Uninstall left Opensky.exe behind" }
+          Invoke-Installer "$root\Uninstall AstraDesk.exe"
+          if (Test-Path $exe.FullName) { throw "Uninstall left AstraDesk.exe behind" }

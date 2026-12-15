@@ -17,14 +17,14 @@ const { setTimeout: wait } = require("node:timers/promises");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const dir = fs.mkdtempSync(
-  require("node:path").join(require("node:os").tmpdir(), "opensky-test-"),
+  require("node:path").join(require("node:os").tmpdir(), "astradesk-test-"),
 );
 app.setPath("userData", dir);
 app.getPreferredSystemLanguages = () => ["en-US"];
 delete process.env.OPENAI_API_KEY;
 delete process.env.AI_GATEWAY_API_KEY;
-process.env.OPENSKY_CUSTOM_API_KEY = "synthetic-gateway-key";
-process.env.OPENSKY_CUSTOM_BASE_URL = "https://gateway.example.com/team/v1/";
+process.env.ASTRADESK_CUSTOM_API_KEY = "synthetic-gateway-key";
+process.env.ASTRADESK_CUSTOM_BASE_URL = "https://gateway.example.com/team/v1/";
 delete process.env.OPENROUTER_API_KEY;
 delete process.env.GEMINI_API_KEY;
 delete process.env.HYPRLAND_INSTANCE_SIGNATURE;
@@ -235,7 +235,7 @@ app
     );
     assert(
       await run(
-        '$("key").disabled && $("key").placeholder.includes("OPENSKY_CUSTOM_API_KEY")',
+        '$("key").disabled && $("key").placeholder.includes("ASTRADESK_CUSTOM_API_KEY")',
       ),
     );
     assert(
@@ -335,7 +335,7 @@ app
       await waitForLabel("Test" + i);
       times.push(performance.now() - begin);
     }
-    if (process.env.OPENSKY_SAMPLE_TIMES)
+    if (process.env.ASTRADESK_SAMPLE_TIMES)
       logTiming(
         JSON.stringify({ labelMs: times.map((t) => Number(t.toFixed(3))) }),
       );
@@ -602,7 +602,7 @@ app
     assert.equal(await run('$("micRow").hidden'), false);
     assert.equal(
       await run('$("prompt").placeholder'),
-      "Opensky에 무엇을 할지 알려주세요…",
+      "AstraDesk에 무엇을 할지 알려주세요…",
     );
     assert.equal(
       await run(

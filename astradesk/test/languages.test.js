@@ -179,7 +179,7 @@ test("README demo cards link the play previews to their own players", () => {
       ["shopping", "demo"],
       ["stargazing", "stargazing"],
     ]) {
-      const link = `/demo/${demo}-preview.jpg)](https://saadkamal.github.io/opensky/#${anchor})`;
+      const link = `/demo/${demo}-preview.jpg)](https://anilkumara9.github.io/astradesk/#${anchor})`;
       assert.ok(page.includes(link), file + " → " + demo);
     }
   }
@@ -189,7 +189,7 @@ test("translated READMEs keep installation, provider and support details current
   const downloads = (page) =>
     new Set(
       page.match(
-        /https:\/\/github\.com\/saadkamal\/opensky\/releases\/download\/[^)\s"]+/g,
+        /https:\/\/github\.com\/anilkumara9\/astradesk\/releases\/download\/[^)\s"]+/g,
       ),
     );
   const expected = downloads(

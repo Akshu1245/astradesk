@@ -99,7 +99,10 @@ test("parallel safe steps run concurrently, cap 3, results in order", async () =
   assert.ok(maxActive > 1, "ran in parallel, maxActive=" + maxActive);
   assert.ok(maxActive <= 3, "cap is 3, maxActive=" + maxActive);
   // 6 x 20 ms sequential would be ~120 ms; two waves of 3 take ~40 ms.
-  assert.ok(elapsed < 100, "parallel took " + elapsed + " ms");
+  // The wall-clock bound is generous on purpose: under a loaded test run
+  // the same code measured 158 ms (maxActive still proved concurrency),
+  // so a tight bound flakes. Parallelism is proven by maxActive above.
+  assert.ok(elapsed < 300, "parallel took " + elapsed + " ms");
 });
 
 test("parallel rejects click/type/press/open, allows scroll/label/screenshot", async () => {

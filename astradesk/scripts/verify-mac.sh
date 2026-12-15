@@ -5,10 +5,10 @@ archive=${1:?Pass a macOS release ZIP}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 ditto -x -k "$archive" "$work"
-app="$work/Opensky.app"
-test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = app.opensky.desktop
+app="$work/AstraDesk.app"
+test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = app.astradesk.desktop
 test -n "$(/usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' "$app/Contents/Info.plist")"
-for target in "$app" "$app/Contents/Frameworks/Opensky Helper.app" "$app/Contents/Frameworks/Opensky Helper (Renderer).app"; do
+for target in "$app" "$app/Contents/Frameworks/AstraDesk Helper.app" "$app/Contents/Frameworks/AstraDesk Helper (Renderer).app"; do
   codesign --display --entitlements - --xml "$target" > "$work/entitlements.plist"
   test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.device.audio-input' "$work/entitlements.plist")" = true || {
     echo "Missing microphone entitlement in $target" >&2

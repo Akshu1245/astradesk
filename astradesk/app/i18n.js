@@ -54,8 +54,8 @@ const korean = {
   "Sensitive · 5 px": "민감 · 5 px",
   "Standard · 10 px": "표준 · 10 px",
   "Controller · 16 px": "컨트롤러 · 16 px",
-  "Choose Controller for stick drift. Larger movements still pause Opensky. Changes apply immediately.":
-    "스틱 쏠림이 있다면 컨트롤러를 선택하세요. 허용 범위를 넘으면 Opensky가 일시 정지됩니다. 변경 사항은 즉시 적용됩니다.",
+  "Choose Controller for stick drift. Larger movements still pause AstraDesk. Changes apply immediately.":
+    "스틱 쏠림이 있다면 컨트롤러를 선택하세요. 허용 범위를 넘으면 AstraDesk가 일시 정지됩니다. 변경 사항은 즉시 적용됩니다.",
   "Settings ↗": "설정 ↗",
   Restricted: "사용 제한됨",
   "Allow voice commands. Optional for typing.":
@@ -68,8 +68,8 @@ const korean = {
   "OpenAI-compatible API": "OpenAI 호환 API",
   "Base URL": "기본 URL",
   "API key (optional)": "API 키(선택 사항)",
-  "Use HTTPS or a local server. Opensky adds /chat/completions.":
-    "HTTPS 또는 로컬 서버를 사용하세요. Opensky가 /chat/completions를 덧붙입니다.",
+  "Use HTTPS or a local server. AstraDesk adds /chat/completions.":
+    "HTTPS 또는 로컬 서버를 사용하세요. AstraDesk가 /chat/completions를 덧붙입니다.",
   "Saving a new URL clears the previous key and turns off automatic listening.":
     "새 URL을 저장하면 이전 키가 삭제되고 자동 듣기가 꺼집니다.",
   "Save the new API URL first. You can then turn on automatic listening here.":
@@ -99,14 +99,14 @@ const korean = {
   "X11 input via xdotool.": "xdotool을 통해 X11 입력을 제어합니다.",
   "Install grim to capture your display.":
     "화면을 캡처하려면 grim을 설치하세요.",
-  "Drag to move Opensky": "드래그하여 Opensky 이동",
-  "Ask Opensky to do something…": "Opensky에 무엇을 할지 알려주세요…",
+  "Drag to move AstraDesk": "드래그하여 AstraDesk 이동",
+  "Ask AstraDesk to do something…": "AstraDesk에 무엇을 할지 알려주세요…",
   Command: "명령",
   Settings: "설정",
   Stop: "중지",
   "Start voice": "음성 시작",
   Dismiss: "닫기",
-  "Welcome to Opensky": "Opensky에 오신 것을 환영합니다",
+  "Welcome to AstraDesk": "AstraDesk에 오신 것을 환영합니다",
   "Set up your desktop assistant": "데스크톱 도우미를 설정하세요",
   "Close settings": "설정 닫기",
   Connection: "연결",
@@ -137,12 +137,13 @@ const korean = {
   "Listen for spoken commands.": "음성 명령을 듣습니다.",
   "Check all permissions": "모든 권한 확인",
   "Listen automatically on launch": "앱을 열 때 자동으로 듣기",
-  "Show Opensky": "Opensky 열기",
+  "Show AstraDesk": "AstraDesk 열기",
   "Custom instructions": "사용자 지정 지침",
-  "How should Opensky work with you?": "Opensky가 어떻게 작업하면 좋을까요?",
+  "How should AstraDesk work with you?":
+    "AstraDesk가 어떻게 작업하면 좋을까요?",
   "Slower mouse movement": "마우스를 천천히 움직이기",
-  "While working, Opensky moves to the tray. Use the shortcut to bring it back, or choose Stop from the tray.":
-    "작업 중에는 Opensky가 트레이로 이동합니다. 단축키로 다시 열거나 트레이에서 ‘중지’를 선택하세요.",
+  "While working, AstraDesk moves to the tray. Use the shortcut to bring it back, or choose Stop from the tray.":
+    "작업 중에는 AstraDesk가 트레이로 이동합니다. 단축키로 다시 열거나 트레이에서 ‘중지’를 선택하세요.",
   "Local commands & shortcuts": "로컬 명령 및 단축키",
   "Try “open calculator”, “scroll down”, “press primary+a”, “type Hello”, “label Look here”, “screenshot” or “record 3”. Drag the logo to move the bar. Press Esc twice to stop and hide.":
     "‘open calculator’, ‘scroll down’, ‘press primary+a’, ‘type Hello’, ‘label Look here’, ‘screenshot’, ‘record 3’ 같은 내장 명령을 사용해 보세요. 로고를 드래그하면 입력창을 옮길 수 있습니다. Esc를 두 번 누르면 작업을 멈추고 창을 숨깁니다.",
@@ -176,17 +177,17 @@ const korean = {
   "Live audio + video": "실시간 음성 및 화면",
   "Voice + screen": "음성 및 화면",
   "Text + screen": "텍스트 및 화면",
-  "Starts streaming mic audio and screen images to the local MiniCPM server when Opensky opens.":
-    "Opensky가 열리면 마이크 음성과 화면 이미지가 로컬 MiniCPM 서버로 전송됩니다.",
+  "Starts streaming mic audio and screen images to the local MiniCPM server when AstraDesk opens.":
+    "AstraDesk가 열리면 마이크 음성과 화면 이미지가 로컬 MiniCPM 서버로 전송됩니다.",
   "Starts the microphone on launch. Whisper transcribes speech locally. Your selected vision model gets text and screen images as needed.":
     "시작할 때 마이크가 켜집니다. Whisper가 음성을 로컬에서 받아쓰고, 선택한 비전 모델은 필요한 경우 텍스트와 화면 이미지를 받습니다.",
-  "Opening Opensky will stream your mic and primary screen to {provider} until you stop. API charges may apply.":
-    "Opensky를 열면 중지할 때까지 마이크 음성과 주 화면이 {provider}에 전송됩니다. API 요금이 부과될 수 있습니다.",
+  "Opening AstraDesk will stream your mic and primary screen to {provider} until you stop. API charges may apply.":
+    "AstraDesk를 열면 중지할 때까지 마이크 음성과 주 화면이 {provider}에 전송됩니다. API 요금이 부과될 수 있습니다.",
   "OpenRouter and Google": "OpenRouter와 Google",
-  "Starts streaming microphone audio to OpenAI when Opensky opens.":
-    "Opensky를 열면 마이크 음성이 OpenAI로 전송됩니다.",
-  "Starts the microphone when Opensky opens. Spoken commands and screen images go to {provider}.":
-    "Opensky를 열면 마이크가 켜집니다. 음성 명령과 화면 이미지는 {provider}에 전송됩니다.",
+  "Starts streaming microphone audio to OpenAI when AstraDesk opens.":
+    "AstraDesk를 열면 마이크 음성이 OpenAI로 전송됩니다.",
+  "Starts the microphone when AstraDesk opens. Spoken commands and screen images go to {provider}.":
+    "AstraDesk를 열면 마이크가 켜집니다. 음성 명령과 화면 이미지는 {provider}에 전송됩니다.",
   " · Voice": " · 음성",
   "Custom model…": "사용자 지정 모델…",
   "Finish signing in in your browser…": "브라우저에서 로그인을 완료하세요…",
@@ -228,9 +229,9 @@ const korean = {
   Screen: "화면",
   "{permission} access failed. {error}":
     "{permission} 권한을 확인하지 못했습니다. {error}",
-  " After granting access, quit and reopen Opensky.":
-    " 권한을 허용한 뒤 Opensky를 종료하고 다시 여세요.",
-  "Opensky settings": "Opensky 설정",
+  " After granting access, quit and reopen AstraDesk.":
+    " 권한을 허용한 뒤 AstraDesk를 종료하고 다시 여세요.",
+  "AstraDesk settings": "AstraDesk 설정",
   "Choose a connection, then check access.":
     "연결 방식을 선택한 뒤 권한을 확인하세요.",
   "Manage your connection and desktop access.":
@@ -244,10 +245,11 @@ const korean = {
   Listening: "듣는 중",
   Working: "작업 중",
   "Tray only": "트레이에서만 열기",
-  "Quit Opensky": "Opensky 종료",
-  "Opensky · Sharing screen and microphone": "Opensky · 화면 및 마이크 공유 중",
-  "Opensky · Listening": "Opensky · 듣는 중",
-  "Opensky · Working": "Opensky · 작업 중",
+  "Quit AstraDesk": "AstraDesk 종료",
+  "AstraDesk · Sharing screen and microphone":
+    "AstraDesk · 화면 및 마이크 공유 중",
+  "AstraDesk · Listening": "AstraDesk · 듣는 중",
+  "AstraDesk · Working": "AstraDesk · 작업 중",
   "Listening…": "듣는 중…",
   Done: "완료",
   "Screenshot copied": "화면 캡처를 복사했습니다",

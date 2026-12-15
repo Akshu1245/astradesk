@@ -191,7 +191,7 @@ const updates = new Updates({
   busy: () => busy || voice,
   beforeRestart: () => stop(),
   progress: (text) => {
-    tray?.setToolTip(text || (voice ? listeningTip() : "Opensky"));
+    tray?.setToolTip(text || (voice ? listeningTip() : "AstraDesk"));
     ui("updateProgress", text);
   },
 });
@@ -382,7 +382,7 @@ ipcMain.handle("permissions", async (_, action) => {
     shell.openExternal("ms-settings:privacy-microphone");
   if (action === "help" && linux)
     shell.openExternal(
-      "https://github.com/saadkamal/opensky/blob/main/docs/linux.md",
+      "https://github.com/anilkumara9/astradesk/blob/main/docs/linux.md",
     );
   return permissionState();
 });
@@ -464,19 +464,19 @@ function stop(message = "") {
   liveProvider = null;
   voice = busy = false;
   visibility?.restore();
-  tray?.setToolTip("Opensky");
+  tray?.setToolTip("AstraDesk");
   globalShortcut.unregister("Escape");
   ui("reset");
   status(message);
 }
 function listeningTip() {
   return liveModels[provider()] || provider() === "minicpm"
-    ? tr("Opensky · Sharing screen and microphone")
-    : tr("Opensky · Listening");
+    ? tr("AstraDesk · Sharing screen and microphone")
+    : tr("AstraDesk · Listening");
 }
 function finish(message) {
   visibility?.restore();
-  tray?.setToolTip(voice ? listeningTip() : "Opensky");
+  tray?.setToolTip(voice ? listeningTip() : "AstraDesk");
   disarm();
   busy = false;
   status(message);
@@ -960,7 +960,7 @@ async function act(steps, localOnly = false, opts = {}) {
       // millisecond. Timestamp + random suffix makes the name unique.
       const file = path.join(
         app.getPath("videos"),
-        "Opensky-" +
+        "AstraDesk-" +
           Date.now() +
           "-" +
           crypto.randomBytes(4).toString("hex") +
@@ -1176,7 +1176,7 @@ function connect(id = provider()) {
   let settled;
   function prepare() {
     if (visibility.park()) {
-      tray.setToolTip(voice ? listeningTip() : tr("Opensky · Working"));
+      tray.setToolTip(voice ? listeningTip() : tr("AstraDesk · Working"));
       settled = delay(55);
     }
   }
@@ -1236,7 +1236,7 @@ ipcMain.handle("localModels", (_, id) => discover(id));
 ipcMain.handle("localSetup", () => localSetup());
 ipcMain.handle("localGuide", () =>
   shell.openExternal(
-    "https://github.com/saadkamal/opensky/blob/main/docs/local.md",
+    "https://github.com/anilkumara9/astradesk/blob/main/docs/local.md",
   ),
 );
 ipcMain.handle("getKey", (_, id) => {
@@ -1525,14 +1525,14 @@ else
         .createFromPath(path.join(__dirname, "../assets/tray.png"))
         .resize({ width: 18, height: 18 }),
     );
-    tray.setToolTip("Opensky");
+    tray.setToolTip("AstraDesk");
     tray.setContextMenu(
       Menu.buildFromTemplate([
-        { label: tr("Show Opensky"), click: show },
+        { label: tr("Show AstraDesk"), click: show },
         { label: tr("Stop"), click: () => stop() },
         { label: tr("Check for Updates…"), click: () => updates.check() },
         { type: "separator" },
-        { label: tr("Quit Opensky"), click: () => app.quit() },
+        { label: tr("Quit AstraDesk"), click: () => app.quit() },
       ]),
     );
     tray.on("click", show);

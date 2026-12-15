@@ -200,7 +200,7 @@ test("fuzzy local matching tolerates typos but not ambiguity", () => {
 });
 
 test("macros parse, persist and delete locally", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-macros-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "astradesk-macros-"));
   const parse = (text) => local(text, "en");
   assert.deepEqual(loadMacros(dir), []);
   const created = createMacro(
@@ -219,7 +219,7 @@ test("macros parse, persist and delete locally", () => {
 });
 
 test("history counts calls per day and the cap blocks cloud calls", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-history-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "astradesk-history-"));
   const day = new Date("2026-12-15T10:00:00");
   assert.equal(capBlocked(dir, 2, day), null);
   recordCall(dir, "gemini", "do a thing", day);

@@ -6,7 +6,7 @@ cd "$repo"
 assets="${1:?Pass a directory containing the Kokoro model and voices}"
 recording="${2:?Pass a local recording matching cut.json}"
 [ -f "$recording" ] || { echo "Recording not found" >&2; exit 1; }
-out=$(mktemp -d "${TMPDIR:-/tmp}/opensky-desktop.XXXXXXXX")
+out=$(mktemp -d "${TMPDIR:-/tmp}/astradesk-desktop.XXXXXXXX")
 echo "Rendering to $out"
 cp "$assets"/{kokoro-v1.0.onnx,voices-v1.0.bin} "$out/"
 export FFMPEG="${FFMPEG:-ffmpeg}"
@@ -24,5 +24,5 @@ node scripts/start.js demo/desktop/render.cjs "$out" final
 "$FFMPEG" -v error -i "$out/spot.mp4" -i "$out/mix.wav" -map 0:v -map 1:a \
   -c:v copy -af 'volume=1.5dB,alimiter=limit=0.95:level=0:latency=1' \
   -c:a aac -ar 48000 -b:a 192k -map_metadata -1 \
-  -metadata 'title=Opensky | A change of scenery' -movflags +faststart "$out/desktop.mp4"
+  -metadata 'title=AstraDesk | A change of scenery' -movflags +faststart "$out/desktop.mp4"
 echo "Exported $out/desktop.mp4"
