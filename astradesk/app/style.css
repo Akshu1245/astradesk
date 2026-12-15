@@ -49,11 +49,22 @@ body {
 }
 main {
   margin: 12px 16px 20px;
-  background: var(--surface);
+  /* Floating, Skydive-style: the bar window is transparent and the
+     only visible things are the head + pill. NO big dark shell around
+     them — the pill carries its own background and shadow, and the
+     app underneath stays visible around it. The shell returns only
+     when Settings is open (body.settings-open), because the settings
+     panel is a real panel, not a floating pill. */
+  background: transparent;
+  border: none;
+  box-shadow: none;
   border-radius: 24px;
+  overflow: hidden;
+}
+body.settings-open main {
+  background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
-  overflow: hidden;
 }
 .row,
 header,
@@ -164,19 +175,6 @@ a:focus-visible {
 button:active {
   transform: translateY(1px);
 }
-/* Mic button in the pill row: 44px blue circle, same hit area as
-   the old command-row mic. The gear beside the pill has its own rule
-   (#pillGear); the old command-row gear is gone with the row. */
-#pillRow #go {
-  border-radius: 50%;
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
-  padding: 9px;
-  display: grid;
-  place-items: center;
-  flex: none;
-}
 svg {
   width: 22px;
   height: 22px;
@@ -186,14 +184,12 @@ svg {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-#pillRow #go,
 .primary {
   background: var(--accent-solid);
   color: #fff;
   /* Subtle flat shadow only — the old blue glow is gone. */
   box-shadow: 0 1px 2px #10182840;
 }
-#go:hover,
 .primary:hover {
   background: var(--accent-hover);
   color: #fff;
@@ -201,40 +197,6 @@ svg {
 #stop {
   color: var(--ink);
   background: var(--surface-2);
-}
-.arrow,
-.waves,
-.text .mic,
-.voice .mic {
-  display: none;
-}
-.text .arrow {
-  display: block;
-}
-.voice:not(.text) .waves {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: 20px;
-}
-i {
-  height: 16px;
-  width: 2px;
-  background: #fff;
-  border-radius: 3px;
-  animation: pulse 0.65s infinite alternate;
-}
-i:nth-child(even) {
-  animation-delay: -0.38s;
-}
-i:first-child,
-i:last-child {
-  height: 8px;
-}
-@keyframes pulse {
-  to {
-    transform: scaleY(0.3);
-  }
 }
 /* Session history and macros read as the same chat: past commands are
    grey user bubbles, one per row. */
@@ -688,7 +650,10 @@ footer button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  /* Attached, Skydive-style: the head overlaps the pill's top edge,
+     no gap between them — head + pill read as one unit. The overlap
+     is the negative margin on #orb below, not a gap here. */
+  gap: 0;
   padding: 14px 16px 4px;
   -webkit-app-region: drag;
 }
@@ -703,6 +668,13 @@ footer button {
   border-radius: 50%;
   background: none;
   line-height: 0;
+  /* Attached to the pill: the head's bottom 16px sits over the pill's
+     top edge, centred, like Skydive's orb. z-index keeps the head
+     above the pill; the pill's extra top padding keeps its text clear
+     of the overlap. */
+  position: relative;
+  z-index: 2;
+  margin-bottom: -16px;
 }
 /* The head's canvas overflows its 112px box on hops and glow, like a
    box-shadow: the button must not clip it. */
@@ -720,16 +692,24 @@ footer button {
   gap: 8px;
   width: 100%;
   max-width: 100%;
+  /* Below the head: the head overlaps this row's top edge. */
+  position: relative;
+  z-index: 1;
+  /* Balances the 24px gear + 8px gap on the right, so the pill —
+     and the head centred above it — sit centred on the window
+     instead of 16px left of centre. */
+  padding-left: 32px;
 }
 #taskPill {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   flex: 1;
   min-width: 0;
-  min-height: 44px;
+  min-height: 52px;
   cursor: pointer;
-  padding: 8px 10px 8px 18px;
+  padding: 10px 10px 10px 18px;
   border-radius: 999px;
   border: 1px solid #9fd4e8;
   /* Pale blue pill, dark text — the target. Always light, so it reads
@@ -779,51 +759,52 @@ footer button {
   fill: #fff;
   stroke: none;
 }
-/* Settings button beside the pill: a real 36px button, not a faint
-   bare glyph. Before this it was 34px with no background, border or
-   colour of its own, so it read as a cramped grey smudge next to the
-   pill and its hit area was the icon, not the button. */
+/* Settings button beside the pill: small and quiet, not a loud round
+   button. 24px, no background, no border, muted at 45% opacity, full
+   opacity on hover/focus. It must never compete with the pill. */
 #pillGear {
   flex: none;
-  width: 36px;
-  height: 36px;
-  min-height: 36px;
-  padding: 6px;
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 3px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--surface-2);
-  border: 1px solid var(--line-strong);
-  color: var(--ink);
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  opacity: 0.45;
 }
 #pillGear:hover {
-  background: var(--accent-soft);
+  background: var(--surface-2);
+  opacity: 1;
 }
 #pillGear:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-#pillFullText {
+/* The expanded pill: the full text lives INSIDE the pill, on its own
+   wrapped line — the pill grows taller, it is not a second box below.
+   Hidden unless the pill is expanded; the one-line text is hidden
+   at the same time, so no utterance ever shows twice. */
+#taskPill #pillFullText {
+  flex: 1 1 100%;
   white-space: pre-wrap;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  padding-top: 2px;
 }
 .confirm-row {
   display: flex;
+  flex: 1 1 100%;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 4px;
 }
 .confirm-row:not(:has(button:not([hidden]))) {
   display: none;
-}
-#pillFull {
-  width: 100%;
-  padding: 8px 14px;
-  border-radius: 12px;
-  border: 1px solid #9fd4e8;
-  background: #bfe9f5;
-  color: #16202e;
-  font-size: 13px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
 }
 /* Typing mode: the pill text swaps for the input in place — same
    pill, same row, nothing appears below it. */

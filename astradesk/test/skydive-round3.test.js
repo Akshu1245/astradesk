@@ -57,11 +57,13 @@ test("pill: short text is untouched, long text truncates AND stays available", (
 test("pill: bar expands a truncated pill to the full text", () => {
   const js = read("app/bar.js");
   // The expanded pill renders the full exchange into #pillFullText
-  // (user line + reply), not just the one pill line.
+  // (user line + reply), not just the one pill line — and #pillFullText
+  // lives INSIDE #taskPill now: the pill itself expands, there is no
+  // separate box below it any more.
   assert.match(js, /\$\("pillFullText"\)\.textContent = lines\.join/);
   assert.match(js, /pillFullText\.length > PILL_MAX_CHARS/);
   assert.match(read("app/bar.html"), /id="taskPill"/);
-  assert.match(read("app/bar.html"), /id="pillFull" hidden/);
+  assert.doesNotMatch(read("app/bar.html"), /id="pillFull"/);
   // One line only when collapsed: ellipsis + nowrap in CSS.
   const css = read("app/style.css");
   assert.match(css, /#pillText \{[^}]*text-overflow: ellipsis;/);
@@ -79,10 +81,11 @@ test("robot head: the presence is the head + pill, orb retired", () => {
   assert.doesNotMatch(css, /@keyframes orb-shimmer/);
   assert.doesNotMatch(css, /@keyframes orb-work/);
   assert.match(css, /#robotHead \{[^}]*width: 112px;/);
-  // Pill matches the target: pale blue, dark text, 44px tall.
+  // Pill matches the target: pale blue, dark text, 52px tall (taller
+  // than the old 44px so the attached head's overlap clears its text).
   assert.match(css, /#taskPill \{[^}]*background: #bfe9f5;/);
   assert.match(css, /#taskPill \{[^}]*color: #16202e;/);
-  assert.match(css, /#taskPill \{[^}]*min-height: 44px;/);
+  assert.match(css, /#taskPill \{[^}]*min-height: 52px;/);
   // Pill-only: there is no command row to collapse any more. The
   // head + pill are the window; typing swaps the pill text for the
   // input in place (body.typing), nothing appears below the pill.

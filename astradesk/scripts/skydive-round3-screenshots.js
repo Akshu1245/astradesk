@@ -177,7 +177,7 @@ app
     await shot(
       "skydive-pill-expanded",
       bar,
-      `(() => { $("taskPill").click(); const full = $("pillFull"); return !full.hidden && full.textContent === "Which Andrew? Several contacts match that name, pick one" ? "OK" : "FAIL pill did not expand: hidden=" + full.hidden + " text=" + full.textContent; })()`,
+      `(() => { $("taskPill").click(); const full = $("pillFullText").textContent; return pillExpanded && full.includes("Which Andrew? Several contacts match that name, pick one") ? "OK" : "FAIL pill did not expand: expanded=" + pillExpanded + " text=" + full; })()`,
     );
     // Target framing: orb + pill only, nothing else — the same framing
     // as the boss's target image. Response card hidden, orb listening,

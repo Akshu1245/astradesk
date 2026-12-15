@@ -8,6 +8,11 @@ const defaultPrompt = input.placeholder;
 const PILL_MAX_CHARS = 48;
 let pillFullText = "";
 let orbTask = "";
+// Whether the pill itself is expanded (its one-line text hidden, the
+// full text shown inside the pill). There is no separate box below the
+// pill any more: #pillFull was deleted, the full text and the Confirm
+// buttons live inside #taskPill.
+let pillExpanded = false;
 // The conversation lives in the pill only (pill-only round): the last
 // user command and the last assistant reply are plain JS state, not a
 // card below the bar. The pill shows one line of it, truncated; the
@@ -85,15 +90,25 @@ function setPill(text, state) {
   $("pillText").title = full;
   if (state) setOrb(state);
   // The expanded pill shows the live line too, if it is open.
-  if (!$("pillFull").hidden) renderPillFull();
+  if (pillExpanded) renderPillFull();
 }
 // The expanded pill: the SAME pill opened up. Full conversation lines,
 // then the privacy line when privacy mode is on, then the model line.
-// The confirm buttons are DOM children of #pillFull, not text, so
+// The confirm buttons are DOM children of #taskPill, not text, so
 // rendering the text never wipes them.
+// No duplicated text: the one-line pill text is hidden while expanded,
+// so the full text is the only rendering. And the "You:" line is
+// dropped when the reply already contains the user's words — the
+// clarification "Which Android? Several contacts match that name,
+// pick one" already says the question, so printing the question again
+// above it is the same utterance twice.
 function renderPillFull() {
   const lines = [];
-  if (userText) lines.push("You: " + userText);
+  if (
+    userText &&
+    (!replyText || (replyText !== userText && !replyText.startsWith(userText)))
+  )
+    lines.push("You: " + userText);
   if (replyText) lines.push(replyText);
   else if (pillFullText) lines.push(pillFullText);
   if (prefs?.privacyMode)
@@ -104,10 +119,16 @@ function renderPillFull() {
 }
 function expandPill() {
   renderPillFull();
-  $("pillFull").hidden = false;
+  pillExpanded = true;
+  // The one-line text must go away while expanded: otherwise the same
+  // utterance shows twice, once truncated in the pill and once in full.
+  $("pillText").hidden = true;
+  $("pillFullText").hidden = false;
 }
 function collapsePill() {
-  $("pillFull").hidden = true;
+  pillExpanded = false;
+  $("pillFullText").hidden = true;
+  if (!document.body.classList.contains("typing")) $("pillText").hidden = false;
 }
 function enterTyping() {
   // The pill IS the text field: the status text swaps for the input,
@@ -133,10 +154,17 @@ function expandCommand() {
 function collapseCommand() {
   exitTyping();
 }
-$("orb").onclick = expandCommand;
+// The head IS the voice control, Skydive-style: click it to talk,
+// click again to stop. Typing lives on the pill: click the pill to
+// type. No mic button beside the pill any more — the bar is head +
+// pill + stop, nothing else.
+$("orb").onclick = () => {
+  if (voice) sky.send("stop");
+  else beginVoice();
+};
 $("taskPill").onclick = () => {
   if (!document.body.classList.contains("typing")) {
-    if (!$("pillFull").hidden) {
+    if (pillExpanded) {
       // Open pill, click again: collapse back to one line.
       collapsePill();
     } else if (
@@ -216,15 +244,6 @@ new ResizeObserver(() =>
   sky.send("resize", document.querySelector("main").offsetHeight + 32),
 ).observe(document.querySelector("main"));
 function refresh() {
-  const text = !!input.value.trim();
-  $("go").classList.toggle("text", text);
-  $("go").classList.toggle("voice", voice);
-  $("go").title = text
-    ? tr("Run command")
-    : voice
-      ? tr("End voice")
-      : tr("Start voice");
-  $("go").setAttribute("aria-label", $("go").title);
   $("pillStop").hidden = !busy && !voice;
   // Privacy is a state of the pill, not a box: a lock inside the pill
   // while privacy mode is on. The full line lives in the expanded pill.
@@ -327,7 +346,7 @@ function status(text) {
       : wording && text === "Done"
         ? wording.done
         : text || "";
-  if (!$("pillFull").hidden) renderPillFull();
+  if (pillExpanded) renderPillFull();
   // The stop button's visibility lives here too, not only in refresh():
   // a task that ends through status()/fail() must hide it at once,
   // instead of leaving it visible while idle until the next keystroke.
@@ -434,13 +453,9 @@ input.onkeydown = (e) => {
     input.blur();
   }
 };
-// The mic button in the pill row: with typed text it submits (arrow
-// state); with no text it starts voice; while listening it stops.
-$("go").onclick = () => {
-  if (input.value.trim()) submitCommand();
-  else if (voice) sky.send("stop");
-  else beginVoice();
-};
+// Typing submits on Enter (input.onkeydown); an empty submit starts
+// voice. There is no mic/arrow button any more: the head starts and
+// stops voice, the pill is for typing.
 function submitCommand() {
   if (!$("settings").hidden) return;
   const text = input.value.trim();

@@ -625,6 +625,7 @@ function closeSettings() {
   generation++;
   $("settings").hidden = true;
   $("orbView").hidden = false;
+  document.body.classList.remove("settings-open");
   $("key").value = "";
   collapseCommand();
 }
@@ -641,6 +642,7 @@ async function openSettings(saved, reconnect = false) {
     : tr("Manage your connection and desktop access.");
   $("orbView").hidden = true;
   $("settings").hidden = false;
+  document.body.classList.add("settings-open");
   $("shortcut").textContent = prefs.shortcut;
   $("pointerMode").value = prefs.pointerMode;
   $("appVersion").textContent = "AstraDesk " + prefs.version;

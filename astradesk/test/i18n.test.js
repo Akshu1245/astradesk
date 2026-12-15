@@ -34,7 +34,7 @@ test("static localization updates text and ARIA, but not option values or script
   };
   const script = { data: "Stop", parentElement: { closest: () => true } };
   const attrs = new Map([
-    ["aria-label", "Start voice"],
+    ["aria-label", "Listening"],
     ["value", "chatgpt"],
   ]);
   const element = {
@@ -55,7 +55,7 @@ test("static localization updates text and ARIA, but not option values or script
   assert.equal(doc.documentElement.lang, "ko");
   assert.equal(label.data, "설정");
   assert.equal(script.data, "Stop");
-  assert.equal(attrs.get("aria-label"), "음성 시작");
+  assert.equal(attrs.get("aria-label"), "듣는 중");
   assert.equal(attrs.get("value"), "chatgpt");
 });
 

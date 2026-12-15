@@ -27,10 +27,17 @@ test("bar: placeholder has no trailing ellipsis and cannot truncate", () => {
   assert.doesNotMatch(main, /width: 480/);
 });
 
-test("bar: mic and gear have 44px / 36px hit areas in the pill row", () => {
+test("bar: no mic button; the gear is small and quiet beside the pill", () => {
   const css = read("app/style.css");
-  assert.match(css, /#pillRow #go \{[^}]*width: 44px;/);
-  assert.match(css, /#pillGear \{[^}]*width: 36px;/);
+  // The big blue mic circle is gone: the head starts/stops voice, the
+  // pill is for typing, Enter submits. Nothing loud beside the pill.
+  assert.doesNotMatch(read("app/bar.html"), /id="go"/);
+  assert.doesNotMatch(css, /#pillRow #go/);
+  assert.doesNotMatch(css, /#go:hover/);
+  // The gear stays for settings access, but 24px, transparent, muted.
+  assert.match(css, /#pillGear \{[^}]*width: 24px;/);
+  assert.match(css, /#pillGear \{[^}]*background: transparent;/);
+  assert.match(css, /#pillGear \{[^}]*opacity: 0\.45;/);
   // No dismiss button any more: the pill collapses on click, and the
   // response card it dismissed is gone (see the pill-only test).
   assert.doesNotMatch(read("app/bar.html"), /id="dismiss"/);

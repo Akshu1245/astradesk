@@ -76,7 +76,8 @@ app
       for (const id of ["response", "command", "identity", "userBubble", "answer", "dismiss"]) {
         if (document.getElementById(id)) return "FAIL #" + id + " still in the bar";
       }
-      if (!$("pillFull").hidden) return "FAIL expanded pill open at idle";
+      if (pillExpanded) return "FAIL expanded pill open at idle";
+      if (document.getElementById("pillFull")) return "FAIL #pillFull box still in the bar";
       const h = document.querySelector("main").offsetHeight;
       if (h > 240) return "FAIL bar too tall at idle: main=" + h + "px";
       return "OK main=" + h + "px";
@@ -109,7 +110,7 @@ app
     await shot(
       "check-pill-expanded",
       bar,
-      `(() => { $("taskPill").click(); const full = $("pillFullText").textContent; if ($("pillFull").hidden) return "FAIL pill did not expand"; if (!full.includes("Which Android? Several contacts match that name, pick one")) return "FAIL full text missing: " + full; if (!full.includes("You: Which Android?")) return "FAIL user line missing: " + full; return "OK"; })()`,
+      `(() => { $("taskPill").click(); const full = $("pillFullText").textContent; if (!pillExpanded) return "FAIL pill did not expand"; if ($("pillFullText").hidden) return "FAIL full text hidden"; if ($("pillText").hidden === false) return "FAIL one-line text still shown while expanded"; if (!full.includes("Which Android? Several contacts match that name, pick one")) return "FAIL full text missing: " + full; if (full.includes("You: Which Android?")) return "FAIL user line duplicated: " + full; const n = full.split("Which Android? Several contacts match that name").length - 1; if (n !== 1) return "FAIL utterance shown " + n + " times: " + full; return "OK"; })()`,
     );
     await run(`(() => { $("taskPill").click(); status(""); })()`);
     // Privacy mode: a lock in the pill, no box below it.

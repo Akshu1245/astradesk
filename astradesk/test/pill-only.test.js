@@ -48,11 +48,12 @@ test("pill-only: the pill is the input and the conversation surface", () => {
   assert.match(barHtml, /<input[^>]*id="prompt"[^>]*>/);
   const pill = barHtml.slice(barHtml.indexOf('id="taskPill"'));
   assert.ok(
-    pill.indexOf('id="prompt"') < pill.indexOf('id="pillFull"'),
-    "prompt must sit inside the pill, before the expanded pill",
+    pill.indexOf('id="prompt"') < pill.indexOf('id="pillFullText"'),
+    "prompt must sit inside the pill, before the expanded full text",
   );
-  // Mic + gear sit beside the pill, in the same row.
-  assert.match(barHtml, /id="go"/);
+  // Only the small quiet gear sits beside the pill, in the same row.
+  // No mic button: the head starts/stops voice.
+  assert.doesNotMatch(barHtml, /id="go"/);
   assert.match(barHtml, /id="pillGear"/);
   // Typing swaps the pill text for the input in place.
   assert.match(barJs, /function enterTyping\(\)/);
@@ -75,8 +76,19 @@ test("pill-only: long lines truncate in the pill and expand in full", () => {
   assert.match(barJs, /function expandPill\(\)/);
   assert.match(barJs, /function collapsePill\(\)/);
   assert.match(barJs, /\$\("taskPill"\)\.onclick/);
-  assert.match(barHtml, /id="pillFull"/);
+  // No separate expanded box any more: #pillFull is gone, the full
+  // text and the Confirm buttons live inside #taskPill itself.
+  assert.doesNotMatch(barHtml, /id="pillFull"/);
   assert.match(barHtml, /id="pillFullText"/);
+  const pillInner = barHtml.slice(barHtml.indexOf('id="taskPill"'));
+  assert.ok(
+    pillInner.indexOf('id="pillFullText"') < pillInner.indexOf("</section>"),
+    "full text must sit inside the pill",
+  );
+  assert.ok(
+    pillInner.indexOf('id="confirmSafety"') > 0,
+    "Confirm button must sit inside the pill",
+  );
   // The expanded pill shows the exchange, not just the one line.
   assert.match(barJs, /lines\.push\("You: " \+ userText\)/);
   assert.match(barJs, /if \(replyText\) lines\.push\(replyText\)/);

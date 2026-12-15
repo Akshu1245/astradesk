@@ -24,8 +24,8 @@
         <button
           id="orb"
           type="button"
-          title="AstraDesk — click to type a command"
-          aria-label="AstraDesk — click to type a command"
+          title="AstraDesk — click to talk, click again to stop"
+          aria-label="AstraDesk — click to talk, click again to stop"
         >
           <!-- The robot head mounts here (bar.js). One character only. -->
           <span id="robotHead"></span>
@@ -69,20 +69,20 @@
                 <rect x="2.5" y="2.5" width="7" height="7" rx="1.5" />
               </svg>
             </button>
+            <!-- The pill expanded: the SAME pill opened up, not a second
+                 box below it. Full conversation text lives here, inside
+                 the pill, plus the Confirm buttons when a safety/teach
+                 check is waiting. Collapsed, the window is head + pill
+                 and nothing else. -->
+            <div id="pillFullText" hidden></div>
+            <div class="confirm-row">
+              <button id="confirmSafety" type="button" hidden>Confirm</button>
+              <button id="confirmTeach" type="button" hidden>Confirm</button>
+            </div>
           </div>
-          <button
-            id="go"
-            type="button"
-            title="Start voice"
-            aria-label="Start voice"
-          >
-            <svg class="mic" viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="9" y="3" width="6" height="12" rx="3" />
-              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg
-            ><svg class="arrow" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 20V4m-7 7 7-7 7 7" /></svg
-            ><span class="waves"><i></i><i></i><i></i><i></i><i></i></span>
-          </button>
+          <!-- Settings stays, but small and quiet: a 24px muted glyph
+               beside the pill, not a loud round button. The bar is
+               head + pill + stop, nothing else. -->
           <button
             id="pillGear"
             type="button"
@@ -100,13 +100,6 @@
              Full conversation text lives here, plus the Confirm buttons
              when a safety/teach check is waiting. Collapsed, the window
              is head + pill and nothing else. -->
-        <div id="pillFull" hidden>
-          <div id="pillFullText"></div>
-          <div class="confirm-row">
-            <button id="confirmSafety" type="button" hidden>Confirm</button>
-            <button id="confirmTeach" type="button" hidden>Confirm</button>
-          </div>
-        </div>
       </section>
       <form id="settings" hidden>
         <header>

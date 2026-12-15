@@ -103,7 +103,6 @@ const korean = {
   Command: "명령",
   Settings: "설정",
   Stop: "중지",
-  "Start voice": "음성 시작",
   Dismiss: "닫기",
   "Welcome to AstraDesk": "AstraDesk에 오신 것을 환영합니다",
   "Set up your desktop assistant": "데스크톱 도우미를 설정하세요",
@@ -236,8 +235,6 @@ const korean = {
   "Enter your {provider} API key or choose another connection.":
     "{provider} API 키를 입력하거나 다른 연결 방식을 선택하세요.",
   "Choose a model first.": "먼저 모델을 선택하세요.",
-  "Run command": "명령 실행",
-  "End voice": "음성 종료",
   Listening: "듣는 중",
   Working: "작업 중",
   "Tray only": "트레이에서만 열기",

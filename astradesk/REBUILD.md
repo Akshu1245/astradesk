@@ -1297,3 +1297,113 @@ spoken replies) — honest, not faked; live stream delivers 6 fps
 under Xvfb against a 10 fps cap; push still blocked —
 `anilkumara9/astradesk` does not exist yet and there is no valid
 token. Commit locally only.
+
+## Attach-bot + strip-clean + floating round (16 Dec 2026)
+
+Boss order, with four Skydive references: the robot head must attach
+to the pill like Skydive's orb (overlapping the pill's top edge,
+centred, no gap, one unit); the bar must be proper clean, no
+unnecessary things; and it must live small and floating over any app,
+not a big box covering the work. In every state, not just idle.
+
+### Attached head
+
+- `app/style.css`: `#orbView` gap 8px → 0; `#orb` gets
+  `margin-bottom: -16px`, `position: relative`, `z-index: 2`, so the
+  head's bottom 16px sits over the pill's top edge; `#pillRow`
+  `z-index: 1`. The pill is 52px tall with 10px top padding, so the
+  overlap clears its text. First screenshot caught the head 16px
+  right of the pill centre (the gear on the right unbalanced the
+  row); fixed with `padding-left: 32px` on `#pillRow`, which balances
+  the 24px gear + 8px gap. Measured in-page: overlap 16px, head
+  centre within 8px of pill centre; pixel-checked on the PNG too
+  (shell centre x=279, pill centre x=279.5).
+- Still the robot head (square, AstraDesk colours), not the flower
+  orb; no pointer inside the head.
+
+### No second box, no duplicated text
+
+- `#pillFull` deleted from `app/bar.html`, `app/bar.js` and
+  `app/style.css`. The full text (`#pillFullText`) and the Confirm
+  buttons now live INSIDE `#taskPill`: the pill wraps
+  (`flex-wrap: wrap`, full text `flex: 1 1 100%`) and grows taller
+  when expanded — the pill itself expands, not a box below it.
+- `app/bar.js`: new `pillExpanded` flag. Expanding hides the
+  one-line `#pillText`, so the same utterance cannot show twice
+  (once truncated, once in full). `renderPillFull()` drops the
+  "You:" line when the reply already contains the user's words:
+  "Which Android? Several contacts match that name, pick one"
+  already says the question, so the old expanded view printed it
+  twice. Expanded view now shows that utterance exactly once
+  (asserted in-page by counting occurrences).
+
+### Strip-clean: removed, element by element
+
+- The big blue mic/arrow button `#go` (44px circle) and its
+  waves/pulse CSS — deleted from `app/bar.html`, `app/bar.js`,
+  `app/style.css`. Voice moves to the head: click the head to talk,
+  click again to stop (`app/bar.js: $("orb").onclick`). Typing
+  stays on the pill (click the pill, Enter submits); an empty
+  submit still starts voice.
+- The loud 36px bordered gear button — now 24px, transparent, no
+  border, muted at 45% opacity, full opacity on hover/focus. It
+  stays for settings access, small and quiet.
+- Three dead i18n keys that only the deleted mic button used:
+  `"Start voice"`, `"Run command"`, `"End voice"` (removed from
+  `app/i18n.js`; the i18n fixture now uses `"Listening"`).
+- What stays on the bar: robot head, one pill line, black stop dot
+  inside the pill, small quiet gear. Working state is one line (the
+  task) + stop dot, same as Listening/Thinking.
+
+### Floating, no big dark shell
+
+- The bug: `main` painted a solid `var(--surface)` shell with
+  border + shadow around the whole bar window — a big dark box
+  covering the app underneath. Now `main` is transparent (no
+  background, border or shadow) by default; the pill carries its
+  own background and shadow. The solid shell returns only when
+  Settings is open (`body.settings-open`, toggled in
+  `app/setup.js:624,631`), because that is a real panel.
+- The window was already frameless, transparent and always-on-top
+  (`app/main.js`); the shell was the only box. Window is now
+  560x198 at idle (was 216 tall).
+- Proof: `attach-bot-floating.png` — the bar composited over a
+  notes app window at its real screen position (360,12). Note: Xvfb
+  has no compositor, so a raw screen capture renders the bar's
+  transparent area as a black box. The floating shot is therefore
+  two real captures composited the way a compositor would
+  (`scripts/attach-bot-shots.js` saves the app-only capture and the
+  RGBA bar capture + bounds; `scripts/attach-bot-composite.py`
+  pastes them). The bar capture itself is RGBA with ~73k fully
+  transparent pixels, and the in-page assertion checks the computed
+  `main` background is `rgba(0, 0, 0, 0)`.
+
+### Verification
+
+- `npm run check`: 272 tests pass, 0 fail (265 + 7 new in
+  `test/attach-bot.test.js`: head overlap, no second box, no
+  duplication, strip-clean, Working state, floating shell).
+- Smoke under Xvfb: pass, all 10 sections. (Run it as
+  `node scripts/start.js scripts/smoke.js`; plain `node
+  scripts/smoke.js` fails on `app` being undefined — invocation,
+  not a bug.)
+- Pack: pass, `dist/linux-unpacked/astradesk` present (235 MB),
+  `dist/` removed after.
+- `scripts/attach-bot-shots.js` (new): 11 `attach-bot-*.png` shots,
+  all in-page assertions OK, all opened and inspected — idle,
+  listening, thinking, working, long, expanded, privacy, safety,
+  settings, floating, plus `attach-bot-target-comparison.png`
+  (Skydive target left, AstraDesk right).
+- Side-by-side verdict: the attachment matches — head overlaps the
+  pill's top edge, centred, one unit. Differences on purpose: our
+  character is the square robot head, not the glossy flower orb;
+  our pill is wider (it carries a 48-char line + stop dot) and
+  flatter; Skydive's orb is glossier/more 3D.
+
+Still not perfect: speaking face never triggers (no spoken
+replies) — honest, not faked; live stream fps not re-measured this
+round (6 fps stands from the check round); the Working pill shows
+the live task text ("Check Bangalore weather"), not the generic
+word "Working" — one line only, by design; the floating proof is a
+composite of two real captures because Xvfb has no compositor (see
+above); this commit is local only, not pushed.

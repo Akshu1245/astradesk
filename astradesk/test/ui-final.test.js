@@ -45,15 +45,16 @@ test("no latency text in the pill", () => {
   assert.doesNotMatch(barJs, /\$\("pillLatency"\)\.textContent/);
 });
 
-// The settings gear beside the pill is a real 36px button with a
-// surface and border, not a faint bare glyph cramped against the pill.
-test("pill gear is a visible 36px button", () => {
+// The settings gear beside the pill is small and quiet now: 24px,
+// transparent, muted at 45% opacity. The bar is head + pill + stop;
+// the gear must not compete with the pill.
+test("pill gear is a small quiet 24px glyph", () => {
   const gear = css.match(/#pillGear \{[^}]*\}/s);
   assert.ok(gear, "#pillGear rule missing");
-  assert.match(gear[0], /width: 36px/);
-  assert.match(gear[0], /height: 36px/);
-  assert.match(gear[0], /background: var\(--surface-2\)/);
-  assert.match(gear[0], /border: 1px solid var\(--line-strong\)/);
+  assert.match(gear[0], /width: 24px/);
+  assert.match(gear[0], /height: 24px/);
+  assert.match(gear[0], /background: transparent/);
+  assert.match(gear[0], /opacity: 0\.45/);
 });
 
 // Checkboxes were native ~13px specks (Teach mode, Privacy mode).

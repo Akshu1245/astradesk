@@ -69,7 +69,8 @@ app
       for (const id of ["response", "command", "identity", "userBubble", "answer", "dismiss"]) {
         if (document.getElementById(id)) return "FAIL #" + id + " still in the bar";
       }
-      if (!$("pillFull").hidden) return "FAIL expanded pill open at idle";
+      if (pillExpanded) return "FAIL expanded pill open at idle";
+      if (document.getElementById("pillFull")) return "FAIL #pillFull box still in the bar";
       const h = document.querySelector("main").offsetHeight;
       if (h > 240) return "FAIL bar too tall at idle: main=" + h + "px";
       return "OK main=" + h + "px";
@@ -97,13 +98,13 @@ app
     await shot(
       "pill-only-expanded",
       bar,
-      `(() => { $("taskPill").click(); const full = $("pillFullText").textContent; if ($("pillFull").hidden) return "FAIL pill did not expand"; if (!full.includes("Which Android? Several contacts match that name, pick one")) return "FAIL full text missing: " + full; if (!full.includes("You: Which Android?")) return "FAIL user line missing: " + full; return "OK"; })()`,
+      `(() => { $("taskPill").click(); const full = $("pillFullText").textContent; if (!pillExpanded) return "FAIL pill did not expand"; if ($("pillText").hidden === false) return "FAIL one-line text still shown while expanded"; if (!full.includes("Which Android? Several contacts match that name, pick one")) return "FAIL full text missing: " + full; if (full.includes("You: Which Android?")) return "FAIL user line duplicated: " + full; return "OK"; })()`,
     );
     // Click again: collapse back to one line.
     await shot(
       "pill-only-collapsed",
       bar,
-      `(() => { $("taskPill").click(); return $("pillFull").hidden ? "OK" : "FAIL pill stayed open"; })()`,
+      `(() => { $("taskPill").click(); return !pillExpanded ? "OK" : "FAIL pill stayed open"; })()`,
     );
     // Privacy mode: a lock in the pill, no box below it. The privacy
     // block is a pill status like any other — truncated in the pill,
@@ -147,7 +148,7 @@ app
     await shot(
       "pill-only-safety",
       bar,
-      `(() => { status("Safety check: Text looks like a credential — never type secrets. Confirm in the bar to continue."); $("confirmSafety").hidden = false; expandPill(); syncRobotHead(); const pill = $("pillText").textContent; if (pill !== "Paused · Safety check") return "FAIL pill=" + pill; if ($("pillFull").hidden) return "FAIL expanded pill hidden on safety pause"; if ($("confirmSafety").hidden) return "FAIL confirm button hidden"; return "OK"; })()`,
+      `(() => { status("Safety check: Text looks like a credential — never type secrets. Confirm in the bar to continue."); $("confirmSafety").hidden = false; expandPill(); syncRobotHead(); const pill = $("pillText").textContent; if (pill !== "Paused · Safety check") return "FAIL pill=" + pill; if (!pillExpanded) return "FAIL expanded pill hidden on safety pause"; if ($("confirmSafety").hidden) return "FAIL confirm button hidden"; return "OK"; })()`,
     );
     await run(
       `$("confirmSafety").hidden=true;$("confirmTeach").hidden=true;status("")`,
