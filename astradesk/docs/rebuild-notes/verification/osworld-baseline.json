@@ -1,0 +1,125 @@
+{
+  "caveat": "This is a local proxy benchmark, NOT OSWorld 2.1. Full OSWorld 2.1 needs a dedicated Ubuntu VM plus provider keys and cannot run on this headless Linux VM. These 12 tasks run in the live Electron app under Xvfb instead, timed around the real IPC/dispatch path with no mocks, so the numbers measure this app on this machine only and are not OSWorld scores.",
+  "generatedAt": "2026-12-15T19:05:56.641Z",
+  "gitHead": "605eb35",
+  "platform": "linux 7.0.0-56-generic",
+  "electronVersion": "45.7.0",
+  "tasks": [
+    {
+      "id": 1,
+      "name": "open calculator",
+      "mechanism": "runPlan \"open calculator\" via sky.invoke IPC",
+      "ok": true,
+      "ms": 24,
+      "failureMode": null,
+      "detail": "calculator launch dispatched"
+    },
+    {
+      "id": 2,
+      "name": "type text into a field",
+      "mechanism": "runPlan \"type Benchmark hello\" via sky.invoke IPC, bar hidden during dispatch (the app pauses input while its own bar is focused)",
+      "ok": true,
+      "ms": 98,
+      "failureMode": null,
+      "detail": "desktop type dispatch via runPlan"
+    },
+    {
+      "id": 3,
+      "name": "label a visible UI element",
+      "mechanism": "runPlan \"label BaselineLabel\" via sky.invoke IPC, verified on the overlay",
+      "ok": true,
+      "ms": 54,
+      "failureMode": null,
+      "detail": "label reached the overlay in 54 ms"
+    },
+    {
+      "id": 4,
+      "name": "scroll down",
+      "mechanism": "runPlan \"scroll down\" via sky.invoke IPC, bar hidden during dispatch (the app pauses input while its own bar is focused)",
+      "ok": true,
+      "ms": 166,
+      "failureMode": null,
+      "detail": "desktop scroll dispatch via runPlan"
+    },
+    {
+      "id": 5,
+      "name": "open settings",
+      "mechanism": "in-app settings panel via openSettings() in the bar",
+      "ok": true,
+      "ms": 94,
+      "failureMode": null,
+      "detail": "in-app settings panel, not the OS settings app"
+    },
+    {
+      "id": 6,
+      "name": "open browser (or app)",
+      "mechanism": "runPlan \"open browser\" via sky.invoke IPC",
+      "ok": true,
+      "ms": 186,
+      "failureMode": null,
+      "detail": "xdg-open spawned; no browser binary installed on this VM, window not verified"
+    },
+    {
+      "id": 7,
+      "name": "click a labelled button",
+      "mechanism": "macro [label ClickTarget, click 500 400] via saveMacro/runMacro IPC, one batch so the label names the click target; bar hidden during dispatch",
+      "ok": true,
+      "ms": 526,
+      "failureMode": null,
+      "detail": "macro label+click dispatched; bare 'click' via runPlan rejected: Error: Click needs coordinates"
+    },
+    {
+      "id": 8,
+      "name": "type + press enter",
+      "mechanism": "command form: prompt value set, requestSubmit, answer + overlay checked",
+      "ok": true,
+      "ms": 119,
+      "failureMode": null,
+      "detail": "command form submit reached Done and the overlay"
+    },
+    {
+      "id": 9,
+      "name": "multi-step plan: open calculator then label X",
+      "mechanism": "runPlan \"open calculator then label BaselineMulti\" via sky.invoke IPC",
+      "ok": true,
+      "ms": 85,
+      "failureMode": null,
+      "detail": "completed 2 of 2 steps, failedAt -1"
+    },
+    {
+      "id": 10,
+      "name": "teach-mode annotate",
+      "mechanism": "teachMode IPC on, annotate sent to the overlay, text checked",
+      "ok": true,
+      "ms": 312,
+      "failureMode": null,
+      "detail": "annotation visible on the overlay, teach mode restored off"
+    },
+    {
+      "id": 11,
+      "name": "safety-blocked credential type",
+      "mechanism": "runPlan \"type api_key=sk-live-123 then scroll down\", block expected",
+      "ok": true,
+      "ms": 203,
+      "failureMode": null,
+      "detail": "credential batch blocked as expected, safetyBlocks 0 -> 1"
+    },
+    {
+      "id": 12,
+      "name": "privacy-mode local-only command",
+      "mechanism": "privacyMode IPC on, local label must pass, model step must be blocked",
+      "ok": true,
+      "ms": 280,
+      "failureMode": null,
+      "detail": "privacyMode flag true, local label ok true, cloud step blocked true"
+    }
+  ],
+  "summary": {
+    "n": 12,
+    "passed": 12,
+    "medianMs": 143,
+    "p95Ms": 526,
+    "totalMs": 2147
+  },
+  "harnessError": null
+}
