@@ -643,6 +643,9 @@ async function openSettings(saved, reconnect = false) {
   $("shortcut").textContent = prefs.shortcut;
   $("pointerMode").value = prefs.pointerMode;
   $("appVersion").textContent = "AstraDesk " + prefs.version;
+  $("updateStatus").textContent = prefs.electronVersion
+    ? "Electron " + prefs.electronVersion + " · Updates from GitHub"
+    : "Updates from GitHub";
   $("updateRow").hidden = !prefs.packaged;
   $("automaticUpdates").checked = prefs.automaticUpdates;
   $("provider").value = prefs.provider;

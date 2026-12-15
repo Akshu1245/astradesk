@@ -111,6 +111,145 @@ repo `anilkumara9/astradesk` does not exist yet — it needs creating
 was pushed to `anilkumara9/opensky` (remote still `070a121`) or to
 Akshu1245.
 
+## UI audit fix + Alfred conversation view (this round)
+
+Boss sent back the AstraDesk bar and options screenshots: a lot of
+mistakes in the UI — scroll, colour, everything. Every defect below was
+fixed, then re-shot. Full list with before/after shots: `UI_AUDIT.md`
+at the repo root (`../UI_AUDIT.md`). Tests: `test/ui-audit.test.js`.
+
+### Palette (replaces the old `#1765e8` Bootstrap blue everywhere)
+
+Deep navy surfaces, one muted-but-clear accent, no gradients, no glow,
+no purple/cyan. All muted text is WCAG AA (4.5:1) or better.
+
+| Token | Light | Dark | Contrast (text on surface) |
+| --- | --- | --- | --- |
+| Ink | `#16202e` | `#e9edf5` | 15.4:1 on light, 15.4:1 on dark |
+| Muted | `#47586c` | `#c0ccdd` | 6.9:1 on light, 10.8:1 on dark |
+| Line / line-strong | `#1b2a441f` / `#1b2a4440` | `#ffffff29` / `#ffffff40` | — |
+| Surface / surface-2 | `#f7f8fa` / `#e9edf3` | `#141926` / `#1d2536` | — |
+| Accent solid / hover | `#2456c8` / `#1d46a6` | same | White on `#2456c8`: 6.5:1; white on `#1d46a6`: 8.5:1 |
+| Accent text | `#2456c8` | `#8fb4ff` | 6.1:1 on light, 8.5:1 on dark |
+| Accent soft | `#e7eefc` | `#1c2a47` | — |
+| Danger / hover | `#9a3412` / `#7c2d12` | same | White on `#9a3412`: 7.3:1; white on `#7c2d12`: 9.4:1 |
+| OK | `#0f7a4d` | `#5fd3a0` | — |
+| Teach navy | `#0f2a5c` | same | White on `#0f2a5c`: 13.9:1 |
+
+Radius token 14px → 12px. The old accent white-on-`#1765e8` was 5.2:1;
+the new white-on-`#2456c8` is 6.5:1.
+
+### Scroll fix (the big one)
+
+`#settings` was itself the scroll container with a sticky footer inside
+it, so the "Mouse speed / Normal" row slid half under the footer and
+could not be read or used. That is a defect, not expected sticky
+behaviour. Structural fix, `app/bar.html`: `#settings` is now a fixed
+590px flex column with `overflow: hidden`; new `#settingsBody` is the
+only scroller; the footer is a normal static flex child after the body,
+outside the scroll area. Content can no longer slide under the footer.
+`app/style.css` also gives the body 24px bottom padding, a 10px rounded
+WebKit thumb with no arrow buttons, and `scrollbar-gutter: stable`.
+
+### Bar fixes
+
+- Bar widened 480px → 560px (`BAR_WIDTH` in `app/main.js`, all three
+  places) and the placeholder lost its trailing ellipsis: "Ask
+  AstraDesk to do something", no truncation in the default state.
+- Gear and mic buttons 40px, go button 44px, dismiss 36px, all grid
+  centred; mic is now the deeper `#2456c8` with a flat shadow, no glow.
+- Privacy/status box is now one surface with the bar shell, border,
+  12px radius, text and dismiss X vertically centred.
+- Version: settings now shows the real app version from
+  `package.json` ("AstraDesk 0.6.3") and labels the Electron version
+  separately ("Electron 45.7.0 · Updates from GitHub"). `app/main.js`
+  passes `version: packageVersion` and
+  `electronVersion: process.versions.electron`. `app/updates.js` still
+  uses `app.getVersion()` for update checks on purpose: in a packaged
+  app that returns the app version.
+- One control system: inputs, selects, textareas share 40px height,
+  10px radius, `line-strong` border, one focus ring; placeholder at
+  full opacity; `kbd` is ink text, not a dim button lookalike.
+
+### Conversation view + Alfred
+
+Boss's reference style: a clean chat UI — light background, soft
+light-grey user bubble, white assistant bubble, generous spacing,
+simple sans text, no heavy chrome. Applied to the bar's response area
+(`app/bar.html`, `app/style.css`): `#response` is now a light
+conversation card (`#f4f5f7`) inside the dark shell, always light so
+the bubbles read the same in both themes. User bubble `#e9eaec` (dark
+ink text on it), assistant bubble `#ffffff` with a hairline border.
+Session history and macro rows in settings read as the same chat:
+past commands are grey user bubbles. The dark shell stays for the bar,
+settings, overlay, dashboard and safety; only the conversation card is
+light, by design, not half dark/half light.
+
+Alfred is the assistant character: a yellow blob with round glasses
+and a black bowtie, drawn from scratch as `assets/alfred.svg` (no
+trademarked image copied). He sits beside assistant messages in the
+bar, beside the teach text on the overlay (`app/overlay.js`,
+`app/label.css`), and the safety/teach confirmations share the same
+assistant bubble, so he is there for the safety pause too. On submit
+the command appears as a grey user bubble and Alfred shows
+"Alfred Thinking..." until the first reply arrives (`app/bar.js`:
+`status()` retires the thinking row, `busy` re-shows it while work
+runs with no reply yet).
+
+### dots-10 investigation (what the boss's command really is)
+
+`npx shadcn@latest add @shadcn-space/dots-10` installs **Dots 10 -
+Circle** from Shadcn Space (`https://shadcnspace.com/r/dots-10.json`,
+free, `isPro: false`): a round amber dot with dash eyes that blink
+and look around — it is a character, not a three-dot loading spinner.
+It is React + `motion`, so it cannot drop into this vanilla
+Electron HTML/CSS/JS app without forcing a React/shadcn stack in just
+for one animation. Instead its behaviour was vendored/adapted as plain
+CSS/JS and credited here and in `assets/alfred.svg`:
+
+- Amber dot (here Alfred's blob, `#f6c945`), eyes blink every ~4s
+  (CSS `alfred-blink`, scaleY 0.1 for ~200ms) and glance around at
+  random 1.2–2.8s intervals, centre 25% of the time (JS in `app/bar.js`,
+  `translate` on `.alfred-glance`).
+- Body hops: `translateY(-4px)` over 0.45s, repeating every ~2.95s
+  (CSS `alfred-hop`).
+- The thinking dots beside "Alfred Thinking..." are the standard
+  three-dot bounce loader pattern (3 dots, 1.2s cycle, 0.2s stagger —
+  reui `c-spinner-10` / animbits `loaders-dots`): plain spans,
+  `translateY` + opacity only, `aria-hidden`, the text carries the
+  state for screen readers.
+- Everything animated is transform/opacity only, and
+  `prefers-reduced-motion: reduce` disables it all (CSS kills the
+  animations; the JS glance interval never starts).
+
+### Verification (this round, Linux x64, Xvfb)
+
+- `npm run check`: exit 0, **225 tests pass, 0 fail** (215 + 10 new
+  UI-audit tests). Prettier clean.
+- `npm run smoke` (`ELECTRON_DISABLE_SANDBOX=1 xvfb-run`): exit 0.
+- `npm run pack -- --publish never`: exit 0, `dist/linux-unpacked/`
+  contained the `astradesk` binary (`dist/` removed after).
+- Screenshots (`scripts/astradesk-screenshots.js`, all opened and
+  inspected):
+  `verification/screenshots/astradesk-ui-fix-bar.png`,
+  `astradesk-ui-fix-chat.png`, `astradesk-ui-fix-thinking.png`,
+  `astradesk-ui-fix-options-top.png`,
+  `astradesk-ui-fix-options-middle.png`,
+  `astradesk-ui-fix-options-bottom.png`,
+  `astradesk-ui-fix-teach-overlay.png`,
+  `astradesk-ui-fix-teach-bar.png`, `astradesk-ui-fix-safety.png`,
+  `astradesk-ui-fix-dashboard.png`.
+  The bottom shot proves the last options row is fully visible above
+  Skip/Continue; the script asserts it in-page (body scrolled to
+  bottom within 2px, last row clear of the footer by 1px) and asserts
+  the placeholder is not truncated.
+
+### Push status (this round)
+
+Commit ready locally, NOT pushed: no valid token, and
+`anilkumara9/astradesk` does not exist yet. Nothing was pushed to
+`anilkumara9/opensky` or Akshu1245.
+
 ## Known-issue fixes (each re-verified in source first)
 
 ### a. Linux `typing()` always returned false — `app/linux.js:141`

@@ -67,7 +67,13 @@ app
     );
     const run = (code) => bar.webContents.executeJavaScript(code);
     async function shot(name, win, code) {
-      if (code) await run(code);
+      if (code) {
+        const result = await run(code);
+        if (typeof result === "string" && result) {
+          console.log(name, "diag:", result);
+          if (result.startsWith("FAIL")) throw new Error(result);
+        }
+      }
       await wait(400);
       const png = await win.webContents.capturePage();
       if (png.isEmpty()) throw Error("Empty capture: " + name);
@@ -76,7 +82,7 @@ app
     }
     // Settings top: privacy mode on, cap set, macro + history present.
     await shot(
-      "astradesk-options",
+      "astradesk-ui-fix-options-top",
       bar,
       `(async () => {
         $(\"tabOptions\").click();
@@ -98,11 +104,42 @@ app
         list.append(row);
       })()`,
     );
-    // Settings bottom: footer must be fully visible, nothing cut off.
+    // Settings middle: Mouse speed row centred in the body, fully readable.
     await shot(
-      "astradesk-options-bottom",
+      "astradesk-ui-fix-options-middle",
       bar,
-      `(() => { const s = $(\"settings\"); s.scrollTop = s.scrollHeight; })()`,
+      `(() => { $(\"mouseSpeed\").scrollIntoView({ block: \"center\" }); })()`,
+    );
+    // Settings bottom: scrolled to the very end. The footer is a static
+    // flex child outside #settingsBody, so the last row must sit fully
+    // above it — prove it in-page instead of trusting the screenshot.
+    await shot(
+      "astradesk-ui-fix-options-bottom",
+      bar,
+      `(() => {
+        const body = $("settingsBody");
+        body.scrollTop = body.scrollHeight;
+        const footer = $("settingsActions").getBoundingClientRect();
+        const rows = [...document.querySelectorAll("#optionsPage label, #optionsPage p, #optionsPage details")];
+        // checkVisibility drops rows hidden inside a closed <details>:
+        // getBoundingClientRect alone still reports their would-be
+        // position, which looks like a footer overlap that is not real.
+        const visible = rows.filter((r) => {
+          const b = r.getBoundingClientRect();
+          return (
+            b.height > 0 &&
+            b.bottom > 0 &&
+            b.top < footer.top &&
+            r.checkVisibility({ checkVisibilityCSS: true })
+          );
+        });
+        const last = visible[visible.length - 1];
+        const diag = "scrollTop=" + body.scrollTop + " scrollHeight=" + body.scrollHeight + " clientHeight=" + body.clientHeight + " visible=" + visible.length + (last ? " last=" + last.tagName + "#" + last.id + " bottom=" + Math.round(last.getBoundingClientRect().bottom) + " footerTop=" + Math.round(footer.top) : " last=none");
+        if (!last) return "FAIL no options row visible at bottom; " + diag;
+        if (last.getBoundingClientRect().bottom > footer.top + 1) return "FAIL last options row overlaps the footer; " + diag;
+        if (body.scrollHeight - body.scrollTop - body.clientHeight > 2) return "FAIL settings body did not scroll to the bottom; " + diag;
+        return "OK " + diag;
+      })()`,
     );
     // Teach mode on the overlay, then the confirm button in the bar.
     await overlay.setBounds({ x: 0, y: 0, width: 1280, height: 720 });
@@ -112,24 +149,24 @@ app
       y: 400,
       text: "Next: click here — Save. Confirm in the bar.",
     });
-    await shot("astradesk-teach-overlay", overlay);
+    await shot("astradesk-ui-fix-teach-overlay", overlay);
     await run(`closeSettings()`);
     await run(
       `status(\"Teach: next click is circled — confirm to click.\");$(\"confirmTeach\").hidden=false`,
     );
-    await shot("astradesk-teach-bar", bar);
+    await shot("astradesk-ui-fix-teach-bar", bar);
     overlay.webContents.send("clear");
     // Safety pause card in the bar.
     await run(
       `status(\"Safety check: Text looks like a credential — never type secrets. Confirm in the bar to continue.\");$(\"confirmSafety\").hidden=false`,
     );
-    await shot("astradesk-safety", bar);
+    await shot("astradesk-ui-fix-safety", bar);
     await run(
       `$(\"confirmSafety\").hidden=true;$(\"confirmTeach\").hidden=true;status(\"\")`,
     );
     // Speed dashboard, scrolled into view.
     await shot(
-      "astradesk-dashboard",
+      "astradesk-ui-fix-dashboard",
       bar,
       `(async () => {
         await openSettings();
@@ -143,10 +180,24 @@ app
       })()`,
     );
     // Bar with the privacy-mode status line, as the user sees it.
+    // Prove the placeholder fits: an empty input whose placeholder
+    // overflows reports scrollWidth > clientWidth.
     await shot(
-      "astradesk-bar",
+      "astradesk-ui-fix-bar",
       bar,
-      `closeSettings();status(\"Privacy mode is on: local only.\");input.blur()`,
+      `(() => { closeSettings(); status(\"Privacy mode is on: local only.\"); input.blur(); if (input.scrollWidth > input.clientWidth + 1) throw new Error(\"Command placeholder is truncated\"); })()`,
+    );
+    // Conversation view: grey user bubble + white assistant bubble + Alfred.
+    await shot(
+      "astradesk-ui-fix-chat",
+      bar,
+      `(() => { closeSettings(); $(\"userBubble\").textContent = \"Open calculator\"; $(\"userBubble\").hidden = false; status(\"Calculator is open.\"); input.blur(); })()`,
+    );
+    // Thinking state: Alfred + "Alfred Thinking..." + bouncing dots.
+    await shot(
+      "astradesk-ui-fix-thinking",
+      bar,
+      `(() => { closeSettings(); $(\"userBubble\").textContent = \"What is on my screen?\"; $(\"userBubble\").hidden = false; $(\"answer\").textContent = \"\"; $(\"thinking\").hidden = false; $(\"response\").hidden = false; input.blur(); })()`,
     );
     app.quit();
   })

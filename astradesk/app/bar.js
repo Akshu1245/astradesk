@@ -47,10 +47,13 @@ function refresh() {
 }
 function status(text) {
   // A new status retires any stale Confirm button: only the safety or
-  // teach handler shows one, after calling status().
+  // teach handler shows one, after calling status(). A real reply also
+  // retires the thinking row; dismissing clears the whole conversation.
   $("confirmSafety").hidden = true;
   $("confirmTeach").hidden = true;
+  $("thinking").hidden = true;
   $("response").hidden = !text;
+  if (!text) $("userBubble").hidden = true;
   $("answer").textContent =
     wording && text === "Listening…"
       ? wording.listening + "…"
@@ -136,7 +139,15 @@ $("command").onsubmit = async (e) => {
   e.preventDefault();
   if (!$("settings").hidden) return;
   if (input.value.trim()) {
-    sky.send("command", input.value);
+    // Conversation view: the command appears as a grey user bubble and
+    // Alfred starts thinking until the first reply arrives.
+    const text = input.value.trim();
+    $("userBubble").textContent = text;
+    $("userBubble").hidden = false;
+    $("answer").textContent = "";
+    $("thinking").hidden = false;
+    $("response").hidden = false;
+    sky.send("command", text);
     input.value = "";
     refresh();
   } else if (voice) sky.send("stop");
@@ -233,7 +244,11 @@ async function media(kind, arg) {
 sky.on("ui", async (name, data) => {
   if (name === "updateProgress") {
     $("checkUpdates").disabled = !!data;
-    $("updateStatus").textContent = data || tr("Updates from GitHub");
+    $("updateStatus").textContent =
+      data ||
+      (prefs?.electronVersion
+        ? "Electron " + prefs.electronVersion + " · Updates from GitHub"
+        : tr("Updates from GitHub"));
     return;
   }
   switch (name) {
@@ -265,6 +280,13 @@ sky.on("ui", async (name, data) => {
     case "busy":
       busy = data;
       refresh();
+      // While work runs with no reply yet, Alfred is thinking.
+      if (busy && !$("answer").textContent.trim()) {
+        $("response").hidden = false;
+        $("thinking").hidden = false;
+      } else if (!busy) {
+        $("thinking").hidden = true;
+      }
       break;
     case "reset":
       reset();
@@ -283,4 +305,21 @@ sky.on("ui", async (name, data) => {
       }
   }
 });
+
+// Alfred's eyes glance around, like Dots 10: a random look every
+// 1.2–2.8s, centre 25% of the time. Blink is pure CSS. Both stop under
+// prefers-reduced-motion (the CSS kills the blink; this skips glances).
+if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const glanceEl = document.querySelector(".alfred-glance");
+  if (glanceEl) {
+    const glance = () => {
+      const centre = Math.random() < 0.25;
+      const x = centre ? 0 : (Math.random() * 2 - 1) * 3;
+      const y = centre ? 0 : (Math.random() * 2 - 1) * 2;
+      glanceEl.style.transform = `translate(${x}px, ${y}px)`;
+      setTimeout(glance, 1200 + Math.random() * 1600);
+    };
+    setTimeout(glance, 800);
+  }
+}
 input.focus();

@@ -96,7 +96,7 @@ app
     // Same panel scrolled to the new sections at the bottom.
     await shot(
       "rebuild-options-bottom",
-      `(() => { const s = $("settings"); s.scrollTop = s.scrollHeight; })()`,
+      `(() => { const s = $("settingsBody"); s.scrollTop = s.scrollHeight; })()`,
     );
     // Privacy row scrolled fully into view, with its measurements in the
     // history box so the layout can be checked from the shot alone.

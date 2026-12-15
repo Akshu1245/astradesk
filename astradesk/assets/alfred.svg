@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Alfred">
+  <!-- Alfred: an original drawing. Amber blob, round glasses, black bowtie.
+       The hop / blink / look-around motion follows Shadcn Space "Dots 10 -
+       Circle" (shadcnspace.com/r/dots-10.json, free): an amber dot whose
+       eyes blink and glance around. Recreated here as plain SVG, no React,
+       no motion library. -->
+  <circle cx="50" cy="48" r="38" fill="#f6c945" />
+  <!-- Glasses -->
+  <g fill="#ffffff" fill-opacity="0.22" stroke="#161616" stroke-width="3.5">
+    <circle cx="36" cy="46" r="11" />
+    <circle cx="64" cy="46" r="11" />
+  </g>
+  <path d="M47 46h6M25 46l-11-4M75 46l11-4" fill="none" stroke="#161616" stroke-width="3.5" stroke-linecap="round" />
+  <!-- Eyes: short dashes, like Dots 10 -->
+  <g stroke="#161616" stroke-width="3" stroke-linecap="round">
+    <path d="M31 46h8" />
+    <path d="M61 46h8" />
+  </g>
+  <!-- Bowtie -->
+  <g fill="#161616">
+    <path d="M50 76 33 67v18Z" />
+    <path d="M50 76 67 67v18Z" />
+    <circle cx="50" cy="76" r="4" />
+  </g>
+</svg>

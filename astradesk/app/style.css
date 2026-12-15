@@ -1,5 +1,15 @@
 /* AstraDesk premium UI.
-   Tokens: one solid accent, no gradients, no glow. Motion is transform /
+   Palette (measured WCAG 2.2 AA, computed from these exact hex values):
+   - ink on surface: 15.4:1 light (#16202e on #f7f8fa), 15.4:1 dark
+     (#e9edf5 on #141926)
+   - muted on surface: 6.9:1 light (#47586c on #f7f8fa), 10.8:1 dark
+     (#c0ccdd on #141926)
+   - accent text: 6.1:1 light (#2456c8 on #f7f8fa), 8.5:1 dark
+     (#8fb4ff on #141926)
+   - white on accent solid #2456c8: 6.5:1; on hover #1d46a6: 8.5:1
+   - white on danger #9a3412: 7.3:1; on hover #7c2d12: 9.4:1
+   - white on teach navy #0f2a5c: 13.9:1
+   One solid accent, no gradients, no glow. Motion is transform /
    opacity only, at most 150ms, and off under prefers-reduced-motion.
    Text contrast meets WCAG 2.2 AA on both themes. */
 * {
@@ -7,18 +17,20 @@
 }
 :root {
   color-scheme: light dark;
-  --ink: light-dark(#1a2436, #eef2fa);
-  --muted: light-dark(#55647a, #b3bfd4);
-  --line: light-dark(#182c491f, #ffffff26);
-  --surface: light-dark(#fbfcfffa, #171c27fa);
-  --surface-2: light-dark(#eef3fb, #202839);
-  --accent: light-dark(#1765e8, #7fb0ff);
-  --accent-solid: #1765e8;
-  --accent-hover: #1459cc;
-  --accent-soft: light-dark(#e8f1fe, #1d2b45);
-  --danger: #c2410c;
+  --ink: light-dark(#16202e, #e9edf5);
+  --muted: light-dark(#47586c, #c0ccdd);
+  --line: light-dark(#1b2a441f, #ffffff29);
+  --line-strong: light-dark(#1b2a4440, #ffffff40);
+  --surface: light-dark(#f7f8fa, #141926);
+  --surface-2: light-dark(#e9edf3, #1d2536);
+  --accent: light-dark(#2456c8, #8fb4ff);
+  --accent-solid: #2456c8;
+  --accent-hover: #1d46a6;
+  --accent-soft: light-dark(#e7eefc, #1c2a47);
+  --danger: #9a3412;
+  --danger-hover: #7c2d12;
   --ok: light-dark(#0f7a4d, #5fd3a0);
-  --radius: 14px;
+  --radius: 12px;
   --shadow: 0 8px 24px #111f3926, 0 1px 3px #142f451c;
 }
 body {
@@ -53,12 +65,13 @@ footer,
   gap: 8px;
 }
 #command {
-  padding: 10px 10px 10px 14px;
+  padding: 12px 12px 12px 16px;
+  gap: 10px;
   -webkit-app-region: drag;
 }
 img {
   -webkit-user-drag: none;
-  margin-right: 6px;
+  margin-right: 2px;
 }
 button,
 input,
@@ -69,16 +82,25 @@ select {
   font: inherit;
   color: inherit;
 }
+/* One control system: every input, select and textarea shares height,
+   radius, border and focus ring. Placeholder is full-opacity muted text,
+   never the browser's dimmed default. */
 input,
 textarea,
 select {
   min-width: 0;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   background: var(--surface);
   border-radius: 10px;
-  padding: 9px 10px;
+  padding: 9px 12px;
   outline: none;
   width: 100%;
+  height: 40px;
+}
+textarea {
+  height: auto;
+  min-height: 88px;
+  line-height: 1.5;
 }
 input:focus-visible,
 textarea:focus-visible,
@@ -93,12 +115,14 @@ select:focus-visible {
   font-size: 15px;
   flex: 1;
   background: transparent;
+  height: 44px;
 }
 #prompt:focus-visible {
   outline: none;
 }
 ::placeholder {
   color: var(--muted);
+  opacity: 1;
 }
 button {
   border: none;
@@ -131,16 +155,25 @@ button:active {
 }
 #command button {
   border-radius: 50%;
-  width: 36px;
-  height: 36px;
-  min-height: 36px;
-  padding: 8px;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 9px;
   display: grid;
   place-items: center;
+  flex: none;
+}
+#command #gear {
+  /* Icon-only control: 40px hit area, icon in high-contrast muted text,
+     not the dim grey it was before. */
+  color: var(--muted);
+}
+#command #gear:hover {
+  color: var(--ink);
 }
 svg {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.85;
@@ -151,12 +184,13 @@ svg {
 .primary {
   background: var(--accent-solid);
   color: #fff;
-  box-shadow: 0 2px 6px #144abe33;
+  /* Subtle flat shadow only — the old blue glow is gone. */
+  box-shadow: 0 1px 2px #10182840;
 }
 #command #go {
-  width: 40px;
-  height: 40px;
-  min-height: 40px;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
 }
 #go:hover,
 .primary:hover {
@@ -202,14 +236,137 @@ i:last-child {
   }
 }
 #response {
+  /* Conversation card: always a light surface, even in the dark shell,
+     so the bubbles read exactly like the reference — soft grey user
+     bubble, white assistant bubble, generous spacing, no heavy chrome.
+     Text inside is dark ink on light, AA on both bubble colours.
+     Block layout (not the flex row the shared #response rule gives it):
+     user bubble on top, assistant row below. */
+  display: block;
+  margin: 0 14px 12px;
+  padding: 14px;
+  background: #f4f5f7;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: #16202e;
+}
+.bubble {
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.bubble.user {
+  background: #e9eaec;
+  color: #16202e;
+  border-radius: 16px 16px 4px 16px;
+  padding: 10px 14px;
+  margin: 0 0 10px auto;
+  max-width: 85%;
+  width: fit-content;
+}
+.assistant-row {
+  display: flex;
   align-items: flex-start;
-  justify-content: space-between;
   gap: 10px;
-  border-top: 1px solid var(--line);
-  margin: 0 14px;
-  padding: 10px 12px 12px;
-  background: var(--surface-2);
-  border-radius: 12px;
+}
+.bubble.assistant {
+  background: #ffffff;
+  color: #16202e;
+  border: 1px solid #1b2a4414;
+  border-radius: 16px 16px 16px 4px;
+  padding: 10px 14px;
+  flex: 1;
+  min-width: 0;
+}
+.confirm-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.confirm-row:not(:has(button:not([hidden]))) {
+  display: none;
+}
+/* Alfred: amber blob, glasses, bowtie. Hop + blink follow Shadcn Space
+   "Dots 10 - Circle" (shadcnspace.com/r/dots-10.json, free): the dot hops
+   every ~3s, its dash eyes blink every ~4s and glance around. Recreated
+   in plain CSS/JS — no React, no motion library. Transform/opacity only. */
+.alfred {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-top: 2px;
+  animation: alfred-hop 2.95s ease-out infinite;
+}
+.alfred svg {
+  width: 36px;
+  height: 36px;
+  stroke: none;
+}
+@keyframes alfred-hop {
+  0%,
+  16%,
+  100% {
+    transform: translateY(0);
+  }
+  8% {
+    transform: translateY(-4px);
+  }
+}
+.alfred-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: alfred-blink 4s infinite;
+}
+@keyframes alfred-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+#thinking {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #47586c;
+  font-weight: 600;
+  font-size: 13.5px;
+}
+/* Thinking dots: three dots bouncing on staggered delays, 1.2s cycle —
+   the standard dots-loader pattern (reui c-spinner-10 / animbits
+   loaders-dots). Transform only; the text, not the dots, carries the
+   state for screen readers (dots are aria-hidden). */
+.dots {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #47586c;
+  animation: dots-bounce 1.2s ease-in-out infinite;
+}
+.dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes dots-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
 }
 #answer {
   user-select: text;
@@ -217,29 +374,108 @@ i:last-child {
   overflow-wrap: anywhere;
   max-height: 180px;
   overflow: auto;
-  padding-top: 3px;
-  font-size: 13.5px;
+  font-size: 14px;
+  color: #16202e;
+}
+#answer:empty {
+  display: none;
 }
 #dismiss {
-  font-size: 19px;
-  padding: 0 8px;
-  min-height: 30px;
+  font-size: 18px;
+  line-height: 1;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: #47586c;
+}
+#dismiss:hover {
+  background: #e9eaec;
+  color: #16202e;
+}
+/* Session history and macros read as the same chat: past commands are
+   grey user bubbles, one per row. */
+#historyList p,
+#macroList p {
+  background: var(--surface-2);
+  color: var(--ink);
+  border-radius: 12px 12px 12px 4px;
+  padding: 8px 12px;
+  margin: 6px 0;
+  font-size: 13px;
 }
 #settings {
-  /* One rule (was defined twice at 540px then 590px; 590px won). Flex
-     column + sticky footer so the bottom row is never cut off. */
+  /* Fixed height, flex column, NO sticky footer and NO overflow on this
+     element. #settingsBody (below) is the only scroller; the footer is a
+     normal flex child after it, so content can never slide under it.
+     Window height follows from this: 590 + main margins = 622, under the
+     670px cap in main.js. */
   display: flex;
   flex-direction: column;
   border: 0;
   margin: 0 14px;
-  padding: 20px 8px 0;
-  max-height: 590px;
-  overflow: auto;
-  /* Content scrolled to the sticky footer never stops half-hidden under it. */
-  scroll-padding-bottom: 84px;
+  padding: 0;
+  height: 590px;
+  overflow: hidden;
 }
 #settings[hidden] {
   display: none;
+}
+/* The one scroll area. Bottom padding lets the last row sit fully above
+   the footer when scrolled to the end; scroll-padding keeps
+   scrollIntoView targets clear of the edges. */
+#settingsBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 10px 24px;
+  scroll-padding-top: 8px;
+  scroll-padding-bottom: 24px;
+  scrollbar-gutter: stable;
+  /* No scrollbar-width/scrollbar-color here: on Linux Chromium the
+     standard thin-scrollbar path draws arrow buttons at the track ends
+     that no -webkit rule can remove. The -webkit rules below own the
+     scrollbar instead, and a custom -webkit scrollbar has no buttons
+     unless one is styled in. */
+}
+/* Premium scrollbar: rounded quiet thumb, no arrow buttons, transparent
+   track, same on every scroll area. */
+#settingsBody::-webkit-scrollbar,
+#answer::-webkit-scrollbar {
+  width: 10px;
+}
+#settingsBody::-webkit-scrollbar-button,
+#answer::-webkit-scrollbar-button,
+#settingsBody::-webkit-scrollbar-button:vertical:start:decrement,
+#settingsBody::-webkit-scrollbar-button:vertical:end:increment,
+#answer::-webkit-scrollbar-button:vertical:start:decrement,
+#answer::-webkit-scrollbar-button:vertical:end:increment {
+  display: none;
+  width: 0;
+  height: 0;
+  background: transparent;
+  border: 0;
+}
+#settingsBody::-webkit-scrollbar-track,
+#answer::-webkit-scrollbar-track {
+  background: transparent;
+}
+#settingsBody::-webkit-scrollbar-thumb,
+#answer::-webkit-scrollbar-thumb {
+  background: light-dark(#1b2a4440, #ffffff33);
+  border-radius: 5px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+#settingsBody::-webkit-scrollbar-thumb:hover,
+#answer::-webkit-scrollbar-thumb:hover {
+  background: light-dark(#1b2a4466, #ffffff55);
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 header,
 footer,
@@ -250,15 +486,20 @@ header {
   font-size: 19px;
   font-weight: 650;
   letter-spacing: -0.6px;
+  padding: 20px 10px 0;
 }
 kbd {
   font: 12px system-ui;
   letter-spacing: 0;
-  color: var(--muted);
-  border: 1px solid var(--line);
-  padding: 3px 7px;
+  /* A shortcut hint, not a button: ink text, no pointer cursor. */
+  color: var(--ink);
+  font-weight: 600;
+  border: 1px solid var(--line-strong);
+  padding: 4px 8px;
   border-radius: 6px;
   background: var(--surface-2);
+  cursor: default;
+  white-space: nowrap;
 }
 label {
   display: block;
@@ -270,7 +511,8 @@ p,
 details,
 #permissions {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
+  line-height: 1.55;
 }
 p {
   margin: 6px 0;
@@ -308,7 +550,7 @@ textarea {
 }
 #confirmSafety:hover,
 #confirmTeach:hover {
-  background: #a8380a;
+  background: var(--danger-hover);
   color: #fff;
 }
 #speedList p {
@@ -411,15 +653,17 @@ header small {
 nav {
   display: flex;
   padding: 3px;
-  margin: 18px 0 12px;
+  margin: 18px 10px 0;
   background: var(--surface-2);
   border-radius: 12px;
 }
 nav button {
   flex: 1;
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 600;
   line-height: 18px;
   min-height: 32px;
+  color: var(--muted);
 }
 nav [aria-pressed="true"] {
   background: var(--surface);
@@ -441,7 +685,7 @@ nav [aria-pressed="true"] {
 }
 #pointerMode {
   width: auto;
-  padding: 6px 8px;
+  padding: 9px 12px;
   font-weight: 500;
 }
 .languagePicker {
@@ -531,13 +775,13 @@ button:disabled {
   font-size: 13px;
 }
 footer {
-  padding: 12px 0 16px;
+  /* Static flex child after #settingsBody — never sticky, never overlaying
+     content. Solid surface so nothing shows through. */
+  flex: none;
+  margin: 0;
+  padding: 14px 10px 16px;
   border-top: 1px solid var(--line);
-  position: sticky;
-  bottom: 0;
-  /* Solid, not the translucent surface: scrolling text must never show
-     through or peek out below the footer. */
-  background: light-dark(#fbfcff, #171c27);
+  background: var(--surface);
 }
 footer button {
   padding: 9px 14px;

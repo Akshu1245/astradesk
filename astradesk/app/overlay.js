@@ -11,6 +11,12 @@ sky.on("annotate", (s) => {
   ring.className = "ring";
   ring.textContent = "1";
   el.append(ring);
+  // Alfred sits beside the teach text, same character as in the bar.
+  const alfred = document.createElement("img");
+  alfred.className = "alfred-mark";
+  alfred.src = "../assets/alfred.svg";
+  alfred.alt = "Alfred";
+  el.append(alfred);
   if (s.text) {
     const label = document.createElement("span");
     label.className = "teach-text";

@@ -100,7 +100,7 @@ const korean = {
   "Install grim to capture your display.":
     "화면을 캡처하려면 grim을 설치하세요.",
   "Drag to move AstraDesk": "드래그하여 AstraDesk 이동",
-  "Ask AstraDesk to do something…": "AstraDesk에 무엇을 할지 알려주세요…",
+  "Ask AstraDesk to do something": "AstraDesk에 무엇을 할지 알려주세요",
   Command: "명령",
   Settings: "설정",
   Stop: "중지",

@@ -1,5 +1,5 @@
 /* AstraDesk overlay labels. Solid colours only, no gradients.
-   White text on #1765e8 is 4.6:1; teach text on #0f2a5c is 12:1. */
+   White text on #2456c8 is 6.5:1; teach text on #0f2a5c is 13.9:1. */
 .label {
   filter: drop-shadow(0 1px 1px #fff);
   position: absolute;
@@ -14,7 +14,7 @@
   bottom: 0;
   width: 18px;
   height: 33px;
-  background: #1765e8;
+  background: #2456c8;
   clip-path: polygon(0 70%, 40% 70%, 40% 0, 60% 0, 60% 70%, 100% 70%, 50% 100%);
 }
 .label.below::before {
@@ -33,7 +33,7 @@
   border-radius: 14px;
   padding: 8px 14px;
   box-shadow: 0 3px 16px #182b5650;
-  background: #1765e8;
+  background: #2456c8;
   width: max-content;
   max-width: 36vw;
   max-height: calc(100vh - 16px);
@@ -58,10 +58,10 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  border: 4px solid #1765e8;
+  border: 4px solid #2456c8;
   background: #fff;
   box-shadow: 0 0 0 3px #fff;
-  color: #1765e8;
+  color: #2456c8;
   font: 700 20px/36px system-ui;
   text-align: center;
 }
@@ -78,6 +78,14 @@
   width: max-content;
   max-width: 36vw;
   overflow-wrap: anywhere;
+}
+/* Alfred mark beside the teach text: 36px, just below the ring. */
+.annotate .alfred-mark {
+  position: absolute;
+  left: -22px;
+  top: 42px;
+  width: 36px;
+  height: 36px;
 }
 @media (prefers-reduced-motion: reduce) {
   .label,

@@ -19,6 +19,12 @@ const {
 } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
+// Bar width 560: the 480px bar truncated the command placeholder.
+// Package version, not app.getVersion(): in dev Electron reports its own
+// version (45.7.0) from getVersion(), which leaked into the UI as the app
+// version. package.json is the AstraDesk version (0.6.3).
+const { version: packageVersion } = require("../package.json");
+const BAR_WIDTH = 560;
 const crypto = require("node:crypto");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
@@ -309,7 +315,8 @@ ipcMain.handle("runPlan", async (_, input) => {
 });
 function settings() {
   return {
-    version: app.getVersion(),
+    version: packageVersion,
+    electronVersion: process.versions.electron,
     packaged: app.isPackaged,
     automaticUpdates: !!config.automaticUpdates,
     provider: provider(),
@@ -398,9 +405,9 @@ ipcMain.handle("testScreen", async () => {
 function position(height) {
   const a = primary().workArea;
   bar.setBounds({
-    x: Math.round(a.x + (a.width - 480) / 2),
+    x: Math.round(a.x + (a.width - BAR_WIDTH) / 2),
     y: a.y + 12,
-    width: 480,
+    width: BAR_WIDTH,
     height,
   });
 }
@@ -1273,7 +1280,7 @@ ipcMain.on("resize", (_, h) => {
   const area = screen.getDisplayMatching(bounds).workArea;
   const y = Math.max(area.y, Math.min(bounds.y, area.y + area.height - height));
   if (bounds.height !== height || bounds.y !== y)
-    bar.setBounds({ ...bounds, y, width: 480, height });
+    bar.setBounds({ ...bounds, y, width: BAR_WIDTH, height });
 });
 ipcMain.on("stop", () => stop());
 ipcMain.on("hide", () => {
@@ -1499,7 +1506,7 @@ else
     overlay = windowFor("overlay", { focusable: false, ...primary().bounds });
     overlay.setIgnoreMouseEvents(true);
     bar = windowFor("bar", {
-      width: 480,
+      width: BAR_WIDTH,
       height: 94,
       ...(mac ? { type: "panel" } : {}),
     });

@@ -602,7 +602,7 @@ app
     assert.equal(await run('$("micRow").hidden'), false);
     assert.equal(
       await run('$("prompt").placeholder'),
-      "AstraDesk에 무엇을 할지 알려주세요…",
+      "AstraDesk에 무엇을 할지 알려주세요",
     );
     assert.equal(
       await run(
