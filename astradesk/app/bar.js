@@ -8,6 +8,13 @@ const defaultPrompt = input.placeholder;
 const PILL_MAX_CHARS = 48;
 let pillFullText = "";
 let orbTask = "";
+// The conversation lives in the pill only (pill-only round): the last
+// user command and the last assistant reply are plain JS state, not a
+// card below the bar. The pill shows one line of it, truncated; the
+// expanded pill shows the full exchange. No #response card exists any
+// more, so nothing here touches the old answer / user-bubble elements.
+let userText = "";
+let replyText = "";
 // The last final status ("Done", an error, a safety pause) that the
 // pill keeps showing while idle. Before this, any final status reset
 // the pill to "AstraDesk ready" — so the head showed the error face
@@ -47,7 +54,7 @@ function syncRobotHead() {
     window.RobotHead.robotStateFor({
       voice,
       busy,
-      hasReply: !!$("answer").textContent.trim(),
+      hasReply: !!replyText.trim(),
       failed: agentFailed,
       // A safety or teach confirm waiting on the user is a pause too:
       // the head must not show idle while the bar blocks on a confirm.
@@ -60,7 +67,6 @@ function syncRobotHead() {
     }),
   );
 }
-document.body.classList.add("orb-mode");
 function setOrb(state) {
   // Dataset only — the head is driven by syncRobotHead() alone. setOrb
   // used to drive the head too, and the pill's coarse state ("working")
@@ -77,25 +83,82 @@ function setPill(text, state) {
       : full;
   $("pillText").textContent = short || "AstraDesk ready";
   $("pillText").title = full;
-  $("pillFull").hidden = true;
   if (state) setOrb(state);
+  // The expanded pill shows the live line too, if it is open.
+  if (!$("pillFull").hidden) renderPillFull();
 }
-function expandCommand() {
-  document.body.classList.remove("orb-mode");
+// The expanded pill: the SAME pill opened up. Full conversation lines,
+// then the privacy line when privacy mode is on, then the model line.
+// The confirm buttons are DOM children of #pillFull, not text, so
+// rendering the text never wipes them.
+function renderPillFull() {
+  const lines = [];
+  if (userText) lines.push("You: " + userText);
+  if (replyText) lines.push(replyText);
+  else if (pillFullText) lines.push(pillFullText);
+  if (prefs?.privacyMode)
+    lines.push("Privacy mode: local only — cloud providers blocked.");
+  if (typeof activeModelLabel !== "undefined" && activeModelLabel)
+    lines.push("Model: " + activeModelLabel);
+  $("pillFullText").textContent = lines.join("\n");
+}
+function expandPill() {
+  renderPillFull();
+  $("pillFull").hidden = false;
+}
+function collapsePill() {
+  $("pillFull").hidden = true;
+}
+function enterTyping() {
+  // The pill IS the text field: the status text swaps for the input,
+  // same pill, same row. Nothing appears below the pill.
+  document.body.classList.add("typing");
+  $("pillText").hidden = true;
+  input.hidden = false;
+  collapsePill();
   input.focus();
 }
+function exitTyping() {
+  if (input.value.trim()) return;
+  document.body.classList.remove("typing");
+  input.hidden = true;
+  $("pillText").hidden = false;
+  // The mic/submit button state follows the input: clearing the field
+  // without a refresh left the arrow showing with an empty pill.
+  refresh();
+}
+function expandCommand() {
+  enterTyping();
+}
 function collapseCommand() {
-  if ($("settings").hidden && !input.value.trim())
-    document.body.classList.add("orb-mode");
+  exitTyping();
 }
 $("orb").onclick = expandCommand;
 $("taskPill").onclick = () => {
-  // Long task text truncates in the pill AND expands here to the full
-  // text — never silently cut off with no way to see it.
-  if (pillFullText.length > PILL_MAX_CHARS) {
-    const full = $("pillFull");
-    full.textContent = pillFullText;
-    full.hidden = !full.hidden;
+  if (!document.body.classList.contains("typing")) {
+    if (!$("pillFull").hidden) {
+      // Open pill, click again: collapse back to one line.
+      collapsePill();
+    } else if (
+      pillFullText.length > PILL_MAX_CHARS ||
+      userText ||
+      replyText ||
+      !$("confirmSafety").hidden ||
+      !$("confirmTeach").hidden
+    ) {
+      // Long line, a conversation, or a confirm waiting: expand to the
+      // full text. Never silently cut off with no way to see it.
+      expandPill();
+    } else {
+      // Nothing to expand: the pill is the input.
+      enterTyping();
+    }
+  }
+};
+$("taskPill").onkeydown = (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    $("taskPill").click();
   }
 };
 $("pillStop").onclick = (e) => {
@@ -132,7 +195,7 @@ let wording;
 function applyLanguage(settings) {
   const entry = settings.languages.find((l) => l.id === settings.language);
   wording = entry?.status;
-  input.lang = $("answer").lang = entry?.id || "";
+  input.lang = entry?.id || "";
   input.placeholder =
     entry?.examples && entry.id !== "en"
       ? "“" + entry.examples[0] + "”"
@@ -162,8 +225,10 @@ function refresh() {
       ? tr("End voice")
       : tr("Start voice");
   $("go").setAttribute("aria-label", $("go").title);
-  $("stop").hidden = !busy && !voice;
   $("pillStop").hidden = !busy && !voice;
+  // Privacy is a state of the pill, not a box: a lock inside the pill
+  // while privacy mode is on. The full line lives in the expanded pill.
+  $("pillLock").hidden = !prefs?.privacyMode;
   // The head mirrors the real state: listening / thinking / working / idle.
   setOrb(
     voice ? "listening" : busy ? "thinking" : orbTask ? "working" : "idle",
@@ -179,9 +244,7 @@ function refresh() {
   // agree instead of saying "Working" while the face thinks.
   else if (busy)
     setPill(
-      $("answer").textContent.trim()
-        ? wording?.working || "Working"
-        : "Thinking…",
+      replyText.trim() ? wording?.working || "Working" : "Thinking…",
       "working",
     );
   // No voice, no work, no task: keep showing the last final status
@@ -190,23 +253,16 @@ function refresh() {
   // final status and no task — reads "AstraDesk ready".
   else if (pillStatus) setPill(pillStatus, "idle");
   else if (!orbTask) setPill("AstraDesk ready", "idle");
-  $("state").textContent = voice
-    ? prefs?.liveModels?.[prefs.provider] || prefs?.provider === "minicpm"
-      ? tr("Sharing mic + screen")
-      : wording?.listening || tr("Listening")
-    : busy
-      ? wording?.working || tr("Working")
-      : "";
-  $("identity").classList.toggle("listening", voice);
 }
 function status(text) {
   // A new status retires any stale Confirm button: only the safety or
-  // teach handler shows one, after calling status(). A real reply also
-  // retires the thinking row; dismissing clears the whole conversation.
+  // teach handler shows one, after calling status(). The reply lives
+  // in the pill only — there is no response card below the bar any
+  // more, so a status line (including a privacy block) can never open
+  // a box under the pill. It shows as the one-line pill, truncated,
+  // with the full text in the expanded pill.
   $("confirmSafety").hidden = true;
   $("confirmTeach").hidden = true;
-  $("thinking").hidden = true;
-  $("response").hidden = !text;
   lastStatus = text || "";
   // A new status retires a previous failure: a fallback that fails and
   // then succeeds must not keep the error face through "Done". fail()
@@ -226,7 +282,6 @@ function status(text) {
       }
     }, 2500);
   }
-  if (!text) $("userBubble").hidden = true;
   // Submit-to-overlay latency: time from the command submit to the
   // first status the main process sends back. Real, measured here.
   if (submitAt && text) {
@@ -243,6 +298,9 @@ function status(text) {
   if (!text) {
     orbTask = "";
     pillStatus = "";
+    userText = "";
+    replyText = "";
+    collapsePill();
     setPill("AstraDesk ready", "idle");
     collapseCommand();
   } else if (text === "Listening…") setPill("Listening", "listening");
@@ -262,13 +320,14 @@ function status(text) {
     setPill(text, "idle");
     collapseCommand();
   }
-  $("answer").textContent =
+  // The assistant reply, for the head state and the expanded pill.
+  replyText =
     wording && text === "Listening…"
       ? wording.listening + "…"
       : wording && text === "Done"
         ? wording.done
-        : text;
-  $("answer").scrollTop = $("answer").scrollHeight;
+        : text || "";
+  if (!$("pillFull").hidden) renderPillFull();
   // The stop button's visibility lives here too, not only in refresh():
   // a task that ends through status()/fail() must hide it at once,
   // instead of leaving it visible while idle until the next keystroke.
@@ -288,7 +347,6 @@ input.oninput = () => {
   refresh();
   if (input.value.length === 1 && $("settings").hidden) sky.send("warm");
 };
-$("dismiss").onclick = () => status("");
 $("confirmSafety").onclick = async () => {
   $("confirmSafety").hidden = true;
   try {
@@ -328,7 +386,10 @@ function reset() {
   agentFailed = false;
   lastStatus = "";
   pillStatus = "";
+  userText = "";
+  replyText = "";
   clearTimeout(happyTimer);
+  collapsePill();
   setPill("AstraDesk ready", "idle");
   refresh();
 }
@@ -363,30 +424,46 @@ async function startVoice(automatic) {
   await context.resume();
   if (v === version && session.capture) await capture();
 }
-$("command").onsubmit = async (e) => {
-  e.preventDefault();
-  if (!$("settings").hidden) return;
-  if (input.value.trim()) {
-    // Conversation view: the command appears as a grey user bubble and
-    // Alfred starts thinking until the first reply arrives. The pill
-    // shows the live task; the orb goes to working.
-    const text = input.value.trim();
-    agentFailed = false;
-    pillStatus = "";
-    orbTask = text;
-    submitAt = performance.now();
-    setPill(text, "working");
-    $("userBubble").textContent = text;
-    $("userBubble").hidden = false;
-    $("answer").textContent = "";
-    $("thinking").hidden = false;
-    $("response").hidden = false;
-    sky.send("command", text);
-    input.value = "";
-    refresh();
-  } else if (voice) sky.send("stop");
-  else await beginVoice();
+input.onkeydown = (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    submitCommand();
+  } else if (e.key === "Escape") {
+    e.preventDefault();
+    exitTyping();
+    input.blur();
+  }
 };
+// The mic button in the pill row: with typed text it submits (arrow
+// state); with no text it starts voice; while listening it stops.
+$("go").onclick = () => {
+  if (input.value.trim()) submitCommand();
+  else if (voice) sky.send("stop");
+  else beginVoice();
+};
+function submitCommand() {
+  if (!$("settings").hidden) return;
+  const text = input.value.trim();
+  if (!text) {
+    // Empty submit is "start voice", as before.
+    beginVoice();
+    return;
+  }
+  // The command goes to the pill: the pill shows the live task, the
+  // head goes to working. The full exchange lives in the expanded
+  // pill — there is no conversation card below the bar any more.
+  agentFailed = false;
+  pillStatus = "";
+  orbTask = text;
+  submitAt = performance.now();
+  userText = text;
+  replyText = "";
+  setPill(text, "working");
+  sky.send("command", text);
+  input.value = "";
+  exitTyping();
+  refresh();
+}
 async function beginVoice(automatic = false) {
   const requested = version;
   try {
@@ -403,7 +480,6 @@ async function beginVoice(automatic = false) {
     setTimeout(() => fail(e), 60);
   }
 }
-$("stop").onclick = () => sky.send("stop");
 document.onkeydown = (e) => {
   if (e.isComposing) return;
   if (e.key === "Escape") {
@@ -489,7 +565,7 @@ sky.on("ui", async (name, data) => {
     case "setup":
       input.value = data;
       refresh();
-      if ($("settings").hidden) $("gear").click();
+      if ($("settings").hidden) openSettings();
       break;
     case "reconnect":
       if ($("settings").hidden) openSettings(null, true);
@@ -507,6 +583,11 @@ sky.on("ui", async (name, data) => {
     case "safetyBlock":
       status("Safety check: " + data);
       $("confirmSafety").hidden = false;
+      // The Confirm button lives in the expanded pill: open it so the
+      // user can actually see and tap it. Before this the button sat
+      // in the response card, which status() unhid; with the card gone,
+      // an unhidden button in a hidden pill would be invisible.
+      expandPill();
       // The head must show the pause too, not idle: status() synced
       // before the button was unhidden, so sync again now.
       syncRobotHead();
@@ -514,18 +595,16 @@ sky.on("ui", async (name, data) => {
     case "teach":
       status("Teach: next click is circled — confirm to click.");
       $("confirmTeach").hidden = false;
+      expandPill();
       syncRobotHead();
       break;
     case "busy":
       busy = data;
       refresh();
       // While work runs with no reply yet, Alfred is thinking.
-      if (busy && !$("answer").textContent.trim()) {
-        $("response").hidden = false;
-        $("thinking").hidden = false;
+      if (busy && !replyText.trim()) {
         setOrb("thinking");
       } else if (!busy) {
-        $("thinking").hidden = true;
         orbTask = "";
         // Keep the last final status on the pill ("Done", an error):
         // resetting to "ready" here used to clobber it the moment the

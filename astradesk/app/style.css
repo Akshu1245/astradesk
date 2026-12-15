@@ -55,19 +55,12 @@ main {
   box-shadow: var(--shadow);
   overflow: hidden;
 }
-#command,
 .row,
 header,
-footer,
-#response {
+footer {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-#command {
-  padding: 12px 12px 12px 16px;
-  gap: 10px;
-  -webkit-app-region: drag;
 }
 img {
   -webkit-user-drag: none;
@@ -128,9 +121,12 @@ label.row {
   border: none;
   padding: 0;
   font-size: 15px;
+  font-weight: 600;
   flex: 1;
+  min-width: 0;
   background: transparent;
-  height: 44px;
+  color: #16202e;
+  height: 36px;
 }
 #prompt:focus-visible {
   outline: none;
@@ -168,23 +164,18 @@ a:focus-visible {
 button:active {
   transform: translateY(1px);
 }
-#command button {
+/* Mic button in the pill row: 44px blue circle, same hit area as
+   the old command-row mic. The gear beside the pill has its own rule
+   (#pillGear); the old command-row gear is gone with the row. */
+#pillRow #go {
   border-radius: 50%;
-  width: 40px;
-  height: 40px;
-  min-height: 40px;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
   padding: 9px;
   display: grid;
   place-items: center;
   flex: none;
-}
-#command #gear {
-  /* Icon-only control: 40px hit area, icon in high-contrast muted text,
-     not the dim grey it was before. */
-  color: var(--muted);
-}
-#command #gear:hover {
-  color: var(--ink);
 }
 svg {
   width: 22px;
@@ -195,17 +186,12 @@ svg {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-#command #go,
+#pillRow #go,
 .primary {
   background: var(--accent-solid);
   color: #fff;
   /* Subtle flat shadow only — the old blue glow is gone. */
   box-shadow: 0 1px 2px #10182840;
-}
-#command #go {
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
 }
 #go:hover,
 .primary:hover {
@@ -249,130 +235,6 @@ i:last-child {
   to {
     transform: scaleY(0.3);
   }
-}
-#response {
-  /* Conversation card: always a light surface, even in the dark shell,
-     so the bubbles read exactly like the reference — soft grey user
-     bubble, white assistant bubble, generous spacing, no heavy chrome.
-     Text inside is dark ink on light, AA on both bubble colours.
-     Block layout (not the flex row the shared #response rule gives it):
-     user bubble on top, assistant row below. */
-  display: block;
-  margin: 0 14px 12px;
-  padding: 14px;
-  background: #f4f5f7;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  color: #16202e;
-}
-.bubble {
-  font-size: 14px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.bubble.user {
-  background: #e9eaec;
-  color: #16202e;
-  border-radius: 16px 16px 4px 16px;
-  padding: 10px 14px;
-  margin: 0 0 10px auto;
-  max-width: 85%;
-  width: fit-content;
-}
-.assistant-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-.bubble.assistant {
-  background: #ffffff;
-  color: #16202e;
-  border: 1px solid #1b2a4414;
-  border-radius: 16px 16px 16px 4px;
-  padding: 10px 14px;
-  flex: 1;
-  min-width: 0;
-}
-.confirm-row {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-}
-.confirm-row:not(:has(button:not([hidden]))) {
-  display: none;
-}
-/* The robot head is the character now (see the robot-head section
-   below): no Alfred avatar beside the bubbles. The "Alfred Thinking..."
-   line stays as the text indicator; the head shows the thinking face. */
-#thinking {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #47586c;
-  font-weight: 600;
-  font-size: 13.5px;
-}
-/* Thinking dots: three dots bouncing on staggered delays, 1.2s cycle —
-   the standard dots-loader pattern (reui c-spinner-10 / animbits
-   loaders-dots). Transform only; the text, not the dots, carries the
-   state for screen readers (dots are aria-hidden). */
-.dots {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-}
-.dots i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #47586c;
-  animation: dots-bounce 1.2s ease-in-out infinite;
-}
-.dots i:nth-child(2) {
-  animation-delay: 0.2s;
-}
-.dots i:nth-child(3) {
-  animation-delay: 0.4s;
-}
-@keyframes dots-bounce {
-  0%,
-  100% {
-    transform: translateY(0);
-    opacity: 0.45;
-  }
-  50% {
-    transform: translateY(-4px);
-    opacity: 1;
-  }
-}
-#answer {
-  user-select: text;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-height: 180px;
-  overflow: auto;
-  font-size: 14px;
-  color: #16202e;
-}
-#answer:empty {
-  display: none;
-}
-#dismiss {
-  font-size: 18px;
-  line-height: 1;
-  width: 36px;
-  height: 36px;
-  min-height: 36px;
-  padding: 0;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  color: #47586c;
-}
-#dismiss:hover {
-  background: #e9eaec;
-  color: #16202e;
 }
 /* Session history and macros read as the same chat: past commands are
    grey user bubbles, one per row. */
@@ -431,35 +293,28 @@ i:last-child {
 }
 /* Premium scrollbar: rounded quiet thumb, no arrow buttons, transparent
    track, same on every scroll area. */
-#settingsBody::-webkit-scrollbar,
-#answer::-webkit-scrollbar {
+#settingsBody::-webkit-scrollbar {
   width: 10px;
 }
 #settingsBody::-webkit-scrollbar-button,
-#answer::-webkit-scrollbar-button,
 #settingsBody::-webkit-scrollbar-button:vertical:start:decrement,
-#settingsBody::-webkit-scrollbar-button:vertical:end:increment,
-#answer::-webkit-scrollbar-button:vertical:start:decrement,
-#answer::-webkit-scrollbar-button:vertical:end:increment {
+#settingsBody::-webkit-scrollbar-button:vertical:end:increment {
   display: none;
   width: 0;
   height: 0;
   background: transparent;
   border: 0;
 }
-#settingsBody::-webkit-scrollbar-track,
-#answer::-webkit-scrollbar-track {
+#settingsBody::-webkit-scrollbar-track {
   background: transparent;
 }
-#settingsBody::-webkit-scrollbar-thumb,
-#answer::-webkit-scrollbar-thumb {
+#settingsBody::-webkit-scrollbar-thumb {
   background: light-dark(#1b2a4440, #ffffff33);
   border-radius: 5px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
-#settingsBody::-webkit-scrollbar-thumb:hover,
-#answer::-webkit-scrollbar-thumb:hover {
+#settingsBody::-webkit-scrollbar-thumb:hover {
   background: light-dark(#1b2a4466, #ffffff55);
   border: 2px solid transparent;
   background-clip: padding-box;
@@ -591,34 +446,6 @@ footer {
   color: var(--accent);
   flex-shrink: 0;
   padding: 4px;
-}
-#identity {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin: -2px 22px 11px;
-  color: var(--muted);
-  font-size: 12px;
-}
-#activeModel {
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
-#dot {
-  height: 7px;
-  width: 7px;
-  background: var(--muted);
-  border-radius: 50%;
-  flex: none;
-}
-#identity.listening #dot {
-  background: var(--ok);
-}
-#state {
-  white-space: nowrap;
-  margin-left: auto;
-  color: var(--accent);
 }
 header {
   -webkit-app-region: drag;
@@ -891,14 +718,17 @@ footer button {
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
   max-width: 100%;
 }
 #taskPill {
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: 340px;
+  flex: 1;
+  min-width: 0;
   min-height: 44px;
+  cursor: pointer;
   padding: 8px 10px 8px 18px;
   border-radius: 999px;
   border: 1px solid #9fd4e8;
@@ -915,7 +745,20 @@ footer button {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 230px;
+  flex: 1;
+  min-width: 0;
+}
+#pillLock {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: #16202e;
+}
+#pillLock svg {
+  width: 16px;
+  height: 16px;
 }
 .pill-stop {
   flex: none;
@@ -926,6 +769,9 @@ footer button {
   border-radius: 50%;
   background: #111;
   color: #fff;
+  padding: 0;
+  min-height: 30px;
+  border: 0;
 }
 .pill-stop svg {
   width: 16px;
@@ -957,8 +803,19 @@ footer button {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+#pillFullText {
+  white-space: pre-wrap;
+}
+.confirm-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.confirm-row:not(:has(button:not([hidden]))) {
+  display: none;
+}
 #pillFull {
-  max-width: 340px;
+  width: 100%;
   padding: 8px 14px;
   border-radius: 12px;
   border: 1px solid #9fd4e8;
@@ -968,16 +825,10 @@ footer button {
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-/* Orb mode: the command row and identity line collapse away; the orb +
-   pill (and any open conversation) are the whole window. The form stays
-   in the DOM and reappears when the orb is clicked or the shortcut
-   focuses the input. */
-body.orb-mode #command,
-body.orb-mode #identity {
+/* Typing mode: the pill text swaps for the input in place — same
+   pill, same row, nothing appears below it. */
+body.typing #pillText {
   display: none;
-}
-body.orb-mode main {
-  margin-bottom: 16px;
 }
 /* Agent cursor styles live in label.css: the overlay page loads that
    file, not this one. */

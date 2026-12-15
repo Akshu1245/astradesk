@@ -66,7 +66,6 @@ app
     // Mounted in a scratch row (not shipped UI) so the shapes are judged
     // side by side at the real size, on dark and on light.
     const shapesCode = (bg) => `(async () => {
-      document.body.classList.remove("orb-mode");
       closeSettings();
       let row = document.getElementById("shapeRow");
       if (row) row.remove();
@@ -106,11 +105,11 @@ app
     await stateShot("robot-head-listening", `voice = true; refresh();`);
     await stateShot(
       "robot-head-thinking",
-      `voice = false; busy = true; orbTask = ""; $("answer").textContent = ""; refresh();`,
+      `voice = false; busy = true; orbTask = ""; replyText = ""; refresh();`,
     );
     await stateShot(
       "robot-head-working",
-      `busy = true; orbTask = "Open calculator"; $("userBubble").textContent = "Open calculator"; $("userBubble").hidden = false; $("answer").textContent = ""; refresh();`,
+      `busy = true; orbTask = "Open calculator"; userText = "Open calculator"; replyText = ""; refresh();`,
     );
     await stateShot(
       "robot-head-error",
@@ -123,7 +122,7 @@ app
     // looked like the assistant was echoing the user.
     await shot(
       "robot-head-pill",
-      `(async () => { closeSettings(); $("userBubble").textContent = "Call Andrew"; $("userBubble").hidden = false; status("Which Andrew? Several contacts match that name, pick one"); input.blur(); return "OK"; })()`,
+      `(async () => { closeSettings(); userText = "Call Andrew"; status("Which Andrew? Several contacts match that name, pick one"); input.blur(); return "OK"; })()`,
     );
     app.quit();
   })

@@ -27,11 +27,13 @@ test("bar: placeholder has no trailing ellipsis and cannot truncate", () => {
   assert.doesNotMatch(main, /width: 480/);
 });
 
-test("bar: gear and mic have 40px+ hit areas, dismiss is centred", () => {
+test("bar: mic and gear have 44px / 36px hit areas in the pill row", () => {
   const css = read("app/style.css");
-  assert.match(css, /#command button \{[^}]*width: 40px;/);
-  assert.match(css, /#command #go \{[^}]*width: 44px;/);
-  assert.match(css, /#dismiss \{[^}]*width: 36px;[^}]*display: grid;/);
+  assert.match(css, /#pillRow #go \{[^}]*width: 44px;/);
+  assert.match(css, /#pillGear \{[^}]*width: 36px;/);
+  // No dismiss button any more: the pill collapses on click, and the
+  // response card it dismissed is gone (see the pill-only test).
+  assert.doesNotMatch(read("app/bar.html"), /id="dismiss"/);
 });
 
 test("settings: footer is a static flex child, body is the only scroller", () => {
@@ -117,29 +119,32 @@ test("robot head: one character only — no Alfred blob, no flower orb", () => {
   assert.doesNotMatch(read("app/style.css"), /\.alfred-mark/);
 });
 
-test("conversation: grey user bubble, white assistant bubble, Alfred thinking", () => {
+test("conversation lives in the pill only: no card below the bar", () => {
   const html = read("app/bar.html");
   const css = read("app/style.css");
   const js = read("app/bar.js");
-  assert.match(html, /id="userBubble" class="bubble user"/);
-  assert.match(html, /class="bubble assistant"/);
-  assert.match(html, /id="thinking"/);
-  assert.match(html, /Alfred Thinking\.\.\./);
-  assert.match(css, /\.bubble\.user \{[^}]*background: #e9eaec;/);
-  assert.match(css, /\.bubble\.assistant \{[^}]*background: #ffffff;/);
-  assert.match(css, /#response \{[^}]*background: #f4f5f7;/);
-  // Thinking dots: 3 dots, 1.2s staggered bounce, transform only.
-  assert.match(css, /@keyframes dots-bounce/);
-  assert.match(css, /\.dots i:nth-child\(2\) \{\s*animation-delay: 0\.2s;/);
-  assert.match(css, /\.dots i:nth-child\(3\) \{\s*animation-delay: 0\.4s;/);
+  // No conversation card, no command row, no identity line: the window
+  // is the head + the pill row, and the expanded pill when open.
+  assert.doesNotMatch(html, /id="response"/);
+  assert.doesNotMatch(html, /id="command"/);
+  assert.doesNotMatch(html, /id="identity"/);
+  assert.doesNotMatch(html, /id="userBubble"/);
+  assert.doesNotMatch(html, /id="thinking"/);
+  assert.doesNotMatch(html, /id="answer"/);
+  assert.doesNotMatch(css, /#response \{/);
+  assert.doesNotMatch(css, /\.bubble\.user/);
+  assert.doesNotMatch(css, /#answer/);
+  assert.doesNotMatch(js, /\$\("response"\)/);
+  assert.doesNotMatch(js, /\$\("answer"\)/);
   // Head motion lives on its canvas (blinks, glances, hops); the old
   // orb keyframes are gone with the orb.
   assert.doesNotMatch(css, /@keyframes orb-breathe/);
   assert.doesNotMatch(css, /@keyframes orb-shimmer/);
   assert.doesNotMatch(css, /@keyframes orb-work/);
-  // Wired: submit shows the user bubble + thinking, a reply hides it.
-  assert.match(js, /\$\("userBubble"\)\.textContent = text;/);
-  assert.match(js, /\$\("thinking"\)\.hidden = false;/);
+  // Wired: submit stores the exchange as JS state for the pill.
+  assert.match(js, /userText = text;/);
+  assert.match(js, /replyText = "";/);
+  assert.match(js, /setPill\(text, "working"\);/);
   // No React/shadcn stack was forced in for the dots: vanilla only.
   assert.doesNotMatch(read("package.json"), /"react"|"motion"|shadcn/);
 });

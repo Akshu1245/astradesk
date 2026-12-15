@@ -1128,3 +1128,96 @@ there is no valid token.
   blocks.
 - Push still blocked: `anilkumara9/astradesk` does not exist yet and
   there is no valid token. Commit locally only.
+
+## Pill-only bar (16 Dec 2026) — conversation lives in the pill, nothing below it
+
+Boss order: the extra white box below the Listening pill had to go
+("Privacy mode is on: local only." with an X), and all conversation
+had to move into the pill itself, Skydive-on-Mac style: one line,
+truncated with an ellipsis, orb/head above it, stop button on the
+right, nothing below.
+
+### Removed
+
+- `#command` form (the input row under the bar).
+- `#response` conversation card: user bubble, assistant bubble,
+  `#thinking`, `#answer`, dismiss X. All of it.
+- `#identity` line: active-model and state text under the bar.
+- Old `#gear` and `#stop` buttons (replaced by `#pillGear` beside
+  the pill and `#pillStop` inside it).
+- CSS for all of the above plus `body.orb-mode` rules.
+- No element below the pill remains in the main window. A test
+  asserts `#response`, `#command`, `#identity`, `#userBubble`,
+  `#answer`, `#dismiss` are absent from `app/bar.html`, `app/bar.js`,
+  `app/style.css`, and the smoke script.
+
+### Where things live now
+
+- Conversation: the pill, one line, 48 chars + `…`. Click the pill
+  to expand `#pillFull` (full text: `You: <utterance>`, the reply,
+  the privacy line, `Model: <label>`); click again to collapse.
+  The pill never hides text with no way to see it.
+- Typing: inside the pill. Clicking the head or the pill (when there
+  is nothing to expand) turns the pill into the text field; Enter
+  submits, Escape exits.
+- Privacy mode: no box, no banner. A lock icon inside the pill while
+  it is on; the full "Privacy mode: local only — cloud providers
+  blocked." line in the expanded pill; the toggle stays in Settings.
+- Safety/teach Confirm buttons: in the expanded pill, and a pause
+  auto-expands the pill so the button is visible, not hidden in a
+  dead card.
+- History: unchanged, Settings → Session history.
+- Window height: 94 → 216 (head 112 + gap 8 + pill 44 + orbView
+  padding 18 + main margins/border 32). The old 94px would have
+  clipped head + pill until the ResizeObserver corrected it.
+
+### Defects found during verification, fixed in this round
+
+- The mic/submit button kept its arrow after the input was cleared
+  programmatically (stale `.text` class). `exitTyping()` now calls
+  `refresh()` so the button state follows the input.
+- The side-by-side comparison shot came out blank twice: first
+  `file://` images cannot load inside a `data:` page (images are
+  now embedded as base64 data URIs), then the `#` in `#16202e`
+  truncated the data URL at the fragment (color is now `rgb()`),
+  and the window is shown inactive before capture so it paints.
+- Smoke referenced three deleted elements and failed until fixed:
+  `#activeModel` (model label is now `activeModelLabel`, shown in
+  the expanded pill), `#stop` (now `#pillStop`, same `sky.send("stop")`),
+  `#state` (Listening / "Sharing mic + screen" now read from
+  `#pillText`; the pill says "Listening" while voice is on, so the
+  Live check asserts that). `scripts/ui-final-shots.js` was updated
+  the same way (userText/replyText state, confirm shots call
+  `expandPill()`).
+
+### Verification
+
+- `npm run check`: 263 tests pass, 0 fail (257 + 6 new
+  `test/pill-only.test.js`: no element below the pill, pill as input
+  and conversation surface, truncation and expansion, privacy lock
+  in the pill, Confirm buttons in the expanded pill, window height
+  fits head + pill).
+- Smoke (`scripts/smoke.js` under Xvfb): pass, all 10 sections.
+- Pack: pass, `dist/linux-unpacked/astradesk` present (235 MB),
+  launched under Xvfb and stayed up until the 25s timeout, `dist/`
+  removed after.
+- `scripts/ui-final-shots.js` re-run: pass, exit 0, no failures.
+- `scripts/pill-only-shots.js` (new): 12 shots, all in-page
+  assertions OK, all opened and inspected:
+  `pill-only-idle/listening/long/expanded/collapsed/privacy/privacy-expanded/thinking/working/typing/safety.png`
+  plus `pill-only-target-comparison.png`.
+- Side by side with the Skydive target: the layout matches
+  (character + one-line pale blue pill + black stop, nothing below).
+  The character differs on purpose: AstraDesk uses the square blue
+  robot head boss chose in the robot-head round, not Skydive's blue
+  flower orb. The long line reads "Which Android? Several contacts
+  match that name…" — the same truncation Skydive shows.
+
+Still not perfect (updated): speaking face never triggers (no
+spoken replies) — honest, not faked; failed local steps record
+nothing in history; live stream fps not re-measured this round
+(round 3's 7.8–10.0 fps stands, not claimed as current); the
+"Sharing mic + screen" i18n string is now unused (the pill says
+"Listening" while voice is on) and was left in the locale files;
+push still blocked — `anilkumara9/astradesk` does not exist yet and
+there is no valid token.

@@ -113,10 +113,12 @@ function warning(text = "") {
   $("setupError").textContent = text;
   if (text) $("setupError").scrollIntoView({ block: "nearest" });
 }
+// The active-model label lives in the expanded pill now (bar.js
+// reads activeModelLabel); there is no identity line below the bar.
+let activeModelLabel = "";
 function displayModel(provider, id) {
-  $("activeModel").textContent =
+  activeModelLabel =
     tr(names[provider]) + " · " + (id || tr("Automatic model"));
-  $("identity").hidden = !$("settings").hidden;
 }
 function buttons() {
   const next = first && page !== "Permissions";
@@ -623,11 +625,8 @@ function closeSettings() {
   generation++;
   $("settings").hidden = true;
   $("orbView").hidden = false;
-  $("command").hidden = false;
-  $("identity").hidden = !prefs?.onboarded;
   $("key").value = "";
   collapseCommand();
-  input.focus();
 }
 async function openSettings(saved, reconnect = false) {
   sky.send("stop");
@@ -640,7 +639,6 @@ async function openSettings(saved, reconnect = false) {
   $("subtitle").textContent = first
     ? tr("Choose a connection, then check access.")
     : tr("Manage your connection and desktop access.");
-  $("command").hidden = $("identity").hidden = true;
   $("orbView").hidden = true;
   $("settings").hidden = false;
   $("shortcut").textContent = prefs.shortcut;
@@ -683,7 +681,6 @@ async function openSettings(saved, reconnect = false) {
   await loadProvider(false, first || reconnect);
 }
 $("back").onclick = closeSettings;
-$("gear").onclick = () => openSettings();
 async function save(listen) {
   if (page === "Guide" || checking || $("save").disabled) return;
   const id = selected();

@@ -56,7 +56,9 @@ test("pill: short text is untouched, long text truncates AND stays available", (
 
 test("pill: bar expands a truncated pill to the full text", () => {
   const js = read("app/bar.js");
-  assert.match(js, /full\.textContent = pillFullText;/);
+  // The expanded pill renders the full exchange into #pillFullText
+  // (user line + reply), not just the one pill line.
+  assert.match(js, /\$\("pillFullText"\)\.textContent = lines\.join/);
   assert.match(js, /pillFullText\.length > PILL_MAX_CHARS/);
   assert.match(read("app/bar.html"), /id="taskPill"/);
   assert.match(read("app/bar.html"), /id="pillFull" hidden/);
@@ -81,9 +83,12 @@ test("robot head: the presence is the head + pill, orb retired", () => {
   assert.match(css, /#taskPill \{[^}]*background: #bfe9f5;/);
   assert.match(css, /#taskPill \{[^}]*color: #16202e;/);
   assert.match(css, /#taskPill \{[^}]*min-height: 44px;/);
-  // Orb mode collapses the command row; the head + pill are the window.
-  assert.match(css, /body\.orb-mode #command,/);
-  assert.match(read("app/bar.js"), /classList\.add\("orb-mode"\)/);
+  // Pill-only: there is no command row to collapse any more. The
+  // head + pill are the window; typing swaps the pill text for the
+  // input in place (body.typing), nothing appears below the pill.
+  assert.doesNotMatch(css, /body\.orb-mode/);
+  assert.doesNotMatch(read("app/bar.js"), /classList\.add\("orb-mode"\)/);
+  assert.match(read("app/bar.js"), /function enterTyping\(\)/);
   assert.match(read("app/bar.js"), /expandCommand\(\)/);
 });
 

@@ -11,10 +11,15 @@
   </head>
   <body>
     <main>
-      <!-- Primary presence: the robot head + pill, not the settings
-           box. The robot head (square, AstraDesk blue) is the character;
-           under it a pale blue pill with the live task. Click the head
-           (or press the shortcut) to type. -->
+      <!-- Primary presence: the robot head + the pill, and NOTHING else.
+           The pill IS the conversation surface, Skydive-style: one line
+           only (Listening / Thinking / the current utterance or reply,
+           truncated with an ellipsis). Click the pill to expand it to the
+           full text; click again to collapse. Click the head to type —
+           the pill itself becomes the text field. There is no box, card
+           or second row below the pill: no conversation card, no privacy
+           banner, no identity line. Privacy shows as a lock in the pill,
+           and in full in the expanded pill. History lives in Settings. -->
       <section id="orbView" aria-label="AstraDesk">
         <button
           id="orb"
@@ -22,25 +27,61 @@
           title="AstraDesk — click to type a command"
           aria-label="AstraDesk — click to type a command"
         >
-          <!-- The robot head mounts here (bar.js). It replaces the round-3
-               flower orb: one character only, no orb and no Alfred blob. -->
+          <!-- The robot head mounts here (bar.js). One character only. -->
           <span id="robotHead"></span>
         </button>
         <div id="pillRow">
-          <button
+          <div
             id="taskPill"
-            type="button"
-            aria-label="Current task — click to see the full text"
+            role="button"
+            tabindex="0"
+            aria-label="Current task — click to see the full text, or type a command"
           >
             <span id="pillText" role="status">Listening</span>
-            <!-- No latency in the pill: it cluttered the one-line status
-                 ("Listening overlay 4ms") and duplicated the dashboard,
-                 where the live numbers still live. -->
-            <span id="pillStop" class="pill-stop" hidden aria-hidden="true">
+            <input
+              id="prompt"
+              dir="auto"
+              placeholder="Ask AstraDesk to do something"
+              autocomplete="off"
+              aria-label="Command"
+              hidden
+            />
+            <span
+              id="pillLock"
+              hidden
+              title="Privacy mode: local only"
+              aria-label="Privacy mode: local only"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="5" y="10" width="14" height="10" rx="2" />
+                <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+              </svg>
+            </span>
+            <button
+              id="pillStop"
+              type="button"
+              class="pill-stop"
+              hidden
+              title="Stop"
+              aria-label="Stop"
+            >
               <svg viewBox="0 0 12 12" aria-hidden="true">
                 <rect x="2.5" y="2.5" width="7" height="7" rx="1.5" />
               </svg>
-            </span>
+            </button>
+          </div>
+          <button
+            id="go"
+            type="button"
+            title="Start voice"
+            aria-label="Start voice"
+          >
+            <svg class="mic" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="9" y="3" width="6" height="12" rx="3" />
+              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg
+            ><svg class="arrow" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 20V4m-7 7 7-7 7 7" /></svg
+            ><span class="waves"><i></i><i></i><i></i><i></i><i></i></span>
           </button>
           <button
             id="pillGear"
@@ -55,79 +96,18 @@
             </svg>
           </button>
         </div>
-        <div id="pillFull" hidden></div>
-      </section>
-      <form id="command">
-        <img
-          src="../assets/icon.svg"
-          width="32"
-          alt="AstraDesk"
-          title="Drag to move AstraDesk"
-        />
-        <input
-          id="prompt"
-          dir="auto"
-          placeholder="Ask AstraDesk to do something"
-          autocomplete="off"
-          aria-label="Command"
-        />
-        <button type="button" id="gear" title="Settings" aria-label="Settings">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 7h7m4 0h5M4 17h3m4 0h9" />
-            <circle cx="13" cy="7" r="2.5" />
-            <circle cx="9" cy="17" r="2.5" />
-          </svg>
-        </button>
-        <button id="stop" type="button" hidden title="Stop" aria-label="Stop">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <rect
-              x="6"
-              y="6"
-              width="12"
-              height="12"
-              rx="2"
-              fill="currentColor"
-            />
-          </svg>
-        </button>
-        <button id="go" title="Start voice" aria-label="Start voice">
-          <svg class="mic" viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="9" y="3" width="6" height="12" rx="3" />
-            <path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg
-          ><svg class="arrow" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 20V4m-7 7 7-7 7 7" /></svg
-          ><span class="waves"><i></i><i></i><i></i><i></i><i></i></span>
-        </button>
-      </form>
-      <!-- Conversation view: light chat surface inside the dark shell, like
-           the reference — soft grey user bubble, white assistant bubble
-           with Alfred beside it. The card is always light so the bubbles
-           read the same in both themes. -->
-      <section id="response" hidden>
-        <div id="userBubble" class="bubble user" hidden></div>
-        <div class="assistant-row">
-          <!-- No Alfred avatar here any more: Alfred lives in the orb
-               above. The assistant bubble stands on its own. -->
-          <div class="bubble assistant">
-            <div id="thinking" hidden>
-              <span>Alfred Thinking...</span>
-              <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            </div>
-            <div role="status" id="answer" dir="auto"></div>
-            <div class="confirm-row">
-              <button id="confirmSafety" type="button" hidden>Confirm</button>
-              <button id="confirmTeach" type="button" hidden>Confirm</button>
-            </div>
+        <!-- The pill expanded: the SAME pill opened up, not a second card.
+             Full conversation text lives here, plus the Confirm buttons
+             when a safety/teach check is waiting. Collapsed, the window
+             is head + pill and nothing else. -->
+        <div id="pillFull" hidden>
+          <div id="pillFullText"></div>
+          <div class="confirm-row">
+            <button id="confirmSafety" type="button" hidden>Confirm</button>
+            <button id="confirmTeach" type="button" hidden>Confirm</button>
           </div>
-          <button id="dismiss" title="Dismiss" aria-label="Dismiss response">
-            ×
-          </button>
         </div>
       </section>
-      <div id="identity" hidden>
-        <span id="dot"></span><span id="activeModel"></span
-        ><span id="state"></span>
-      </div>
       <form id="settings" hidden>
         <header>
           <img src="../assets/icon.svg" width="36" alt="" />

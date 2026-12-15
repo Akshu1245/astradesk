@@ -169,11 +169,11 @@ app
     await stateShot("ui-final-robot-listening", `voice = true; refresh();`);
     await stateShot(
       "ui-final-robot-thinking",
-      `voice = false; busy = true; orbTask = ""; $("answer").textContent = ""; refresh(); $("thinking").hidden = false; $("response").hidden = false;`,
+      `voice = false; busy = true; orbTask = ""; replyText = ""; refresh();`,
     );
     await stateShot(
       "ui-final-robot-working",
-      `busy = true; orbTask = "Open calculator"; $("userBubble").textContent = "Open calculator"; $("userBubble").hidden = false; $("answer").textContent = ""; refresh();`,
+      `busy = true; orbTask = "Open calculator"; userText = "Open calculator"; replyText = ""; refresh();`,
     );
     await stateShot(
       "ui-final-robot-error",
@@ -184,7 +184,7 @@ app
     await shot(
       "ui-final-pill",
       bar,
-      `(async () => { closeSettings(); $("userBubble").textContent = "Call Andrew"; $("userBubble").hidden = false; status("Which Andrew? Several contacts match that name, pick one"); input.blur(); await new Promise((r) => setTimeout(r, 900)); const pill = $("pillText").textContent; return pill.indexOf("Which Andrew") === 0 ? "OK pill=" + pill : "FAIL pill=" + pill; })()`,
+      `(async () => { closeSettings(); userText = "Call Andrew"; status("Which Andrew? Several contacts match that name, pick one"); input.blur(); await new Promise((r) => setTimeout(r, 900)); const pill = $("pillText").textContent; return pill.indexOf("Which Andrew") === 0 ? "OK pill=" + pill : "FAIL pill=" + pill; })()`,
     );
     // Teach overlay (64px head now) + teach bar.
     await overlay.setBounds({ x: 0, y: 0, width: 1280, height: 720 });
@@ -197,7 +197,7 @@ app
     await shot("ui-final-teach-overlay", overlay);
     await run(`closeSettings()`);
     await run(
-      `status("Teach: next click is circled — confirm to click.");$("confirmTeach").hidden=false;syncRobotHead()`,
+      `status("Teach: next click is circled — confirm to click.");$("confirmTeach").hidden=false;expandPill();syncRobotHead()`,
     );
     await shot("ui-final-teach-bar", bar);
     overlay.webContents.send("clear");
@@ -206,7 +206,7 @@ app
     await shot(
       "ui-final-safety",
       bar,
-      `(() => { status("Safety check: Text looks like a credential — never type secrets. Confirm in the bar to continue."); $("confirmSafety").hidden = false; syncRobotHead(); const pill = $("pillText").textContent; return pill === "Paused · Safety check" ? "OK pill=" + pill : "FAIL pill=" + pill; })()`,
+      `(() => { status("Safety check: Text looks like a credential — never type secrets. Confirm in the bar to continue."); $("confirmSafety").hidden = false; expandPill(); syncRobotHead(); const pill = $("pillText").textContent; return pill === "Paused · Safety check" ? "OK pill=" + pill : "FAIL pill=" + pill; })()`,
     );
     await run(
       `$("confirmSafety").hidden=true;$("confirmTeach").hidden=true;status("")`,
@@ -233,17 +233,17 @@ app
       bar,
       `(() => { closeSettings(); status("Privacy mode is on: local only."); input.blur(); if (input.scrollWidth > input.clientWidth + 1) return "FAIL command placeholder is truncated"; return "OK"; })()`,
     );
-    // Conversation view: grey user bubble + white assistant bubble.
+    // Pill shows the reply: the conversation lives in the pill now.
     await shot(
       "ui-final-chat",
       bar,
-      `(() => { closeSettings(); $("userBubble").textContent = "Open calculator"; $("userBubble").hidden = false; status("Calculator is open."); input.blur(); return "OK"; })()`,
+      `(() => { closeSettings(); userText = "Open calculator"; status("Calculator is open."); input.blur(); return "OK"; })()`,
     );
     // Thinking state, driven properly: busy with no reply yet.
     await shot(
       "ui-final-thinking",
       bar,
-      `(() => { closeSettings(); $("userBubble").textContent = "What is on my screen?"; $("userBubble").hidden = false; busy = true; orbTask = ""; $("answer").textContent = ""; refresh(); $("thinking").hidden = false; $("response").hidden = false; input.blur(); const pill = $("pillText").textContent; return pill === "Thinking…" ? "OK pill=" + pill : "FAIL pill=" + pill; })()`,
+      `(() => { closeSettings(); userText = "What is on my screen?"; busy = true; orbTask = ""; replyText = ""; refresh(); input.blur(); const pill = $("pillText").textContent; return pill === "Thinking…" ? "OK pill=" + pill : "FAIL pill=" + pill; })()`,
     );
     // Agent cursor mid-move on the overlay. Send the position twice so
     // the eased cursor snaps onto the target, and move the real system

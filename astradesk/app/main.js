@@ -1628,11 +1628,11 @@ else
     overlay.setIgnoreMouseEvents(true);
     bar = windowFor("bar", {
       width: BAR_WIDTH,
-      height: 94,
+      height: 216,
       ...(mac ? { type: "panel" } : {}),
     });
     visibility = new Visibility(bar);
-    position(94);
+    position(216);
     if (process.platform === "win32")
       setInterval(() => {
         if (!bar.isFocused()) previous = driver.active();

@@ -279,11 +279,11 @@ app
       run(
         'document.getElementById("prompt").value=' +
           JSON.stringify(value) +
-          ';document.getElementById("command").requestSubmit()',
+          ";submitCommand()",
       );
     const t = performance.now();
     await send("label Hello");
-    await check('document.getElementById("answer").textContent==="Done"');
+    await check('replyText==="Done"');
     logTiming(
       "Label dispatch observed within",
       Math.round(performance.now() - t),
@@ -387,7 +387,7 @@ app
     );
     assert(!overlay.isVisible());
     await send("label مرحبًا");
-    await check('$("answer").textContent==="تم"');
+    await check('replyText==="تم"');
     await waitForLabel("مرحبًا");
     assert.equal(
       await overlay.webContents.executeJavaScript(
@@ -404,7 +404,9 @@ app
       '$("model").value="@org/vision+local";$("autoListen").checked=true;save(false)',
     );
     await check(
-      '$("settings").hidden && $("activeModel").textContent.includes("@org/vision+local")',
+      // No identity line below the bar any more: the model label lives
+      // in activeModelLabel and shows in the expanded pill.
+      '$("settings").hidden && activeModelLabel.includes("@org/vision+local")',
     );
     await run("openSettings()");
     await check('$("autoListen").checked && $("key").disabled');
@@ -486,7 +488,7 @@ app
       assert.equal(clipboard.write, intercept);
       bar.hide();
       await send("screenshot");
-      await check('$("answer").textContent==="Screenshot copied"');
+      await check('replyText==="Screenshot copied"');
       const png = await items[0].getType("image/png");
       const bytes = Buffer.from(await png.arrayBuffer());
       assert.deepEqual(nativeImage.createFromBuffer(bytes).getSize(), {
@@ -497,7 +499,7 @@ app
       offset = 17;
       items = null;
       await send("screenshot");
-      await check('$("answer").textContent==="Paused · You took control"');
+      await check('replyText==="Paused · You took control"');
       assert.equal(items, null);
       console.log(
         "Controller drift accepted and deliberate takeover stopped input",
@@ -529,8 +531,8 @@ app
     );
     bar.reload();
     await loaded;
-    await check('voice && $("state").textContent==="Listening"');
-    await run('$("stop").click()');
+    await check('voice && $("pillText").textContent==="Listening"');
+    await run('$("pillStop").click()');
     await check("!voice && !stream && !context");
     console.log("Automatic listening with synthetic audio and Stop passed");
     // Simulate a worklet rejecting after Stop and a successful restart.
@@ -543,13 +545,13 @@ app
       window.oldStart = beginVoice(); void 0;
     }`);
     await check('typeof window.abortOld==="function"');
-    await run('$("stop").click()');
+    await run('$("pillStop").click()');
     await check("!voice && !stream && !context");
     await run("beginVoice()");
     await run("window.abortOld(); window.oldStart");
     await run('sky.invoke("settings")');
     await check('voice && stream && context?.state==="running"');
-    await run('$("stop").click()');
+    await run('$("pillStop").click()');
     await check("!voice && !stream && !context");
     // Exercise both Live sample rates through the actual renderer worklet.
     for (const [provider, sampleRate] of [
@@ -561,9 +563,9 @@ app
         ipcMain.once("audio", (_, data) => resolve(data.byteLength)),
       );
       await run(`prefs.provider="${provider}";beginVoice()`);
-      await check('voice && $("state").textContent==="Sharing mic + screen"');
+      await check('voice && $("pillText").textContent==="Listening"');
       assert.equal(await block, (rate / 50) * 2);
-      await run('$("stop").click()');
+      await run('$("pillStop").click()');
       await check("!voice && !stream && !context");
     }
     console.log("Gemini Live indicators, PCM rates and Stop passed");

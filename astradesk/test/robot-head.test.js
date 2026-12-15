@@ -136,7 +136,7 @@ test("robot head: stale pill and stop button cannot survive a state change", () 
   );
   assert.match(
     js,
-    /else if \(busy\)\n {4}setPill\(\n {6}\$\("answer"\)\.textContent\.trim\(\)\n {8}\? wording\?\.working \|\| "Working"\n {8}: "Thinking…",/,
+    /else if \(busy\)\n {4}setPill\(\n {6}replyText\.trim\(\) \? wording\?\.working \|\| "Working" : "Thinking…",/,
   );
   assert.match(
     js,
