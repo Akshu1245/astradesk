@@ -99,7 +99,6 @@ const korean = {
   "X11 input via xdotool.": "xdotool을 통해 X11 입력을 제어합니다.",
   "Install grim to capture your display.":
     "화면을 캡처하려면 grim을 설치하세요.",
-  "Drag to move AstraDesk": "드래그하여 AstraDesk 이동",
   "Ask AstraDesk to do something": "AstraDesk에 무엇을 할지 알려주세요",
   Command: "명령",
   Settings: "설정",
@@ -141,7 +140,6 @@ const korean = {
   "Custom instructions": "사용자 지정 지침",
   "How should AstraDesk work with you?":
     "AstraDesk가 어떻게 작업하면 좋을까요?",
-  "Slower mouse movement": "마우스를 천천히 움직이기",
   "While working, AstraDesk moves to the tray. Use the shortcut to bring it back, or choose Stop from the tray.":
     "작업 중에는 AstraDesk가 트레이로 이동합니다. 단축키로 다시 열거나 트레이에서 ‘중지’를 선택하세요.",
   "Local commands & shortcuts": "로컬 명령 및 단축키",
@@ -200,7 +198,6 @@ const korean = {
   "Checking local Whisper…": "로컬 Whisper 확인 중…",
   "Loading vision models…": "비전 모델 불러오는 중…",
   "Whisper ready": "Whisper 준비됨",
-  "Whisper ready · Voice enabled": "Whisper 준비됨 · 음성 사용 가능",
   "Text only · Start Whisper to use voice":
     "텍스트만 사용 가능 · 음성을 사용하려면 Whisper를 시작하세요",
   "Couldn’t load the gateway catalog. Check the model ID or refresh.":
@@ -241,7 +238,6 @@ const korean = {
   "Choose a model first.": "먼저 모델을 선택하세요.",
   "Run command": "명령 실행",
   "End voice": "음성 종료",
-  "Sharing mic + screen": "마이크 및 화면 공유 중",
   Listening: "듣는 중",
   Working: "작업 중",
   "Tray only": "트레이에서만 열기",

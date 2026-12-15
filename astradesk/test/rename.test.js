@@ -16,6 +16,10 @@ test("package identity is AstraDesk, home is anilkumara9/astradesk", () => {
   assert.equal(pkg.productName, "AstraDesk");
   assert.equal(pkg.build.appId, "app.astradesk.desktop");
   assert.equal(pkg.build.linux.executableName, "astradesk");
+  // The publisher is AstraDesk, not upstream's company: the old
+  // "Monstar Lab Pte Ltd" shipped in the update metadata after the
+  // rename.
+  assert.deepEqual(pkg.build.publish.publisherName, ["AstraDesk"]);
   assert.equal(
     pkg.repository.url,
     "git+https://github.com/anilkumara9/astradesk.git",

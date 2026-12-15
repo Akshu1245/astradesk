@@ -1224,3 +1224,76 @@ nothing in history; live stream fps not re-measured this round
 "Listening" while voice is on) and was left in the locale files;
 push still blocked — `anilkumara9/astradesk` does not exist yet and
 there is no valid token.
+
+## Full check + fix round (16 Dec 2026)
+
+Boss order: full check + fix round, then screenshots. Fixes, all
+with regression tests:
+
+- Failed local steps now record in history. Before this, a session
+  of only failures showed 0 entries. `app/history.js:60`
+  `failedStepSummary()` builds `"failed: <action> <text> —
+  <reason>"` and drops the step text when it looks credential-like,
+  so a safety-blocked credential type never writes the secret into
+  `history.json`; failed entries use the `local` / `macro`
+  providers and never eat the daily cloud cap. Wired in
+  `app/main.js:314` (`recordFailedLocalStep`), `runMacro`
+  (`app/main.js:292-300`), the `runPlan` handler
+  (`app/main.js:363,370`, exec throw + verification failure), and
+  the single-command handler catch (`app/main.js:1610`).
+  Tests: `test/rebuild.test.js` (summary shape, secret redaction,
+  cap untouched) and `scripts/full-audit.js` (failing macro and
+  safety-blocked plan both land in history, `hunter2` nowhere in
+  the entries; history 4 entries, was 2).
+- Four dead i18n keys removed from `app/i18n.js` (whitespace-aware
+  sweep of all 169 keys): `"Sharing mic + screen"` (known),
+  `"Drag to move AstraDesk"`, `"Slower mouse movement"`,
+  `"Whisper ready · Voice enabled"`. Regression test in
+  `test/i18n.test.js`: every locale key must still appear in app
+  code or HTML.
+- `scripts/measure-stream-fps.js` still called the deleted
+  `$("stop")`, so the probe died after printing samples and exited
+  1. Now `sky.send("stop")`; exits 0.
+- Wrong publisher name fixed: `package.json:41`
+  `build.publish.publisherName` was still `"Monstar Lab Pte Ltd"`;
+  now `["AstraDesk"]`. Regression test in `test/rename.test.js`.
+
+Checked and cleared: speaking face never triggers, by design
+(`app/robot-head.js:17-19`, nothing sets `"speaking"`); light
+theme settings re-checked top/middle/bottom, clean; pill-only bar
+re-checked in every shot, nothing below the bar, expand/collapse
+and privacy lock all correct. One script bug found while writing
+the new shot script (settings shots ran with settings closed;
+fixed by calling `openSettings()` first).
+
+### Verification
+
+- `npm run check`: 265 tests pass, 0 fail (263 + 2 new).
+- Smoke (`scripts/smoke.js` under Xvfb): pass, all 10 sections.
+- Full audit (`scripts/full-audit.js` under Xvfb): pass, all 14
+  checks.
+- Pack: pass, `dist/linux-unpacked/astradesk` present (235 MB),
+  launched under Xvfb and stayed up until the 25s timeout, `dist/`
+  removed after.
+- `scripts/check-shots.js` (new, merges pill-only + ui-final
+  coverage): 18 `check-*.png` shots, all in-page assertions OK,
+  all opened and inspected.
+
+### Measured numbers (honest, this round)
+
+- Live stream fps, re-measured under Xvfb with the fixed probe
+  (configured cap 10 fps): 10 samples over 5 s, all 6 fps (median
+  6, min 6, max 6). Delivered throughput, not the configured rate
+  (`app/main.js:792` counts frames actually forwarded in the last
+  1000 ms). Below round 3's 7.8–10.0 fps: frame capture median
+  46 ms (n=8, p95 129 ms, mean 58 ms) plus skipped ticks while a
+  capture is in flight cap the loop below the 10 fps setting on
+  this VM.
+- Submit-to-overlay (smoke, 20 samples): median 17.9 ms, p95
+  62.2 ms.
+
+Still not perfect (updated): speaking face never triggers (no
+spoken replies) — honest, not faked; live stream delivers 6 fps
+under Xvfb against a 10 fps cap; push still blocked —
+`anilkumara9/astradesk` does not exist yet and there is no valid
+token. Commit locally only.

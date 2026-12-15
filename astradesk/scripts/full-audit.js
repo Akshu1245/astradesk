@@ -220,6 +220,38 @@ app
       pass("macro: run fails honestly without xdotool");
     }
 
+    // Failed macro: an app in the programs table whose binary is not
+    // installed must fail honestly AND leave a history entry — before
+    // this fix a failed run recorded nothing, so a session of only
+    // failures showed 0 entries. On a machine with chromium the open
+    // succeeds instead, so the failure path is only asserted here
+    // when chromium is absent.
+    const { execSync } = require("node:child_process");
+    let chromium = false;
+    try {
+      execSync("command -v chromium", { stdio: "ignore" });
+      chromium = true;
+    } catch {}
+    const failMacro = await invoke("saveMacro", "Audit failing macro", [
+      "open chrome",
+    ]);
+    assert(!failMacro.error, "saveMacro failing: " + JSON.stringify(failMacro));
+    const failRan = await invoke("runMacro", "Audit failing macro").catch(
+      (e) => ({ error: String(e?.message || e) }),
+    );
+    let failedMacroRecorded = false;
+    if (!chromium) {
+      assert.match(
+        JSON.stringify(failRan),
+        /Could not open chromium/,
+        "failing macro: " + JSON.stringify(failRan),
+      );
+      failedMacroRecorded = true;
+      pass("macro: failed run fails honestly");
+    } else {
+      pass("macro: chrome installed here, failure path not exercised");
+    }
+
     // Local model down under privacy: Ollama is configured but not
     // running. The frontier task must fail honestly (local model named),
     // never report success, and never touch a cloud provider.
@@ -398,6 +430,30 @@ app
         "history lists the flows: " + JSON.stringify(history.entries),
       );
     }
+    // The failures above must be in history too, with the secret left
+    // out of the safety-blocked entry.
+    if (failedMacroRecorded) {
+      assert(
+        history.entries.some((e) =>
+          /^failed: macro Audit failing macro — Could not open chromium/.test(
+            e.summary || "",
+          ),
+        ),
+        "history records the failed macro: " + JSON.stringify(history.entries),
+      );
+    }
+    assert(
+      history.entries.some((e) =>
+        /^failed: type — Safety check paused/.test(e.summary || ""),
+      ),
+      "history records the safety-blocked failure: " +
+        JSON.stringify(history.entries),
+    );
+    assert.doesNotMatch(
+      JSON.stringify(history.entries),
+      /hunter2/,
+      "history must never contain the blocked secret",
+    );
     pass("history: flows recorded", history.entries.length + " entries");
     console.log("FULL AUDIT DONE");
     app.quit();

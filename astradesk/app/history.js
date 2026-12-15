@@ -50,6 +50,20 @@ function callsToday(userData, provider, now = new Date(), io = {}) {
   const data = loadHistory(userData, io.read);
   return data.calls[dayKey(now)]?.[provider] || 0;
 }
+
+// Failed local step, for history: "failed: type hello — xdotool is not
+// installed". The step text is left out when it looks credential-like,
+// so a safety-blocked "type password: …" never writes the secret into
+// history.json. Model steps are not recorded through here: a failed
+// cloud call is the provider's failure, not a local step, and recording
+// it under the provider id would eat the daily cloud cap.
+function failedStepSummary(step, reason) {
+  const text = step.text ? " " + step.text : "";
+  const sensitive = /password|secret|token|api[-_ ]?key|credential/i.test(
+    text + " " + reason,
+  );
+  return "failed: " + step.action + (sensitive ? "" : text) + " — " + reason;
+}
 // Only cloud calls count toward the daily cap — the cap message and the
 // settings line both say "cloud calls". Local commands, macros and local
 // models (Ollama / Studio / MiniCPM) are recorded in the history list,
@@ -96,4 +110,5 @@ module.exports = {
   callsToday,
   totalCallsToday,
   capBlocked,
+  failedStepSummary,
 };

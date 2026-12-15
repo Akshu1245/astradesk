@@ -78,6 +78,7 @@ const {
 const { privacyOn, blockedMessage, assertAllowed } = require("./privacy");
 const {
   recordCall,
+  failedStepSummary,
   loadHistory,
   totalCallsToday,
   capBlocked,
@@ -283,9 +284,21 @@ ipcMain.handle("runMacro", async (_, name) => {
   // and a macro run from the bar or settings would otherwise abort with
   // "Paused · You took control" before its first step.
   await release();
-  const result = await act(parsed.steps, true);
-  recordCall(app.getPath("userData"), "macro", "macro " + name);
-  return result || "Done";
+  // A failed run must still land in history: before this only a
+  // successful macro was recorded, so a session of only failures
+  // showed 0 entries and the failure left no trace.
+  try {
+    const result = await act(parsed.steps, true);
+    recordCall(app.getPath("userData"), "macro", "macro " + name);
+    return result || "Done";
+  } catch (e) {
+    recordCall(
+      app.getPath("userData"),
+      "macro",
+      "failed: macro " + name + " — " + e.message,
+    );
+    throw e;
+  }
 });
 ipcMain.handle("history", () => {
   const data = loadHistory(app.getPath("userData"));
@@ -295,6 +308,13 @@ ipcMain.handle("history", () => {
     dailyCap: Number(config.dailyCap) || 0,
   };
 });
+// Failed local step, for history. Model steps are not recorded here: a
+// failed cloud call is the provider's failure, not a local step, and
+// recording it under the provider id would eat the daily cloud cap.
+function recordFailedLocalStep(step, reason) {
+  if (!step || step.source !== "local") return;
+  recordCall(app.getPath("userData"), "local", failedStepSummary(step, reason));
+}
 // Planner + verifier: split a request, run each step, re-read the screen,
 // retry once on a mismatch, abort with a reason. A repeated request replays
 // the remembered successful plan instead of re-planning.
@@ -309,7 +329,9 @@ ipcMain.handle("runPlan", async (_, input) => {
   const plan = remembered
     ? { steps: remembered.steps, source: "memory" }
     : planRequest(input, (t) => shortcuts.match(t, config.language));
+  let failedStep = null;
   const exec = async (step) => {
+    failedStep = step;
     const before = await safeFrameHash();
     if (step.action === "model") await askWithFallback(step.text);
     else await act([step], true);
@@ -330,10 +352,22 @@ ipcMain.handle("runPlan", async (_, input) => {
       return false;
     return true;
   };
-  const outcome = await runPlan(plan, exec, verify);
+  // A failed local step used to record nothing: exec throwing left the
+  // IPC error as the only trace, and a verification failure returned
+  // ok:false with no history entry at all. Record the failure, then
+  // rethrow / return the outcome unchanged.
+  let outcome;
+  try {
+    outcome = await runPlan(plan, exec, verify);
+  } catch (e) {
+    recordFailedLocalStep(failedStep, e.message);
+    throw e;
+  }
   if (outcome.ok) {
     rememberTask(app.getPath("userData"), input, plan.steps);
     recordTask(app.getPath("userData"));
+  } else if (outcome.failedAt >= 0) {
+    recordFailedLocalStep(plan.steps[outcome.failedAt], outcome.reason);
   }
   return { ...outcome, source: plan.source || "planned" };
 });
@@ -1566,7 +1600,16 @@ ipcMain.on("command", async (_, input) => {
       await askWithFallback(input, route.provider || provider());
     }
   } catch (e) {
-    if (token === epoch) stop(e.message);
+    if (token === epoch) {
+      // A failed local step used to vanish: the pill showed the error
+      // but history recorded nothing. Record the failure (never the
+      // step text when it looks credential-like) and keep the pill
+      // behaviour unchanged. Model asks have no local step, so a failed
+      // cloud call still records nothing here. match() returns a local
+      // step with no source field, so tag it here.
+      if (step) recordFailedLocalStep({ ...step, source: "local" }, e.message);
+      stop(e.message);
+    }
   }
 });
 function windowFor(file, options) {

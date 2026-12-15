@@ -120,7 +120,9 @@ app
       "frame capture samples:",
       JSON.stringify(metrics.perKind.frame),
     );
-    await run(`$("stop").click()`);
+    // The bar has no #stop button any more (pill-only bar: the stop
+    // control is #pillStop inside the pill, and stop is a sky message).
+    await run(`sky.send("stop")`);
     await wait(300);
     console.log("FPS PROBE DONE");
     app.quit();

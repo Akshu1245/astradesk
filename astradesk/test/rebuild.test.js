@@ -20,6 +20,8 @@ const {
 } = require("../app/macros");
 const {
   recordCall,
+  failedStepSummary,
+  loadHistory,
   callsToday,
   totalCallsToday,
   capBlocked,
@@ -240,6 +242,34 @@ test("history counts calls per day and the cap blocks cloud calls", () => {
   assert.equal(capBlocked(dir, undefined, day), null);
   // Tomorrow starts fresh.
   assert.equal(totalCallsToday(dir, new Date("2026-12-16T09:00:00")), 0);
+});
+
+test("failed local steps are recorded in history, without the secret", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "astradesk-history-"));
+  const day = new Date("2026-12-15T10:00:00");
+  // Ordinary failure: action + step text + reason.
+  assert.equal(
+    failedStepSummary(
+      { action: "type", text: "hello" },
+      "xdotool is not installed",
+    ),
+    "failed: type hello — xdotool is not installed",
+  );
+  // Safety-blocked credential type: the step text is dropped, so the
+  // secret never lands in history.json.
+  const blocked = failedStepSummary(
+    { action: "type", text: "password: hunter2" },
+    "Safety check paused this action (rules): Text looks like a credential — never type secrets.",
+  );
+  assert.match(blocked, /^failed: type — Safety check paused/);
+  assert.doesNotMatch(blocked, /hunter2/);
+  assert.doesNotMatch(blocked, /password: hunter2/);
+  // A failed local step lands in the history list and never eats cap.
+  recordCall(dir, "local", blocked, day);
+  const entries = loadHistory(dir).entries;
+  assert.equal(entries.length, 1);
+  assert.match(entries[0].summary, /^failed: type — Safety check/);
+  assert.equal(totalCallsToday(dir, day), 0);
 });
 
 test("fallback chain tries configured providers in order", async () => {

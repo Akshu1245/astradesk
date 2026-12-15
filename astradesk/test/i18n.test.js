@@ -1,5 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const { language, translate, translateDocument } = require("../app/i18n");
 
 test("Korean regional variants select Korean and unsupported UI locales fall back to English", () => {
@@ -55,4 +57,23 @@ test("static localization updates text and ARIA, but not option values or script
   assert.equal(script.data, "Stop");
   assert.equal(attrs.get("aria-label"), "음성 시작");
   assert.equal(attrs.get("value"), "chatgpt");
+});
+
+test("every locale key is still used somewhere in the app", () => {
+  // Dead keys pile up when UI text moves: "Sharing mic + screen" sat
+  // unused after the pill took over, plus three more from older UI.
+  // A key counts as used when its text (whitespace-collapsed, like
+  // translateDocument does) appears in app code or HTML, or as a tr()
+  // argument. Keys with {placeholders} match on their literal parts.
+  const root = path.join(__dirname, "..", "app");
+  const src = fs.readFileSync(path.join(root, "i18n.js"), "utf8");
+  const keys = [...src.matchAll(/^  "((?:[^"\\]|\\.)*)":/gm)].map((m) => m[1]);
+  assert(keys.length > 100, "expected the full locale table");
+  let code = "";
+  for (const file of fs.readdirSync(root))
+    if (/\.(js|html|css|json)$/.test(file))
+      code += fs.readFileSync(path.join(root, file), "utf8") + "\n";
+  code = code.replace(src, "").replace(/\s+/g, " ");
+  const dead = keys.filter((key) => !code.includes(key.replace(/\s+/g, " ")));
+  assert.deepEqual(dead, []);
 });
