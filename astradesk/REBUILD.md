@@ -1407,3 +1407,50 @@ the live task text ("Check Bangalore weather"), not the generic
 word "Working" — one line only, by design; the floating proof is a
 composite of two real captures because Xvfb has no compositor (see
 above); this commit is local only, not pushed.
+
+## Freefall + Skydive analysis (16 Dec 2026, short version)
+
+Full report: `docs/rebuild-notes/FREEFALL-SKYDIVE-ANALYSIS.md`
+(also at `~/workspace/opensky-re/FREEFALL-SKYDIVE-ANALYSIS.md`).
+
+**Freefall** (walidboulanouar/freefall, MIT): voice + screen agent for
+macOS, launched the night Skydive launched. GitHub API 15 Dec 2026:
+5,352 stars, 939 forks, 387 open issues, created 2026-12-15. Python
+brain + Swift Mac app + Rust clients (Windows/Linux experimental).
+Any-model planner, fast decision model for bounded questions,
+accessibility-tree grounding with numbered elements re-read before
+acting, change-gated continuous capture, instant commands (~1 ms,
+no model), code-enforced safety gate, Background mode (pointer never
+moves), Dry-run / Drive / Guide modes, MCP server, six-clocks timing,
+per-app notes, onboarding dry run. Its lead over AstraDesk is the
+accessibility tree, the decision model, code-enforced safety, and
+Background mode. AstraDesk wins on cross-platform reach, local
+models, macros, and cost control. Worth stealing, re-implemented in
+our own code with credit: AX grounding, decision model, Background
+mode, instant-command grammar, six clocks, MCP, countdown confirm
+pill, onboarding dry run, Guide mode, per-app notes.
+
+**Skydive build** (openai.com/index/meet-skydive, read in full;
+GPT-6.1 Terra system-card appendix): same GPT-6.1 Terra model as
+before, whole loop rebuilt — live desktop video + raw audio tokens
+streamed continuously into the model instead of a screenshot loop,
+rebuilt native Mac harness, synchronous two-tier safety monitor.
+OpenAI's numbers: 17x/26x faster response, OSWorld 2.1 ~2 min/task
+vs ~11 min, similar accuracy, Pro/Business paywall, 5–25 hrs/week
+caps, macOS only at launch. Third-party summaries add the two-tier
+recall figures and the Sky team / Ari Weinstein co-design; those are
+reported, not OpenAI's words, and are labelled as such in the full
+report.
+
+**Skydive reference images:** orb + one task pill, floating over
+real work, never covering it. A second pill appears only as a small
+transient *status* pill ("Slow connection"), never a conversation
+box. AstraDesk is allowed that one second pill, and only for system
+state.
+
+**Next build, in order:** (1) accessibility-tree grounding, (2)
+decision model, (3) Background mode, (4) transient status pill,
+(5) MCP server + six clocks, then countdown confirm pill, Guide
+mode, local STT + spoken replies, instant-command grammar,
+onboarding dry run, per-app notes, and real OSWorld 2.1 on a
+dedicated Ubuntu VM before any task-level parity claim.
