@@ -647,7 +647,9 @@ async function openSettings(saved, reconnect = false) {
   $("localVoice").checked = !!prefs.localVoice;
   loadLanguages();
   $("preferences").value = prefs.preferences;
-  $("slow").checked = prefs.slow;
+  $("mouseSpeed").value = prefs.mouseSpeed || "normal";
+  $("teachMode").checked = !!prefs.teachMode;
+  $("streamFps").value = prefs.streamFps || 2;
   $("autoListen").checked = prefs.autoListen;
   $("privacyMode").checked = !!prefs.privacyMode;
   $("dailyCap").value = prefs.dailyCap || 0;
@@ -665,6 +667,7 @@ async function openSettings(saved, reconnect = false) {
       : "";
   refreshMacros();
   refreshHistory();
+  refreshSpeed();
   tabs("Connection");
   sky.send("resize", document.querySelector("main").offsetHeight + 32);
   await loadProvider(false, first || reconnect);
@@ -729,8 +732,10 @@ async function save(listen) {
       localVoice: chatWhisper(),
       key: cred ? $("key").value.trim() : "",
       remove,
+      mouseSpeed: $("mouseSpeed").value,
+      teachMode: $("teachMode").checked,
+      streamFps: Number($("streamFps").value) || 2,
       preferences: $("preferences").value,
-      slow: $("slow").checked,
       privacyMode: $("privacyMode").checked,
       dailyCap: Number($("dailyCap").value) || 0,
       autoListen: canSpeak() && $("autoListen").checked && (!first || start),
@@ -872,6 +877,80 @@ async function refreshHistory() {
     list.append(row);
   }
 }
+async function refreshSpeed() {
+  const list = $("speedList");
+  let data;
+  try {
+    data = await sky.invoke("metrics");
+  } catch (e) {
+    list.textContent = message(e);
+    return;
+  }
+  const rows = [];
+  const label = {
+    frame: "Screen frame",
+    ocr: "OCR label read",
+    action: "Action execution",
+    provider: "Provider round-trip",
+    interrupt: "Interrupt detection",
+  };
+  for (const kind of ["frame", "ocr", "action", "provider", "interrupt"]) {
+    const s = data.perKind[kind];
+    rows.push(
+      label[kind] +
+        ": " +
+        (s.count
+          ? s.count +
+            " samples · median " +
+            s.median +
+            " ms · p95 " +
+            s.p95 +
+            " ms"
+          : "no samples yet"),
+    );
+  }
+  rows.push(
+    "Tasks completed: " +
+      data.tasksCompleted +
+      " · Safety blocks: " +
+      data.safetyBlocks,
+  );
+  list.replaceChildren();
+  for (const row of rows) {
+    const p = document.createElement("p");
+    p.textContent = row;
+    list.append(p);
+  }
+}
+$("mouseSpeed").onchange = async () => {
+  const input = $("mouseSpeed");
+  try {
+    prefs.mouseSpeed = await sky.invoke("mouseSpeed", input.value);
+    input.value = prefs.mouseSpeed;
+  } catch (e) {
+    input.value = prefs.mouseSpeed || "normal";
+    warning(message(e));
+  }
+};
+$("teachMode").onchange = async () => {
+  const toggle = $("teachMode");
+  try {
+    prefs.teachMode = await sky.invoke("teachMode", toggle.checked);
+  } catch (e) {
+    toggle.checked = !!prefs.teachMode;
+    warning(message(e));
+  }
+};
+$("streamFps").onchange = async () => {
+  const input = $("streamFps");
+  try {
+    prefs.streamFps = await sky.invoke("streamFps", input.value);
+    input.value = prefs.streamFps;
+  } catch (e) {
+    input.value = prefs.streamFps || 2;
+    warning(message(e));
+  }
+};
 $("privacyMode").onchange = async () => {
   const toggle = $("privacyMode");
   toggle.disabled = true;

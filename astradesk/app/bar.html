@@ -55,6 +55,8 @@
       </form>
       <section id="response" hidden>
         <div role="status" id="answer" dir="auto"></div>
+        <button id="confirmSafety" type="button" hidden>Confirm</button>
+        <button id="confirmTeach" type="button" hidden>Confirm</button>
         <button id="dismiss" title="Dismiss">×</button>
       </section>
       <div id="identity" hidden>
@@ -286,8 +288,34 @@
             rows="3"
           ></textarea>
           <label class="row"
-            >Slower mouse movement <input type="checkbox" id="slow"
-          /></label>
+            >Mouse speed
+            <select id="mouseSpeed" aria-describedby="mouseSpeedHint">
+              <option value="slow">Slow · careful</option>
+              <option value="normal">Normal</option>
+              <option value="fast">Fast</option>
+            </select>
+          </label>
+          <p id="mouseSpeedHint">
+            Slow animates moves in 16 steps, Normal in 4, Fast in 1. Your mouse
+            or keyboard always interrupts immediately.
+          </p>
+          <label class="row"
+            >Teach mode
+            <input type="checkbox" id="teachMode" />
+          </label>
+          <p>
+            When on, every click is circled on screen and explained before it
+            happens. Confirm in the bar to let it click.
+          </p>
+          <label class="row" for="streamFps"
+            >Live screen stream
+            <input type="number" id="streamFps" min="1" max="5" step="1" />
+            fps</label
+          >
+          <p>
+            The model watches a continuous frame feed instead of one screenshot
+            per round. Only changed frames are sent.
+          </p>
           <label class="row"
             >Privacy mode <input type="checkbox" id="privacyMode"
           /></label>
@@ -323,6 +351,10 @@
           <details id="historyBox">
             <summary>Session history</summary>
             <div id="historyList"></div>
+          </details>
+          <details id="speedBox">
+            <summary>Speed — measured on this computer</summary>
+            <div id="speedList">No samples yet. Run a task to measure.</div>
           </details>
           <p>
             While working, Opensky moves to the tray. Use the shortcut to bring

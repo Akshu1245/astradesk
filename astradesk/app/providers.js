@@ -121,6 +121,19 @@ function saveConfig(config, prefs, storage, env = process.env) {
     provider: id,
     models: { ...config.models, [id]: model },
     slow: !!prefs.slow,
+    mouseSpeed: ["slow", "normal", "fast"].includes(prefs.mouseSpeed)
+      ? prefs.mouseSpeed
+      : config.mouseSpeed || "normal",
+    teachMode:
+      typeof prefs.teachMode === "boolean"
+        ? prefs.teachMode
+        : !!config.teachMode,
+    streamFps:
+      typeof prefs.streamFps === "number" &&
+      prefs.streamFps >= 1 &&
+      prefs.streamFps <= 5
+        ? Math.floor(prefs.streamFps)
+        : Number(config.streamFps) || 2,
     localVoice:
       id === "chatgpt" && typeof prefs.localVoice === "boolean"
         ? prefs.localVoice

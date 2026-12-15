@@ -1,4 +1,25 @@
 sky.on("clear", () => document.body.replaceChildren());
+sky.on("annotate", (s) => {
+  document.body.replaceChildren();
+  const el = document.createElement("div");
+  el.className = "annotate";
+  Object.assign(el.style, {
+    left: s.x / 10 + "vw",
+    top: s.y / 10 + "vh",
+  });
+  const ring = document.createElement("span");
+  ring.className = "ring";
+  ring.textContent = "1";
+  el.append(ring);
+  if (s.text) {
+    const label = document.createElement("span");
+    label.className = "teach-text";
+    label.dir = "auto";
+    label.textContent = s.text;
+    el.append(label);
+  }
+  document.body.append(el);
+});
 sky.on("mark", (s) => {
   const el = document.createElement("div");
   el.className = s.action;

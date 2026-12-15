@@ -1,14 +1,21 @@
 const { contextBridge, ipcRenderer: ipc } = require("electron");
 contextBridge.exposeInMainWorld("sky", {
   on: (name, fn) => {
-    if (["ui", "mark", "clear"].includes(name))
+    if (["ui", "mark", "clear", "annotate"].includes(name))
       ipc.on(name, (_, ...args) => fn(...args));
   },
   send: (name, ...args) => {
     if (
-      ["resize", "stop", "hide", "result", "audio", "command", "warm"].includes(
-        name,
-      )
+      [
+        "resize",
+        "stop",
+        "hide",
+        "result",
+        "audio",
+        "command",
+        "warm",
+        "partial",
+      ].includes(name)
     )
       ipc.send(name, ...args);
   },
@@ -32,6 +39,14 @@ contextBridge.exposeInMainWorld("sky", {
         "getKey",
         "privacyMode",
         "dailyCap",
+        "mouseSpeed",
+        "teachMode",
+        "streamFps",
+        "metrics",
+        "tasks",
+        "safetyConfirm",
+        "teachConfirm",
+        "runPlan",
         "macros",
         "saveMacro",
         "deleteMacro",

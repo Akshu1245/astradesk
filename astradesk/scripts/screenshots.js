@@ -112,7 +112,7 @@ app
     nativeTheme.themeSource = "light";
     await shot("preferences", '$("tabOptions").click()');
     const bounds = await run(
-      'const b=$("slow").getBoundingClientRect();[b.left,b.top,b.right,b.bottom].map(x=>x*devicePixelRatio)',
+      'const b=$("teachMode").getBoundingClientRect();[b.left,b.top,b.right,b.bottom].map(x=>x*devicePixelRatio)',
     );
     console.log("Checkbox bounds in pixels", bounds);
     await shot(

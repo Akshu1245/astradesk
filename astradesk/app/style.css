@@ -233,15 +233,31 @@ p {
 textarea {
   resize: none;
 }
-#slow,
+#teachMode,
 #privacyMode {
   width: 17px;
   height: 17px;
   accent-color: #2369f2;
 }
-#dailyCap {
+#dailyCap,
+#streamFps {
   width: 110px;
   flex: none;
+}
+#mouseSpeed {
+  width: 170px;
+  flex: none;
+}
+#confirmSafety,
+#confirmTeach {
+  flex: none;
+  color: #fff;
+  background: #c2410c;
+  border-radius: 8px;
+  padding: 4px 10px;
+}
+#speedList p {
+  margin: 4px 0;
 }
 #permissions button {
   color: var(--blue);

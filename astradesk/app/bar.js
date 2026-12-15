@@ -46,6 +46,10 @@ function refresh() {
   $("identity").classList.toggle("listening", voice);
 }
 function status(text) {
+  // A new status retires any stale Confirm button: only the safety or
+  // teach handler shows one, after calling status().
+  $("confirmSafety").hidden = true;
+  $("confirmTeach").hidden = true;
   $("response").hidden = !text;
   $("answer").textContent =
     wording && text === "Listening…"
@@ -63,6 +67,22 @@ input.oninput = () => {
   if (input.value.length === 1 && $("settings").hidden) sky.send("warm");
 };
 $("dismiss").onclick = () => status("");
+$("confirmSafety").onclick = async () => {
+  $("confirmSafety").hidden = true;
+  try {
+    await sky.invoke("safetyConfirm");
+  } catch (e) {
+    fail(e);
+  }
+};
+$("confirmTeach").onclick = async () => {
+  $("confirmTeach").hidden = true;
+  try {
+    await sky.invoke("teachConfirm");
+  } catch (e) {
+    fail(e);
+  }
+};
 function release() {
   version++;
   if (recorder?.state === "recording") recorder.stop();
@@ -233,6 +253,14 @@ sky.on("ui", async (name, data) => {
       break;
     case "status":
       status(data);
+      break;
+    case "safetyBlock":
+      status("Safety check: " + data);
+      $("confirmSafety").hidden = false;
+      break;
+    case "teach":
+      status("Teach: next click is circled — confirm to click.");
+      $("confirmTeach").hidden = false;
       break;
     case "busy":
       busy = data;

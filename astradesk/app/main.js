@@ -79,6 +79,18 @@ const {
 } = require("./macros");
 const { readLabel, reverifyPoint } = require("./pointing");
 const { language, translate } = require("./i18n");
+const { FrameStream, frameHash } = require("./stream");
+const { checkBatch } = require("./safety");
+const { mouseSpeed, framesFor, settleFor } = require("./mouse-speed");
+const { earlyStep } = require("./early");
+const { planRequest, runPlan } = require("./planner");
+const { rememberTask, recallTask, listTasks } = require("./task-memory");
+const {
+  recordSample,
+  recordTask,
+  recordSafetyBlock,
+  summary,
+} = require("./metrics");
 let locale = "en";
 const tr = (text) => translate(locale, text);
 let visibility;
@@ -195,6 +207,27 @@ ipcMain.handle("dailyCap", (_, cap) => {
   config = next;
   return value;
 });
+ipcMain.handle("mouseSpeed", (_, value) => {
+  const next = { ...config, mouseSpeed: mouseSpeed(value, config.slow) };
+  fs.writeFileSync(configPath, JSON.stringify(next), { mode: 0o600 });
+  config = next;
+  return next.mouseSpeed;
+});
+ipcMain.handle("teachMode", (_, enabled) => {
+  const next = { ...config, teachMode: enabled === true };
+  fs.writeFileSync(configPath, JSON.stringify(next), { mode: 0o600 });
+  config = next;
+  return next.teachMode;
+});
+ipcMain.handle("streamFps", (_, value) => {
+  const fps = Math.max(1, Math.min(5, Math.floor(Number(value) || 2)));
+  const next = { ...config, streamFps: fps };
+  fs.writeFileSync(configPath, JSON.stringify(next), { mode: 0o600 });
+  config = next;
+  return fps;
+});
+ipcMain.handle("metrics", () => summary(app.getPath("userData")));
+ipcMain.handle("tasks", () => listTasks(app.getPath("userData")));
 const parseMacroText = (text) => shortcuts.match(text, config.language);
 ipcMain.handle("macros", () => loadMacros(app.getPath("userData")));
 ipcMain.handle("saveMacro", (_, name, lines) =>
@@ -222,6 +255,42 @@ ipcMain.handle("history", () => {
     dailyCap: Number(config.dailyCap) || 0,
   };
 });
+// Planner + verifier: split a request, run each step, re-read the screen,
+// retry once on a mismatch, abort with a reason. A repeated request replays
+// the remembered successful plan instead of re-planning.
+ipcMain.handle("runPlan", async (_, input) => {
+  const remembered = recallTask(app.getPath("userData"), input);
+  const plan = remembered
+    ? { steps: remembered.steps, source: "memory" }
+    : planRequest(input, (t) => shortcuts.match(t, config.language));
+  const exec = async (step) => {
+    const before = await safeFrameHash();
+    if (step.action === "model") await askWithFallback(step.text);
+    else await act([step], true);
+    return { before, after: await safeFrameHash(), step };
+  };
+  const verify = async (step, { before, after }) => {
+    if (step.action === "click" && step.label) {
+      const verified = await reverify(step.label);
+      return verified !== null;
+    }
+    // A click/type/scroll that changed nothing visible did not do its job.
+    if (
+      before &&
+      after &&
+      before === after &&
+      ["click", "type", "scroll"].includes(step.action)
+    )
+      return false;
+    return true;
+  };
+  const outcome = await runPlan(plan, exec, verify);
+  if (outcome.ok) {
+    rememberTask(app.getPath("userData"), input, plan.steps);
+    recordTask(app.getPath("userData"));
+  }
+  return { ...outcome, source: plan.source || "planned" };
+});
 function settings() {
   return {
     version: app.getVersion(),
@@ -246,6 +315,11 @@ function settings() {
     localVoice: !!config.localVoice,
     privacyMode: !!config.privacyMode,
     dailyCap: Number(config.dailyCap) || 0,
+    mouseSpeed: mouseSpeed(config.mouseSpeed, config.slow),
+    teachMode: !!config.teachMode,
+    streamFps: Math.max(1, Math.min(5, Number(config.streamFps) || 2)),
+    metrics: summary(app.getPath("userData")),
+    tasks: listTasks(app.getPath("userData")).slice(0, 10),
     fallbackChain: fallbackChain(provider(), config, safeStorage),
     callsToday: totalCallsToday(app.getPath("userData")),
     onboarded: !!config.onboarded,
@@ -354,6 +428,8 @@ function watchEscape() {
 }
 function cancel() {
   disarm();
+  teachReject?.(Error("Cancelled"));
+  teachResolve = teachReject = null;
   epoch++;
   ui("cancel");
   if (!overlay.isDestroyed()) {
@@ -364,6 +440,7 @@ function cancel() {
 function stop(message = "") {
   shortcuts.reset();
   clearTimeout(idleTimer);
+  stopFrameStream();
   cancel();
   live?.close();
   live = null;
@@ -409,10 +486,12 @@ function arm() {
   disarm();
   const moved = watchMovement(config.pointerMode);
   let reading = false;
+  let lastTick = performance.now();
   const id = (monitor = setInterval(
     async () => {
       if (reading) return;
       reading = true;
+      const tickAt = performance.now();
       let current;
       try {
         current = await cursor();
@@ -425,11 +504,17 @@ function arm() {
       if (id !== monitor) return;
       if (bar.isDestroyed()) return disarm();
       if (moved(current) || (await driver.typing()) || bar.isFocused()) {
+        // Interrupt latency is the detection window: time since the last
+        // poll that saw no takeover. The user always wins within one poll.
+        recordSample(app.getPath("userData"), "interrupt", tickAt - lastTick);
         live?.interrupt();
         finish("Paused · You took control");
       }
+      lastTick = tickAt;
     },
-    driver.hypr ? 140 : 45,
+    // User input always wins instantly: poll every 25 ms (100 ms on
+    // Hyprland, where cursor reads are slower), down from 45/140 ms.
+    driver.hypr ? 100 : 25,
   ));
 }
 let requestId = 0;
@@ -487,6 +572,104 @@ function mark(s) {
     overlay.webContents.send("clear");
   }, 7000);
 }
+// --- Skydive-beating systems: safety guard, teach mode, live stream ---
+let pendingSafety = null;
+let teachResolve = null;
+let teachReject = null;
+let frameStream = null;
+let frameTimer = null;
+let frameCache = { data: null, at: 0 };
+
+// Teach mode: draw a numbered circle on the overlay and wait for the user
+// to confirm in the bar before the click happens. The overlay itself is
+// mouse-transparent, so confirmation happens in the bar (Enter / button).
+function annotate(point, text) {
+  if (!overlay.isDestroyed()) {
+    if (!overlay.isVisible()) overlay.setBounds(primary().bounds);
+    overlay.showInactive();
+    overlay.webContents.send("annotate", {
+      x: point.x,
+      y: point.y,
+      text: text || "Click here",
+    });
+  }
+  clearTimeout(clearMarks);
+  clearMarks = setTimeout(() => {
+    if (!overlay.isDestroyed()) {
+      overlay.hide();
+      overlay.webContents.send("clear");
+    }
+  }, 30000);
+}
+function waitTeach() {
+  return new Promise((resolve, reject) => {
+    teachResolve = resolve;
+    teachReject = reject;
+  });
+}
+ipcMain.handle("teachConfirm", () => {
+  teachResolve?.();
+  teachResolve = teachReject = null;
+  if (!overlay.isDestroyed()) overlay.webContents.send("clear");
+  return true;
+});
+ipcMain.handle("safetyConfirm", async () => {
+  const pending = pendingSafety;
+  pendingSafety = null;
+  if (!pending) throw Error("Nothing waiting for safety confirmation.");
+  return act(pending.steps, pending.localOnly, { force: true });
+});
+
+// Live screen stream: poll the active capture, forward only changed frames
+// into a cache, and let the provider's frame() call read the freshest
+// changed frame instead of capturing a new screenshot per round.
+function startFrameStream() {
+  if (frameTimer) return;
+  frameStream = new FrameStream({
+    fps: Math.max(1, Math.min(5, Number(config.streamFps) || 2)),
+    onFrame: (buffer) => {
+      frameCache = { data: buffer.toString("utf8"), at: Date.now() };
+    },
+  });
+  frameTimer = setInterval(async () => {
+    if (!live && !voice) return;
+    let active = false;
+    try {
+      active = await media("active");
+    } catch {}
+    if (!active) return;
+    const started = performance.now();
+    try {
+      const frame = await media("frame");
+      if (frame) {
+        frameStream.tick(Buffer.from(frame, "utf8"));
+        recordSample(
+          app.getPath("userData"),
+          "frame",
+          performance.now() - started,
+        );
+      }
+    } catch {}
+  }, 250);
+  frameTimer.unref?.();
+}
+function stopFrameStream() {
+  clearInterval(frameTimer);
+  frameTimer = null;
+  frameStream = null;
+  frameCache = { data: null, at: 0 };
+}
+async function safeFrameHash() {
+  try {
+    const active = await media("active");
+    if (!active) return null;
+    const frame = await media("frame");
+    return frame ? frameHash(Buffer.from(frame, "utf8")) : null;
+  } catch {
+    return null;
+  }
+}
+
 async function openProgram(name) {
   if (folders.includes(name)) {
     const error = await shell.openPath(app.getPath(name));
@@ -536,7 +719,26 @@ async function reverify(label) {
     y: label.y,
   });
 }
-async function act(steps, localOnly = false) {
+async function act(steps, localOnly = false, opts = {}) {
+  const started = performance.now();
+  const validated = validate(steps);
+  // Real-time safety guard: runs before EVERY batch, not just as prompt
+  // text. A flagged step pauses the batch; the user confirms in the bar
+  // (safetyConfirm) and it runs once with force. Nothing is dropped.
+  if (!opts.force) {
+    const { blocked } = checkBatch(validated);
+    if (blocked.length) {
+      recordSafetyBlock(app.getPath("userData"));
+      pendingSafety = { steps: validated, localOnly };
+      const reasons = [...new Set(blocked.map((b) => b.reason))];
+      ui("safetyBlock", reasons.join("; "));
+      throw Error(
+        "Safety check paused this action: " +
+          reasons.join("; ") +
+          ". Confirm in the bar to continue.",
+      );
+    }
+  }
   disarm();
   if (!localOnly) shortcuts.reset();
   const token = epoch;
@@ -579,7 +781,7 @@ async function act(steps, localOnly = false) {
       throw Error("Paused · You took control");
     return current;
   };
-  for (const s of validate(steps)) {
+  for (const s of validated) {
     const a = s.action;
     if (token !== epoch) throw Error("Cancelled");
     const pointerInput = a.includes("click") || a === "scroll";
@@ -635,6 +837,7 @@ async function act(steps, localOnly = false) {
     }
     if (mac && !systemPreferences.isTrustedAccessibilityClient(false))
       throw Error("Allow Accessibility in Settings to control apps.");
+    let clickedLabel = null;
     if (a.includes("click") && lastLabel) {
       // A label step in this batch named the target: confirm it is still
       // there on a fresh frame before clicking. A moved label snaps the
@@ -650,7 +853,22 @@ async function act(steps, localOnly = false) {
         s.x = verified.x;
         s.y = verified.y;
       }
+      clickedLabel = lastLabel;
       lastLabel = null;
+    }
+    // Teach mode: circle the click target on the overlay and explain it,
+    // then wait for the user to confirm in the bar before acting.
+    if (config.teachMode && a.includes("click") && s.x != null) {
+      annotate(
+        { x: s.x, y: s.y },
+        "Next: click here" +
+          (clickedLabel ? " — " + clickedLabel.text : "") +
+          ". Confirm in the bar.",
+      );
+      status("Teach: next click is circled — confirm in the bar");
+      ui("teach", { x: s.x, y: s.y });
+      await waitTeach();
+      if (!overlay.isDestroyed()) overlay.webContents.send("clear");
     }
     if (s.x != null && (a === "move" || pointerInput)) {
       const p = {
@@ -662,7 +880,7 @@ async function act(steps, localOnly = false) {
           Math.min(bounds.height - 1, Math.round((s.y * bounds.height) / 1000)),
       };
       const start = last;
-      const frames = config.slow ? 16 : 1;
+      const frames = framesFor(config.mouseSpeed, config.slow);
       for (let i = 1; i <= frames; i++) {
         await check();
         last = {
@@ -717,8 +935,9 @@ async function act(steps, localOnly = false) {
         await delay(12);
       }
     }
-    if (!localOnly) await delay(config.slow ? 250 : 55);
+    if (!localOnly) await delay(settleFor(config.mouseSpeed, config.slow));
   }
+  recordSample(app.getPath("userData"), "action", performance.now() - started);
   return result;
 }
 function configured() {
@@ -737,6 +956,8 @@ async function askWithFallback(input) {
     const blocked = capBlocked(app.getPath("userData"), config.dailyCap);
     if (blocked) throw Error(blocked);
   }
+  startFrameStream();
+  const started = performance.now();
   let lastError;
   for (const [i, id] of usable.entries()) {
     try {
@@ -746,6 +967,11 @@ async function askWithFallback(input) {
       liveProvider = null;
       const client = connect(id);
       await client.ask(input);
+      recordSample(
+        app.getPath("userData"),
+        "provider",
+        performance.now() - started,
+      );
       recordCall(app.getPath("userData"), id, input);
       return;
     } catch (e) {
@@ -833,6 +1059,11 @@ function connect(id = provider()) {
     },
     frame: async (background = false) => {
       const token = epoch;
+      // Live stream cache: the stream loop keeps the freshest changed
+      // frame ready, so the model reads it instantly instead of waiting
+      // for a new capture per round.
+      if (frameCache.data && Date.now() - frameCache.at < 1500)
+        return frameCache.data;
       // Keep the sharing indicator and Stop button visible between commands.
       if (background !== true) prepare();
       await settled;
@@ -890,6 +1121,22 @@ ipcMain.on("hide", () => {
 });
 ipcMain.on("audio", (_, bytes) => {
   if (voice) live?.audio(bytes);
+});
+// Start-while-talking: a partial transcript that is already a complete,
+// safe local command starts now. The full command handler below skips a
+// step that already ran early (same text within 5 s), so it never runs twice.
+let lastEarly = { text: "", at: 0 };
+ipcMain.on("partial", async (_, text) => {
+  if (!voice || busy) return;
+  const step = earlyStep(text, (t) => shortcuts.match(t, config.language));
+  if (!step) return;
+  const key = JSON.stringify(step);
+  if (key === lastEarly.text && Date.now() - lastEarly.at < 5000) return;
+  lastEarly = { text: key, at: Date.now() };
+  try {
+    const result = await act([step], true);
+    if (Date.now() - lastEarly.at < 5000) finish(result || tr("Done"));
+  } catch {}
 });
 ipcMain.handle("voice", async (_, automatic = false) => {
   const requested = epoch;

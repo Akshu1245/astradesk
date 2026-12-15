@@ -42,3 +42,38 @@
 .box span {
   transform: translateY(-110%);
 }
+/* Teach mode / overlay annotations: a numbered ring on the next click
+   target, with the explanation beside it. Never covers the target. */
+.annotate {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.annotate .ring {
+  position: absolute;
+  left: -22px;
+  top: -22px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 4px solid #1765e8;
+  background: #fff;
+  box-shadow: 0 0 0 3px #fff;
+  color: #1765e8;
+  font: 700 20px/36px system-ui;
+  text-align: center;
+}
+.annotate .teach-text {
+  position: absolute;
+  left: 34px;
+  top: -18px;
+  font: 600 17px/1.4 system-ui;
+  color: white;
+  border-radius: 14px;
+  padding: 8px 14px;
+  box-shadow: 0 3px 16px #182b5650;
+  background: #1765e8;
+  width: max-content;
+  max-width: 36vw;
+  overflow-wrap: anywhere;
+}
