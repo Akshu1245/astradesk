@@ -146,6 +146,12 @@ test("planner splits on then, keeps model steps, retries once then aborts", asyn
 test("task memory remembers, replays repeats, never replays failures", () => {
   const dir = tmp();
   assert.equal(normalize("Please, open calculator!"), "open calculator");
+  // Wake words strip to the same key: "hey astradesk" is this product's
+  // wake word (the old "open sky" is kept only for legacy memories).
+  assert.equal(normalize("Hey AstraDesk, open calculator"), "open calculator");
+  assert.equal(normalize("astradesk open calculator"), "open calculator");
+  assert.equal(normalize("Hey Astra, open calculator"), "open calculator");
+  assert.equal(normalize("open sky open calculator"), "open calculator");
   assert.equal(recallTask(dir, "do that again"), null);
   rememberTask(dir, "open calculator then type 2+2", [
     { action: "open", text: "calculator" },

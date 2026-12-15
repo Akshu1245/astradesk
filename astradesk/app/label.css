@@ -79,13 +79,15 @@
   max-width: 36vw;
   overflow-wrap: anywhere;
 }
-/* Alfred mark beside the teach text: 36px, just below the ring. */
-.annotate .alfred-mark {
+/* Robot head beside the teach text: 48px, just below the ring. The
+   head's canvas overflows its box on hops, so the mark must not clip. */
+.annotate .robot-head-mark {
   position: absolute;
-  left: -22px;
-  top: 42px;
-  width: 36px;
-  height: 36px;
+  left: -26px;
+  top: 40px;
+  width: 48px;
+  height: 48px;
+  overflow: visible;
 }
 /* Agent cursor: black rounded-triangle pointer, white outline.
    Positioned by GPU transform only; the label chip names the next

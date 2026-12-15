@@ -1,4 +1,16 @@
-sky.on("clear", () => document.body.replaceChildren());
+// The teach head: one robot head per annotate, destroyed with it.
+// A replaced annotate must not leave its animation loop running.
+let teachHead = null;
+function clearTeachHead() {
+  if (teachHead) {
+    teachHead.destroy();
+    teachHead = null;
+  }
+}
+sky.on("clear", () => {
+  clearTeachHead();
+  document.body.replaceChildren();
+});
 // Agent cursor: AstraDesk's own pointer — a black rounded-triangle with
 // a white outline (assets/cursor.svg, original drawing). Main sends its
 // position during real moves; the element glides on a GPU transform.
@@ -45,6 +57,7 @@ sky.on("cursor", (s) => {
   }
 });
 sky.on("annotate", (s) => {
+  clearTeachHead();
   document.body.replaceChildren();
   const el = document.createElement("div");
   el.className = "annotate";
@@ -56,12 +69,29 @@ sky.on("annotate", (s) => {
   ring.className = "ring";
   ring.textContent = "1";
   el.append(ring);
-  // Alfred sits beside the teach text, same character as in the bar.
-  const alfred = document.createElement("img");
-  alfred.className = "alfred-mark";
-  alfred.src = "../assets/alfred.svg";
-  alfred.alt = "Alfred";
-  el.append(alfred);
+  // The robot head beside the teach text, same character as in the bar:
+  // thinking while it waits for the confirm, small, no antenna, no
+  // pointer play (the overlay is mouse-transparent).
+  if (window.RobotHeadEngine) {
+    const host = document.createElement("span");
+    host.className = "robot-head-mark";
+    el.append(host);
+    try {
+      teachHead = window.RobotHeadEngine.mountRobotHead(host, {
+        shape: "square",
+        state: "thinking",
+        size: 48,
+        color: "#2456c8",
+        trimColor: "#aebdd6",
+        screenColor: "#e8f2ff",
+        antenna: false,
+        interactive: false,
+        floorShadow: false,
+      });
+    } catch (e) {
+      teachHead = null;
+    }
+  }
   if (s.text) {
     const label = document.createElement("span");
     label.className = "teach-text";

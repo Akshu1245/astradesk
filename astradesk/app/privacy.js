@@ -8,8 +8,9 @@ function privacyOn(config) {
 }
 
 // The provider actually allowed under the current config: in privacy mode a
-// cloud primary falls back to the local provider if one is configured,
-// otherwise nothing is allowed at all.
+// cloud primary is not allowed at all (null) — the caller
+// (askWithFallback in main.js) picks the local fallback from the
+// fallback chain instead, so this function must not guess one here.
 function allowedProvider(config) {
   if (!privacyOn(config)) return config.provider || null;
   if (isLocalProvider(config.provider)) return config.provider;

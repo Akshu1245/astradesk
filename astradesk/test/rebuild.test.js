@@ -226,6 +226,12 @@ test("history counts calls per day and the cap blocks cloud calls", () => {
   recordCall(dir, "gemini", "do another", day);
   assert.equal(callsToday(dir, "gemini", day), 2);
   assert.equal(totalCallsToday(dir, day), 2);
+  // Local work is recorded in history but never eats the cloud cap:
+  // macros, local commands and local models are not cloud calls.
+  recordCall(dir, "macro", "macro morning", day);
+  recordCall(dir, "local", "open calculator", day);
+  recordCall(dir, "ollama", "local task", day);
+  assert.equal(totalCallsToday(dir, day), 2);
   assert.match(
     capBlocked(dir, 2, day),
     /Daily cloud cap reached \(2\/2 calls\)/,
@@ -244,6 +250,17 @@ test("fallback chain tries configured providers in order", async () => {
   const chain = fallbackChain("api", {}, storage, env);
   assert.deepEqual(chain, ["api", "gemini"]);
   assert.deepEqual(fallbackChain("gemini", {}, storage, {}), ["gemini"]);
+  // A minicpm-only local setup joins the chain (it used to be gated
+  // behind ollama/studio config, so privacy-mode fallback missed it),
+  // and only the local providers actually configured are added.
+  assert.deepEqual(
+    fallbackChain("gemini", { models: { minicpm: "minicpm-v" } }, storage, {}),
+    ["gemini", "minicpm"],
+  );
+  assert.deepEqual(
+    fallbackChain("api", { models: { ollama: "qwen3-vl:2b" } }, storage, {}),
+    ["api", "ollama"],
+  );
   const seen = [];
   const result = await withFallback(
     ["api", "gemini"],
@@ -328,4 +345,102 @@ test("extended offline phrasebook opens every allow-listed app", () => {
       }
     }
   }
+});
+
+test("runPlan/runMacro release the bar before acting (audit bug 12)", () => {
+  // act() pauses the moment the bar is focused, and the command handler
+  // releases it first. The plan and macro handlers must do the same, or
+  // a dispatch from the focused bar aborts with "Paused · You took
+  // control" before its first step. The live proof is
+  // scripts/full-audit.js (type + macro flows with the bar focused).
+  const main = fs.readFileSync(
+    path.join(__dirname, "..", "app", "main.js"),
+    "utf8",
+  );
+  for (const handler of [
+    'ipcMain.handle("runPlan"',
+    'ipcMain.handle("runMacro"',
+  ]) {
+    const at = main.indexOf(handler);
+    assert.notEqual(at, -1, handler + " missing");
+    const body = main.slice(at, at + 1200);
+    assert.match(body, /await release\(\);/, handler + " must release the bar");
+  }
+});
+
+test("askWithFallback treats a client error callback as failure (audit bug 14)", () => {
+  // Live clients report a failed round through their error callback and
+  // then resolve ask() anyway. askWithFallback must turn that into a
+  // throw, or the fallback chain stops at a dead local model, the call
+  // is recorded as a success and the planner marks the step verified.
+  // The live proof is scripts/full-audit.js (dead Ollama under privacy).
+  const main = fs.readFileSync(
+    path.join(__dirname, "..", "app", "main.js"),
+    "utf8",
+  );
+  const at = main.indexOf("async function askWithFallback");
+  assert.notEqual(at, -1, "askWithFallback missing");
+  const body = main.slice(at, at + 2200);
+  assert.match(body, /client\.error = \(message\) =>/);
+  assert.match(body, /if \(failed\) throw Error\(failed\);/);
+});
+
+test("failed safety confirm keeps the batch and returns the button (audit bug 15)", () => {
+  // A confirm that fails (missing tool, interrupted run) must not drop
+  // the action the user just approved: main clears pendingSafety only
+  // after act() succeeds, and the bar shows the Confirm button again so
+  // the user can retry. The live proof is scripts/full-audit.js.
+  const main = fs.readFileSync(
+    path.join(__dirname, "..", "app", "main.js"),
+    "utf8",
+  );
+  const at = main.indexOf('ipcMain.handle("safetyConfirm"');
+  assert.notEqual(at, -1, "safetyConfirm missing");
+  const body = main.slice(at, at + 700);
+  assert.match(body, /await act\(pending\.steps/);
+  assert(
+    body.indexOf("pendingSafety = null") >
+      body.indexOf("await act(pending.steps"),
+    "pendingSafety must clear only after act() succeeds",
+  );
+  const bar = fs.readFileSync(
+    path.join(__dirname, "..", "app", "bar.js"),
+    "utf8",
+  );
+  const confirmAt = bar.indexOf('$("confirmSafety").onclick');
+  assert.notEqual(confirmAt, -1, "confirmSafety handler missing");
+  const confirmBody = bar.slice(confirmAt, confirmAt + 600);
+  // fail() calls status(), which hides both Confirm buttons, so the
+  // button must come back after fail(), not before it.
+  assert.match(confirmBody, /\$\("confirmSafety"\)\.hidden = false;/);
+  assert(
+    confirmBody.indexOf("fail(e);") <
+      confirmBody.indexOf(' $("confirmSafety").hidden = false;'),
+    "Confirm must return after fail(), or status() hides it again",
+  );
+});
+
+test("saveConfig accepts the full 1-10 stream fps range (audit bug 16)", () => {
+  // The settings input, the streamFps IPC handler and settings() all
+  // allow 1-10. saveConfig used to cap at 5 and silently keep the old
+  // value for 6-10, so a user setting 10 saw the setting not stick.
+  const { saveConfig } = require("../app/providers");
+  const storage = {
+    isEncryptionAvailable: () => true,
+    encryptString: (s) => Buffer.from(s),
+  };
+  const base = {
+    provider: "ollama",
+    models: { ollama: "qwen3-vl:2b-instruct" },
+    streamFps: 2,
+  };
+  const prefs = {
+    provider: "ollama",
+    model: "qwen3-vl:2b-instruct",
+    key: "",
+    preferences: "",
+  };
+  assert.equal(saveConfig(base, { ...prefs, streamFps: 10 }).streamFps, 10);
+  assert.equal(saveConfig(base, { ...prefs, streamFps: 1 }).streamFps, 1);
+  assert.equal(saveConfig(base, { ...prefs, streamFps: 5 }).streamFps, 5);
 });

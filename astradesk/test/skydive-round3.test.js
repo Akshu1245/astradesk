@@ -66,29 +66,22 @@ test("pill: bar expands a truncated pill to the full text", () => {
   assert.match(css, /#pillText \{[^}]*white-space: nowrap;/);
 });
 
-test("orb: fluid look is layered solid shapes + blur, never a gradient", () => {
-  const svg = read("assets/orb.svg");
-  assert.doesNotMatch(svg, /linearGradient|radialGradient/);
-  assert.match(svg, /feGaussianBlur/);
-  assert.match(svg, /class="orb-pointer"/);
-  assert.match(svg, /fill="#cfe9ff"/);
-  assert.match(svg, /fill="#63a0f2"/);
-  assert.match(svg, /fill="#2f7de0"/);
-  assert.match(svg, /rotate\(90\)/);
+test("robot head: the presence is the head + pill, orb retired", () => {
   assert.match(read("app/bar.html"), /id="orb"/);
   assert.match(read("app/bar.html"), /id="orbView"/);
-  // One state class drives the animation; the pointer stays visible in
-  // every state (it is the mark, not a face that fades).
+  assert.match(read("app/bar.html"), /id="robotHead"/);
+  assert.equal(fs.existsSync(path.join(root, "assets", "orb.svg")), false);
+  // The head animates on its canvas; the orb keyframes are gone.
   const css = read("app/style.css");
-  assert.doesNotMatch(css, /\.orb-alfred/);
-  assert.match(css, /@keyframes orb-breathe/);
-  assert.match(css, /@keyframes orb-shimmer/);
-  assert.match(css, /@keyframes orb-work/);
+  assert.doesNotMatch(css, /@keyframes orb-breathe/);
+  assert.doesNotMatch(css, /@keyframes orb-shimmer/);
+  assert.doesNotMatch(css, /@keyframes orb-work/);
+  assert.match(css, /#robotHead \{[^}]*width: 112px;/);
   // Pill matches the target: pale blue, dark text, 44px tall.
   assert.match(css, /#taskPill \{[^}]*background: #bfe9f5;/);
   assert.match(css, /#taskPill \{[^}]*color: #16202e;/);
   assert.match(css, /#taskPill \{[^}]*min-height: 44px;/);
-  // Orb mode collapses the command row; the orb is the window.
+  // Orb mode collapses the command row; the head + pill are the window.
   assert.match(css, /body\.orb-mode #command,/);
   assert.match(read("app/bar.js"), /classList\.add\("orb-mode"\)/);
   assert.match(read("app/bar.js"), /expandCommand\(\)/);

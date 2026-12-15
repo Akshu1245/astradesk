@@ -286,9 +286,9 @@ i:last-child {
 .confirm-row:not(:has(button:not([hidden]))) {
   display: none;
 }
-/* Alfred used to sit beside the chat bubbles; in round 3 he lives in
-   the orb (see the orb section below), so the old .alfred rules are
-   gone. His hop/blink now run on the orb's own classes. */
+/* The robot head is the character now (see the robot-head section
+   below): no Alfred avatar beside the bubbles. The "Alfred Thinking..."
+   line stays as the text indicator; the head shows the thinking face. */
 #thinking {
   display: flex;
   align-items: center;
@@ -825,14 +825,13 @@ footer button {
   padding: 10px;
   margin-top: 10px;
 }
-/* ---- Orb + pill: the primary presence (round 3) ----
-   The target: a blue flower orb (scalloped petals, light rim, deeper
-   blue centre, glossy highlight) with the black pointer inside, over
-   a pale blue pill — not a big dark settings box. The orb is layered
-   solid shapes with blurred edges — no gradients, no copied image.
-   Motion is transform/opacity only, off under prefers-reduced-motion.
-   Alfred is still the assistant's name ("Alfred Thinking..."), but
-   his face no longer lives in the orb: the pointer is the mark now. */
+/* ---- Robot head + pill: the primary presence ----
+   The robot head (robot-heads, square, AstraDesk blue) is the
+   character, over a pale blue pill — not a big dark settings box.
+   The head animates itself on its canvas (blinks, glances, hops);
+   this CSS only sizes its mount. Motion is transform/opacity only,
+   off under prefers-reduced-motion (the engine also draws a still
+   pose then). The round-3 flower orb is retired: one character only. */
 #orbView {
   display: flex;
   flex-direction: column;
@@ -853,55 +852,16 @@ footer button {
   background: none;
   line-height: 0;
 }
-#orb svg {
+/* The head's canvas overflows its 112px box on hops and glow, like a
+   box-shadow: the button must not clip it. */
+#orb {
+  overflow: visible;
+}
+#robotHead {
+  display: block;
   width: 112px;
   height: 112px;
-  stroke: none;
 }
-#orb[data-state="idle"] svg {
-  animation: orb-breathe 2.4s ease-in-out infinite;
-}
-#orb[data-state="listening"] svg {
-  animation: orb-breathe 2.4s ease-in-out infinite;
-}
-#orb[data-state="thinking"] svg {
-  animation: orb-shimmer 0.9s ease-in-out infinite;
-}
-#orb[data-state="working"] svg {
-  animation: orb-work 0.6s ease-in-out infinite;
-}
-#orb[data-state="paused"] svg {
-  animation: none;
-}
-@keyframes orb-breathe {
-  0%,
-  100% {
-    transform: scale(1) rotate(0deg);
-  }
-  50% {
-    transform: scale(1.05) rotate(2deg);
-  }
-}
-@keyframes orb-shimmer {
-  0%,
-  100% {
-    transform: scale(1) rotate(0deg);
-  }
-  50% {
-    transform: scale(1.08) rotate(-3deg);
-  }
-}
-@keyframes orb-work {
-  0%,
-  100% {
-    transform: scale(1) translateY(0);
-  }
-  50% {
-    transform: scale(1.06) translateY(-3px);
-  }
-}
-/* The pointer inside the orb has no blink: it is a static mark. The
-   dots-10 behaviour lives on in the "Alfred Thinking..." dots. */
 #pillRow {
   display: flex;
   align-items: center;

@@ -279,6 +279,10 @@ ipcMain.handle("runMacro", async (_, name) => {
   if (!macro) throw Error("Unknown macro");
   const parsed = parseMacro(macro.lines, parseMacroText);
   if (parsed.error) throw Error(parsed.error);
+  // Release the bar first: act() pauses the moment the bar is focused,
+  // and a macro run from the bar or settings would otherwise abort with
+  // "Paused · You took control" before its first step.
+  await release();
   const result = await act(parsed.steps, true);
   recordCall(app.getPath("userData"), "macro", "macro " + name);
   return result || "Done";
@@ -295,6 +299,12 @@ ipcMain.handle("history", () => {
 // retry once on a mismatch, abort with a reason. A repeated request replays
 // the remembered successful plan instead of re-planning.
 ipcMain.handle("runPlan", async (_, input) => {
+  // Release the bar first, like the command handler does: act() pauses
+  // the moment the bar is focused, and a plan dispatched from the focused
+  // bar would otherwise abort with "Paused · You took control" before
+  // its first step (the OSWorld baseline worked around this by hiding
+  // the bar by hand; the handler itself must do it).
+  await release();
   const remembered = recallTask(app.getPath("userData"), input);
   const plan = remembered
     ? { steps: remembered.steps, source: "memory" }
@@ -636,6 +646,7 @@ let teachResolve = null;
 let teachReject = null;
 let frameStream = null;
 let frameTimer = null;
+let capturingFrame = false;
 let frameCache = { data: null, at: 0 };
 
 // Teach mode: draw a numbered circle on the overlay and wait for the user
@@ -673,9 +684,13 @@ ipcMain.handle("teachConfirm", () => {
 });
 ipcMain.handle("safetyConfirm", async () => {
   const pending = pendingSafety;
-  pendingSafety = null;
   if (!pending) throw Error("Nothing waiting for safety confirmation.");
-  return act(pending.steps, pending.localOnly, { force: true });
+  // Clear only after the batch runs: a failed confirm (missing tool,
+  // interrupted run) must keep the batch so the user can confirm again
+  // instead of silently losing the action they just approved.
+  const result = await act(pending.steps, pending.localOnly, { force: true });
+  pendingSafety = null;
+  return result;
 });
 
 // Live screen stream: poll the active capture, forward only changed frames
@@ -702,25 +717,37 @@ function startFrameStream() {
   });
   frameTimer = setInterval(async () => {
     if (!live && !voice) return;
-    let active = false;
+    // One capture at a time: the renderer draws frames onto a single
+    // shared canvas, so overlapping captures could return each other's
+    // frame. A tick that arrives while a capture is in flight is skipped
+    // instead of queued — frames are best-effort, the next tick retries.
+    // try/finally: a hung capture must not stick the flag and kill the
+    // stream after a restart.
+    if (capturingFrame) return;
+    capturingFrame = true;
     try {
-      active = await media("active");
-    } catch {}
-    if (!active) return;
-    const started = performance.now();
-    try {
-      // One transient capture failure is retried once; a second failure
-      // is reported by the watchdog path, never swallowed.
-      const frame = await retryOnce(() => media("frame"));
-      if (frame) {
-        frameStream.tick(Buffer.from(frame, "utf8"));
-        recordSample(
-          app.getPath("userData"),
-          "frame",
-          performance.now() - started,
-        );
-      }
-    } catch {}
+      let active = false;
+      try {
+        active = await media("active");
+      } catch {}
+      if (!active) return;
+      const started = performance.now();
+      try {
+        // One transient capture failure is retried once; a second failure
+        // is reported by the watchdog path, never swallowed.
+        const frame = await retryOnce(() => media("frame"));
+        if (frame) {
+          frameStream.tick(Buffer.from(frame, "utf8"));
+          recordSample(
+            app.getPath("userData"),
+            "frame",
+            performance.now() - started,
+          );
+        }
+      } catch {}
+    } finally {
+      capturingFrame = false;
+    }
   }, 100);
   frameTimer.unref?.();
   streamWatchTimer = setInterval(() => {
@@ -1212,7 +1239,20 @@ async function askWithFallback(input, head = provider()) {
       live = null;
       liveProvider = null;
       const client = connect(id);
+      // A client reports a failed round through its error callback and
+      // then resolves ask() anyway (a live session reports through
+      // callbacks, not through the promise). A resolved ask after an
+      // error is a failure, not a success: without this the fallback
+      // chain stops at a dead local model, the call is recorded as a
+      // success, and the planner marks the step verified.
+      let failed = null;
+      const reportError = client.error?.bind(client);
+      client.error = (message) => {
+        failed = message;
+        return reportError?.(message);
+      };
       await client.ask(input);
+      if (failed) throw Error(failed);
       recordSample(
         app.getPath("userData"),
         "provider",

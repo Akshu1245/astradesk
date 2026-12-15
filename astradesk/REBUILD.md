@@ -899,3 +899,150 @@ milliseconds warm. No number here is a Skydive parity claim.
 - Grounding: OCR + window geometry, no accessibility tree yet.
 - The orb is flatter/glossier-less than the target's; the full
   light-theme settings UI is still not screenshot-verified headless.
+
+## Robot-head character + full audit (16 Dec 2026)
+
+### Route: vendor, not React
+
+`robot-heads` (`fayazara/robot-heads`, MIT © Fayaz Ahmed, v0.4.0, npm)
+is installed as a dependency so the package + licence are recorded, but
+AstraDesk is vanilla Electron HTML/CSS/JS with no React and no bundler.
+Adding React 18 + react-dom + a bundler for one canvas character would
+bloat the pack and break plain-script loading, so the drawing engine
+(the framework-free part of `dist/index.js`, ~850 lines) is vendored as
+plain JS by `scripts/vendor-robot-head.js` into `app/robot-head-engine.js`
+(1126 lines, MIT licence + Fayaz Ahmed credit in the header), with a
+plain-JS `mountRobotHead(container, options)` mirroring the React
+wrapper. `node_modules/robot-heads` is not packed (the build only
+includes `app/**` + `assets/**`). The vendored file is in
+`.prettierignore`. Credit is also in `package.json` (`robot-heads` dep)
+and here.
+
+### Shape picked: square
+
+All four shapes were shot on dark and light
+(`verification/screenshots/robot-head-shapes-dark/light.png`). Square
+won: the biggest LED face at small size, the most legible, symmetrical
+in the 112px slot. Rectangle is wide but short, circle is inset,
+hexagon is the smallest. Colours fit AstraDesk, not the package
+defaults: shell `#2456c8`, trim `#aebdd6`, screen `#e8f2ff`; the same
+head reads on the dark shell and in the light conversation card.
+
+### Decision: one character, orb retired
+
+The robot head IS the orb replacement. The flower orb (`assets/orb.svg`)
+and Alfred's yellow blob face (`assets/alfred.svg`) are deleted; the
+head sits in the pill presence area (112px, antenna on, interactive)
+and in teach mode (48px, thinking, antenna off). The Skydive pill (pale
+blue, Listening/task + stop button) and the black agent cursor stay.
+Alfred survives only as the assistant name ("Alfred Thinking...").
+
+### State map (real signals only, one driver)
+
+`app/robot-head.js` maps app state to head states; the head is driven
+only by `syncRobotHead()` in `app/bar.js`. Priority: failed → error,
+paused → sleeping, voice → listening, done → happy (2.5 s, then idle),
+busy + search text → searching, busy + reply → working, busy →
+thinking, else idle. Speaking is defined but never triggered: AstraDesk
+has no spoken replies (`speech.js` is input-side), so the speaking face
+is never faked. Teach/safety confirm pending shows the idle face in the
+bar (the agent is waiting on the user, not working) while the overlay
+head shows thinking.
+
+### Full audit — every bug found, with file:line, fix, test
+
+Bugs 1–5 came out of the robot-head integration; bugs 6–16 out of the
+full-code + full-flow audit. Every one has a regression test
+(`test/robot-head.test.js`, `test/rebuild.test.js`, or the live
+`scripts/full-audit.js`, which drives the real app under Xvfb).
+
+| # | Bug | File:line | Fix | Test |
+|---|-----|-----------|-----|------|
+| 1 | State map never loaded in the renderer: bare `module.exports` throws in a classic browser script, so `window.RobotHead` was never set and the head stayed on its four `setOrb` states | `app/robot-head.js:84` | Guarded UMD footer (`ROBOT_HEAD_API`, `typeof module` + `typeof window` checks) | `test/robot-head.test.js` evaluates the file in a `node:vm` context with `window` and no `module` |
+| 2 | Pill stop button only updated in `refresh()`: a task ending via `status()`/`fail()` left Stop visible while idle | `app/bar.js:244` | `status()` sets `$("pillStop").hidden = !busy && !voice` | `test/robot-head.test.js` stale-pill regression |
+| 3 | Stale pill after voice ends: pill kept saying "Listening" after voice ended | `app/bar.js:179,226` | `refresh()` owns the pill reset; busy with no task shows the live progress line else "Thinking…"/"Working"; idle shows "AstraDesk ready" | `test/robot-head.test.js` |
+| 4 | Error face stuck through later success: `agentFailed` was never cleared | `app/bar.js:202,342` | `status()` clears `agentFailed` on any new status; `fail()` raises it after calling `status()` | `test/robot-head.test.js` |
+| 5 | Two drivers fighting over the head: `setPill` called `setOrb("working")`, overriding `syncRobotHead()`'s finer decision | `app/bar.js:53` | `setOrb` sets dataset only; the head is driven only by `syncRobotHead()` | `test/robot-head.test.js` asserts `setOrb` body contains no `robotHead.setState` |
+| 6 | Overlapping frame captures share one canvas: the 100 ms frame timer could overlap captures, and the renderer draws onto a single shared `frameCanvas` | `app/main.js:726` | `capturingFrame` in-flight guard with try/finally (a hung capture must not stick the flag); deliberately NOT reset in `stopFrameStream` | `test/skydive-round3.test.js` watchdog/frame-guard assertions |
+| 7 | minicpm never in the fallback chain: `LOCAL_MODEL_CONFIGURED` gated locals behind ollama/studio config | `app/fallback.js:10` | Per-provider gating `Boolean(config.models?.[id])` | `test/rebuild.test.js` fallback test |
+| 8 | Wrong comment, right code: `allowedProvider` comment claimed privacy mode falls back to a local provider | `app/privacy.js` | Comment corrected; code unchanged (returns null for a cloud primary, `askWithFallback` picks the local fallback) | Existing privacy test |
+| 9 | `listWindows` regex never matches real `wmctrl -lG` output: it expected six numbers after the id (as if `-lpG`), real `-lG` gives five, so the list was always empty; the test's fake data had the same extra number | `app/a11y.js` | Regex corrected to five numbers, x/y may be negative; test fake data changed to real `-lG` lines | `test/grounding.test.js` (16 tests) |
+| 10 | Local work ate the cloud cap: `totalCallsToday` summed all providers, so macros, local commands and local models counted toward the daily cloud cap | `app/history.js:58` | `LOCAL_CALLERS` set (`local, macro, ollama, studio, minicpm`) excluded from `totalCallsToday`; entries still recorded | `test/rebuild.test.js` history test |
+| 11 | Stale wake word in task memory: `normalize` stripped upstream "open sky" but not "hey astradesk", so "hey astradesk open calculator" and "open calculator" were different keys | `app/task-memory.js:20` | Strip `hey astradesk` / `astradesk` / `hey astra`, keep legacy `open sky` | `test/skydive.test.js` task-memory test |
+| 12 | Plans/macros dispatched from the focused bar abort at once: `runPlan`/`runMacro` never called `release()`, so `act()`'s takeover check threw "Paused · You took control" before the first step (the OSWorld baseline worked around it by hiding the bar by hand) | `app/main.js:285,307` | `await release()` at the top of both handlers, like the command handler | `test/rebuild.test.js` source guard + `scripts/full-audit.js` type/macro flows with the bar focused |
+| 13 | Checked, not a bug: `arm()` (the 25 ms takeover monitor) has no caller in the local `act()` path — it is wired into the realtime client (`app/realtime.js`), where it belongs. Arming it during `act()` would abort on the agent's own pointer moves (`watchMovement` anchors on the first polled position); the per-step `check()` against the intended position is the correct in-action guard | — | None | — |
+| 14 | Dead local model reported as success: live clients report a failed round through their `error` callback and then resolve `ask()` anyway, so `askWithFallback` recorded the call as a success, the fallback chain stopped at the dead model, and the planner marked the step verified. Privacy mode + Ollama down "completed" a frontier task | `app/main.js:1255` | `askWithFallback` wraps `client.error`, records the first error, and throws it after `await client.ask(input)` | `test/rebuild.test.js` source guard + `scripts/full-audit.js` dead-Ollama-under-privacy flow (now fails honestly: "Start Ollama and install qwen3-vl:2b-instruct…") |
+| 15 | A failed safety confirm silently dropped the action: `safetyConfirm` cleared `pendingSafety` before `act()`, and the bar hid the Confirm button before invoking, so a failed confirm left no way to retry | `app/main.js:686`, `app/bar.js:261` | Main clears `pendingSafety` only after `act()` succeeds; the bar re-shows the button after `fail()` (which calls `status()`, which hides Confirm buttons — so the re-show must come after `fail()`, not before) | `test/rebuild.test.js` source guard (incl. the ordering) + `scripts/full-audit.js` safety flow (button returns, second confirm fails with the tool error, never "Nothing waiting") |
+| 16 | Stream fps 6–10 silently ignored on save: the settings input, the `streamFps` IPC handler and `settings()` all allow 1–10, but `saveConfig` only accepted 1–5 and fell back to the old value | `app/providers.js:137` | Cap raised to 10 | `test/rebuild.test.js` saveConfig fps test |
+
+Also fixed in passing: the full-audit script itself — "click 500 400"
+is not a text command (the local matcher has no coordinate form), so
+the teach flow is driven through a macro batch, the way a real saved
+task reaches `act()`; and the audit's safety retry check now reads the
+button before the second confirm, because a second confirm's status
+event retires the button in the bar.
+
+### Verification (this round, 16 Dec 2026)
+
+- `npm run check`: exit 0, **248 tests pass, 0 fail** (236 round-3 +
+  12 new: robot-head state map/render/wiring, audit bugs 12/14/15/16
+  guards, fallback/history/task-memory/a11y regressions).
+- `scripts/full-audit.js` under Xvfb, exit 0, 12 flows pass — start,
+  self-check, settings save + persistence to `preferences.json`,
+  privacy block, local type, macro run, dead local model under privacy
+  (fails honestly, no false success), safety block + confirm + retry,
+  teach annotate + confirm, stop, history. Run twice: once without
+  `xdotool`/`gnome-calculator` (every local step fails honestly with
+  "Install xdotool to use this command"), once after installing them
+  (every local step succeeds; history records 2 entries).
+- `scripts/osworld-baseline.js` (12-task local proxy, NOT OSWorld),
+  re-run with the tools installed: **12/12 pass, median 143 ms, p95
+  526 ms, total 2147 ms**.
+- `scripts/skydive-verify.js`: pass. Stream dedupe 4 sent / 9 skipped
+  (10 identical + 3 changed frames). runPlan 2 label steps in 20 + 5
+  ms, replay from memory. Label to overlay 31 ms.
+- Smoke under Xvfb: pass. Label dispatch 70 ms. Warm submit-to-overlay
+  median 32.6 ms, p95 80.6 ms (p95 over the 50 ms budget on the loaded
+  run; the median sits at 6–33 ms and the p95 is dominated by the cold
+  first dispatch — same shape as round 3, reported honestly).
+- Pack: see final gate below.
+- Screenshots, all re-shot and opened: `robot-head-shapes-dark/light`,
+  `robot-head-listening/thinking/working/error/happy/pill`,
+  `astradesk-ui-fix-bar/chat/thinking/options-top/middle/bottom/
+  dashboard/teach-overlay/teach-bar/safety` under
+  `verification/screenshots/`.
+
+### Measured performance (this round)
+
+| What | Number | Notes |
+|---|---|---|
+| 12-task local proxy | 12/12, median 143 ms, p95 526 ms | With xdotool + gnome-calculator installed |
+| Label dispatch | 70 ms (smoke) | Budget 100 ms, met |
+| Label to overlay | 31 ms | End to end, command submit to overlay text |
+| Submit-to-overlay | median 32.6 ms, p95 80.6 ms | Warm, 20 samples; p95 over the 50 ms budget on a loaded run |
+| Stream dedupe | 4 sent / 9 skipped | 10 identical + 3 changed frames at 2 fps |
+| Live stream fps | Not re-measured | See "Still not perfect" — the mocked voice path starts the display capture unreliably under Xvfb (1 run gave 1 fps on a static screen at the 2 fps cap, which is the adaptive minimum for a static screen by design; 2 runs produced no frames because the capture never started). Round 3's 7.8–10.0 fps stands as the last live measurement and is not claimed as current. |
+
+### Still honestly behind Skydive / not perfect
+
+- Frontier model intelligence, OSWorld not run, changed-frames feed
+  (not streamed video), no accessibility-tree grounding: as round 3.
+- Live stream fps was not re-measured this round (see above). The
+  frame stream itself is sound (dedupe + adaptive rate + watchdog),
+  but a sustained live fps number needs a real provider session; the
+  mocked voice path under Xvfb starts the display capture
+  unreliably, so no number is claimed.
+- Speaking face is defined but never triggers (no spoken replies);
+  that is honest, not a gap to fake.
+- The bar head shows idle while a teach/safety confirm is pending
+  (the agent is waiting on the user); the overlay head shows
+  thinking. Judgement call, kept.
+- The thinking screenshot stages "Alfred Thinking..." with the pill
+  idle (the script sets the thinking row without a busy state); the
+  live thinking state drives the pill to "Thinking…" properly.
+- Failed local steps record nothing in history (recordCall runs only
+  after a successful `act()`), so a session of only failures shows 0
+  history entries. The dashboard safety-block counter still counts
+  blocks.
+- Push still blocked: `anilkumara9/astradesk` does not exist yet and
+  there is no valid token. Commit locally only.

@@ -134,7 +134,7 @@ function saveConfig(config, prefs, storage, env = process.env) {
     streamFps:
       typeof prefs.streamFps === "number" &&
       prefs.streamFps >= 1 &&
-      prefs.streamFps <= 5
+      prefs.streamFps <= 10
         ? Math.floor(prefs.streamFps)
         : Number(config.streamFps) || 2,
     localVoice:

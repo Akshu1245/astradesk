@@ -367,8 +367,11 @@ test("a11y: wmctrl window list, normalized to 0-1000", async () => {
     if (file === "xdotool") return Promise.resolve("1280 720\n");
     if (file === "wmctrl")
       return Promise.resolve(
-        "0x03c00007  0 1234 100 50 800 600 myhost Settings\n" +
-          "0x03c00008  0 1235 0 0 1280 720 myhost Desktop\n",
+        // Real -lG lines: id, desktop, x, y, width, height, machine,
+        // title. (An earlier fake had a PID column, as if from -lpG,
+        // which hid that the old regex never matched real output.)
+        "0x03c00007  0 100 50 800 600 myhost Settings\n" +
+          "0x03c00008  0 0 0 1280 720 myhost Desktop\n",
       );
     throw Error("unexpected call: " + file);
   };

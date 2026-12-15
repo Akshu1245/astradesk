@@ -103,21 +103,18 @@ test("scrollbar: rounded quiet thumb, no arrow buttons, no standard thin path", 
   assert.match(css, /scrollbar-gutter: stable;/);
 });
 
-test("Alfred: original SVG — amber blob, round glasses, black bowtie", () => {
-  const svg = read("assets/alfred.svg");
-  assert.match(svg, /fill="#f6c945"/);
-  assert.match(svg, /<circle cx="36" cy="46" r="11"/);
-  assert.match(svg, /<circle cx="64" cy="46" r="11"/);
-  assert.match(svg, /M50 76 33 67v18Z/);
-  assert.doesNotMatch(svg, /linearGradient|radialGradient/);
-  // The flower orb in the bar: scalloped petals, black pointer inside.
+test("robot head: one character only — no Alfred blob, no flower orb", () => {
+  // The round-3 assets are gone: the robot head replaced both.
+  assert.equal(fs.existsSync(path.join(root, "assets", "alfred.svg")), false);
+  assert.equal(fs.existsSync(path.join(root, "assets", "orb.svg")), false);
   const html = read("app/bar.html");
-  assert.match(html, /class="orb-pointer"/);
-  assert.match(html, /<circle cx="60" cy="30" r="17" \/>/);
-  assert.match(html, /fill="#cfe9ff"/);
-  assert.match(html, /fill="#2f7de0"/);
-  assert.match(read("app/overlay.js"), /assets\/alfred\.svg/);
-  assert.doesNotMatch(read("app/overlay.js"), /1765e8/);
+  assert.match(html, /id="robotHead"/);
+  assert.doesNotMatch(html, /class="orb-pointer"/);
+  assert.doesNotMatch(html, /AstraDesk orb/);
+  assert.doesNotMatch(read("app/overlay.js"), /assets\/alfred\.svg/);
+  assert.doesNotMatch(read("app/overlay.js"), /assets\/orb\.svg/);
+  assert.doesNotMatch(read("app/style.css"), /@keyframes orb-breathe/);
+  assert.doesNotMatch(read("app/style.css"), /\.alfred-mark/);
 });
 
 test("conversation: grey user bubble, white assistant bubble, Alfred thinking", () => {
@@ -135,10 +132,11 @@ test("conversation: grey user bubble, white assistant bubble, Alfred thinking", 
   assert.match(css, /@keyframes dots-bounce/);
   assert.match(css, /\.dots i:nth-child\(2\) \{\s*animation-delay: 0\.2s;/);
   assert.match(css, /\.dots i:nth-child\(3\) \{\s*animation-delay: 0\.4s;/);
-  // Orb motion: breathe/shimmer/work, transform/opacity only,
-  // reduced-motion off. The pointer is a static mark (no blink).
-  assert.match(css, /@keyframes orb-breathe/);
-  assert.match(css, /@keyframes orb-shimmer/);
+  // Head motion lives on its canvas (blinks, glances, hops); the old
+  // orb keyframes are gone with the orb.
+  assert.doesNotMatch(css, /@keyframes orb-breathe/);
+  assert.doesNotMatch(css, /@keyframes orb-shimmer/);
+  assert.doesNotMatch(css, /@keyframes orb-work/);
   // Wired: submit shows the user bubble + thinking, a reply hides it.
   assert.match(js, /\$\("userBubble"\)\.textContent = text;/);
   assert.match(js, /\$\("thinking"\)\.hidden = false;/);

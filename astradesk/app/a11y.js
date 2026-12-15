@@ -162,12 +162,16 @@ async function listWindows(deps = {}) {
     const out = await exec("wmctrl", ["-lG"]);
     const windows = [];
     for (const line of out.split("\n")) {
+      // wmctrl -lG: id, desktop, x, y, width, height, machine, title.
+      // Five numbers after the id — the old regex expected six (as if
+      // -lpG's PID column were there), so real output never matched and
+      // the list was always empty. x/y may be negative (off-screen).
       const match =
-        /^(0x[0-9a-f]+)\s+(-?\d+)\s+(\d+)\s+(-?\d+)\s+(-?\d+)\s+(\d+)\s+(\d+)\s+\S+\s*(.*)$/i.exec(
+        /^(0x[0-9a-f]+)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)\s+(\d+)\s+(\d+)\s+\S+\s*(.*)$/i.exec(
           line.trim(),
         );
       if (!match) continue;
-      const [, id, , , x, y, w, h, title] = match;
+      const [, id, , x, y, w, h, title] = match;
       const r = rect(
         Number(x),
         Number(y),

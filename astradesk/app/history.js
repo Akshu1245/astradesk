@@ -50,12 +50,23 @@ function callsToday(userData, provider, now = new Date(), io = {}) {
   const data = loadHistory(userData, io.read);
   return data.calls[dayKey(now)]?.[provider] || 0;
 }
+// Only cloud calls count toward the daily cap — the cap message and the
+// settings line both say "cloud calls". Local commands, macros and local
+// models (Ollama / Studio / MiniCPM) are recorded in the history list,
+// but they must never eat the cloud cap: a morning macro used to burn
+// cap allowance before any cloud call happened.
+const LOCAL_CALLERS = new Set([
+  "local",
+  "macro",
+  "ollama",
+  "studio",
+  "minicpm",
+]);
 function totalCallsToday(userData, now = new Date(), io = {}) {
   const data = loadHistory(userData, io.read);
-  return Object.values(data.calls[dayKey(now)] || {}).reduce(
-    (a, b) => a + b,
-    0,
-  );
+  return Object.entries(data.calls[dayKey(now)] || {})
+    .filter(([provider]) => !LOCAL_CALLERS.has(provider))
+    .reduce((a, [, count]) => a + count, 0);
 }
 
 // Returns null when the call may proceed, or a plain message when the cap

@@ -7,8 +7,7 @@ const { readKey } = require("./providers");
 
 const CLOUD_PROVIDERS = ["gemini", "api", "openrouter", "vercel", "custom"];
 const LOCAL_PROVIDERS = ["ollama", "studio", "minicpm"];
-const LOCAL_MODEL_CONFIGURED = (config) =>
-  Boolean(config.models?.ollama || config.models?.studio);
+const LOCAL_MODEL_CONFIGURED = (config, id) => Boolean(config.models?.[id]);
 
 function isLocalProvider(id) {
   return LOCAL_PROVIDERS.includes(id);
@@ -35,7 +34,7 @@ function fallbackChain(primary, config, storage, env = process.env) {
   for (const id of CLOUD_PROVIDERS)
     if (id !== primary && hasKey(id, config, storage, env)) push(id);
   for (const id of LOCAL_PROVIDERS)
-    if (id !== primary && LOCAL_MODEL_CONFIGURED(config)) push(id);
+    if (id !== primary && LOCAL_MODEL_CONFIGURED(config, id)) push(id);
   return chain;
 }
 

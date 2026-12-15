@@ -13,14 +13,18 @@ function taskPath(userData) {
   return path.join(userData, "tasks.json");
 }
 function normalize(request) {
-  return String(request || "")
-    .trim()
-    .toLowerCase()
-    .replace(/^(?:hey,? )?open ?sky,? /, "")
-    .replace(/^(?:please,? |can you |could you )/, "")
-    .replace(/[.!?]+$/, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  return (
+    String(request || "")
+      .trim()
+      .toLowerCase()
+      // Wake words: "hey astradesk", "astradesk", "hey astra" — and the
+      // legacy upstream "open sky", kept so old memories still match.
+      .replace(/^(?:hey,? )?(?:astradesk|astra|open ?sky),? /, "")
+      .replace(/^(?:please,? |can you |could you )/, "")
+      .replace(/[.!?]+$/, "")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }
 function loadTasks(userData, read = fs.readFileSync) {
   try {

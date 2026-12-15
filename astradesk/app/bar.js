@@ -10,8 +10,51 @@ let pillFullText = "";
 let orbTask = "";
 let submitAt = 0;
 let latency = { overlay: null, label: null, fps: null };
+// Robot head (robot-heads@0.4.0, vendored engine): the character. Square
+// shape, AstraDesk blue. It replaces the round-3 flower orb — one
+// character only. Driven ONLY by syncRobotHead() from the app's real
+// signals; setOrb()/setPill() touch the pill and the dataset, never the
+// head, so no call path can override the head's state.
+let robotHead = null;
+let agentFailed = false;
+let lastStatus = "";
+let happyTimer = 0;
+try {
+  if (typeof window !== "undefined" && window.RobotHeadEngine) {
+    robotHead = window.RobotHeadEngine.mountRobotHead("#robotHead", {
+      shape: "square",
+      state: "idle",
+      size: 112,
+      color: "#2456c8",
+      trimColor: "#aebdd6",
+      screenColor: "#e8f2ff",
+      antenna: true,
+      interactive: true,
+    });
+  }
+} catch (e) {
+  robotHead = null;
+}
+function syncRobotHead() {
+  if (!robotHead || !window.RobotHead) return;
+  robotHead.setState(
+    window.RobotHead.robotStateFor({
+      voice,
+      busy,
+      hasReply: !!$("answer").textContent.trim(),
+      failed: agentFailed,
+      paused: lastStatus.indexOf("Paused") === 0,
+      done: lastStatus === "Done",
+      statusText: lastStatus,
+    }),
+  );
+}
 document.body.classList.add("orb-mode");
 function setOrb(state) {
+  // Dataset only — the head is driven by syncRobotHead() alone. setOrb
+  // used to drive the head too, and the pill's coarse state ("working")
+  // then overrode sync's finer decision ("thinking") because setPill
+  // runs after sync in refresh(). One driver, no fights.
   $("orb").dataset.state = state;
 }
 function setPill(text, state) {
@@ -110,12 +153,30 @@ function refresh() {
   $("go").setAttribute("aria-label", $("go").title);
   $("stop").hidden = !busy && !voice;
   $("pillStop").hidden = !busy && !voice;
-  // The orb mirrors the real state: listening / thinking / working / idle.
+  // The head mirrors the real state: listening / thinking / working / idle.
   setOrb(
     voice ? "listening" : busy ? "thinking" : orbTask ? "working" : "idle",
   );
+  syncRobotHead();
   if (voice) setPill("Listening", "listening");
   else if (busy && orbTask) setPill(orbTask);
+  // Busy with no task text: the pill must not keep the last task
+  // ("Listening" after voice ends mid-task is stale). Show the live
+  // progress line when there is one, else plain Working.
+  else if (busy && /…$/.test(lastStatus)) setPill(lastStatus, "working");
+  // Busy with no reply yet, the head shows thinking — the pill must
+  // agree instead of saying "Working" while the face thinks.
+  else if (busy)
+    setPill(
+      $("answer").textContent.trim()
+        ? wording?.working || "Working"
+        : "Thinking…",
+      "working",
+    );
+  // No voice, no work, no task: the pill must not keep showing the last
+  // task. This is the one place that mirrors state to the pill, so it
+  // owns the reset.
+  else if (!orbTask) setPill("AstraDesk ready", "idle");
   $("state").textContent = voice
     ? prefs?.liveModels?.[prefs.provider] || prefs?.provider === "minicpm"
       ? tr("Sharing mic + screen")
@@ -133,6 +194,23 @@ function status(text) {
   $("confirmTeach").hidden = true;
   $("thinking").hidden = true;
   $("response").hidden = !text;
+  lastStatus = text || "";
+  // A new status retires a previous failure: a fallback that fails and
+  // then succeeds must not keep the error face through "Done". fail()
+  // sets the flag again after this call, so an error text it passes
+  // still shows the error face.
+  agentFailed = false;
+  // "Done" shows the happy face briefly, then the head goes back to
+  // idle on its own — unless new work starts first.
+  clearTimeout(happyTimer);
+  if (lastStatus === "Done") {
+    happyTimer = setTimeout(() => {
+      if (lastStatus === "Done") {
+        lastStatus = "";
+        syncRobotHead();
+      }
+    }, 2500);
+  }
   if (!text) $("userBubble").hidden = true;
   // Submit-to-overlay latency: time from the command submit to the
   // first status the main process sends back. Real, measured here.
@@ -160,9 +238,20 @@ function status(text) {
         ? wording.done
         : text;
   $("answer").scrollTop = $("answer").scrollHeight;
+  // The stop button's visibility lives here too, not only in refresh():
+  // a task that ends through status()/fail() must hide it at once,
+  // instead of leaving it visible while idle until the next keystroke.
+  $("pillStop").hidden = !busy && !voice;
+  syncRobotHead();
 }
 function fail(e) {
   status(cleanErrorMessage(e));
+  // Set after status(): status() clears a previous failure on any new
+  // status, so the flag must be raised after the call, not before it.
+  agentFailed = true;
+  // status() just synced from lastStatus; the failure itself is the
+  // signal, so force the error face until the next command or status.
+  syncRobotHead();
 }
 input.oninput = () => {
   refresh();
@@ -174,7 +263,10 @@ $("confirmSafety").onclick = async () => {
   try {
     await sky.invoke("safetyConfirm");
   } catch (e) {
+    // fail() calls status(), which retires Confirm buttons — so the
+    // button comes back after fail(), not before it.
     fail(e);
+    $("confirmSafety").hidden = false;
   }
 };
 $("confirmTeach").onclick = async () => {
@@ -202,6 +294,9 @@ function reset() {
   stream = null;
   voice = busy = false;
   orbTask = "";
+  agentFailed = false;
+  lastStatus = "";
+  clearTimeout(happyTimer);
   setPill("AstraDesk ready", "idle");
   refresh();
 }
@@ -244,6 +339,7 @@ $("command").onsubmit = async (e) => {
     // Alfred starts thinking until the first reply arrives. The pill
     // shows the live task; the orb goes to working.
     const text = input.value.trim();
+    agentFailed = false;
     orbTask = text;
     submitAt = performance.now();
     setPill(text, "working");
@@ -396,6 +492,7 @@ sky.on("ui", async (name, data) => {
         orbTask = "";
         setPill("AstraDesk ready", "idle");
       }
+      syncRobotHead();
       break;
     case "reset":
       reset();
@@ -419,6 +516,7 @@ sky.on("ui", async (name, data) => {
   }
 });
 
-// The orb pointer is a static mark now (no eyes to glance): the
-// dots-10 behaviour lives on in the "Alfred Thinking..." dots.
+// The robot head carries the character now: its LED face blinks,
+// glances and reacts to the pointer on its own. The "Alfred
+// Thinking..." dots stay as the text indicator beside it.
 input.focus();
