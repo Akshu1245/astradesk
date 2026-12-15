@@ -309,9 +309,24 @@
           </p>
           <label class="row" for="streamFps"
             >Live screen stream
-            <input type="number" id="streamFps" min="1" max="5" step="1" />
+            <input type="number" id="streamFps" min="1" max="10" step="1" />
             fps</label
           >
+          <label class="row"
+            >Frontier model
+            <select id="routingFrontier">
+              <option value="auto">Auto · strongest configured</option>
+              <option value="chatgpt">ChatGPT · GPT-6 family</option>
+              <option value="gemini">Gemini Live</option>
+              <option value="openrouter">OpenRouter</option>
+              <option value="vercel">Vercel AI Gateway</option>
+              <option value="ollama">Ollama · local</option>
+            </select>
+          </label>
+          <p>
+            Hard tasks go to the frontier model above; simple commands stay
+            local and named controls go through grounding first.
+          </p>
           <p>
             The model watches a continuous frame feed instead of one screenshot
             per round. Only changed frames are sent.

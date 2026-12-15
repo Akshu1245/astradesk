@@ -35,7 +35,12 @@ const { Gemini } = require("./gemini");
 const LocalVision = require("./local-vision");
 const MiniCPM = require("./minicpm");
 const { Vercel, CustomGateway, gatewayModels } = require("./vercel");
-const { ready, discover, localSetup } = require("./local-services");
+const {
+  ready,
+  discover,
+  localSetup,
+  verifyOllama,
+} = require("./local-services");
 const { Subscription, Server } = require("./codex");
 const { OpenRouter, catalog } = require("./openrouter");
 const {
@@ -77,10 +82,21 @@ const {
   deleteMacro,
   parseMacro,
 } = require("./macros");
-const { readLabel, reverifyPoint } = require("./pointing");
+const { readLabel, readLabelWords, reverifyPoint } = require("./pointing");
 const { language, translate } = require("./i18n");
 const { FrameStream, frameHash } = require("./stream");
-const { checkBatch } = require("./safety");
+const { checkBatch, checkBatchModel } = require("./safety");
+const { classifyWithModel } = require("./model-safety");
+const {
+  routeTask,
+  detectProviders,
+  recordRoute,
+  normalizeRouting,
+  withRoutingConfig,
+} = require("./router");
+const { groundFromWords } = require("./grounding");
+const { focusedWindowRect } = require("./a11y");
+const { isParallelSafe, runStepsParallel } = require("./parallel");
 const { mouseSpeed, framesFor, settleFor } = require("./mouse-speed");
 const { earlyStep } = require("./early");
 const { planRequest, runPlan } = require("./planner");
@@ -220,7 +236,7 @@ ipcMain.handle("teachMode", (_, enabled) => {
   return next.teachMode;
 });
 ipcMain.handle("streamFps", (_, value) => {
-  const fps = Math.max(1, Math.min(5, Math.floor(Number(value) || 2)));
+  const fps = Math.max(1, Math.min(10, Math.floor(Number(value) || 2)));
   const next = { ...config, streamFps: fps };
   fs.writeFileSync(configPath, JSON.stringify(next), { mode: 0o600 });
   config = next;
@@ -317,7 +333,8 @@ function settings() {
     dailyCap: Number(config.dailyCap) || 0,
     mouseSpeed: mouseSpeed(config.mouseSpeed, config.slow),
     teachMode: !!config.teachMode,
-    streamFps: Math.max(1, Math.min(5, Number(config.streamFps) || 2)),
+    streamFps: Math.max(1, Math.min(10, Number(config.streamFps) || 2)),
+    routing: normalizeRouting(config.routing),
     metrics: summary(app.getPath("userData")),
     tasks: listTasks(app.getPath("userData")).slice(0, 10),
     fallbackChain: fallbackChain(provider(), config, safeStorage),
@@ -626,7 +643,7 @@ ipcMain.handle("safetyConfirm", async () => {
 function startFrameStream() {
   if (frameTimer) return;
   frameStream = new FrameStream({
-    fps: Math.max(1, Math.min(5, Number(config.streamFps) || 2)),
+    fps: Math.max(1, Math.min(10, Number(config.streamFps) || 2)),
     onFrame: (buffer) => {
       frameCache = { data: buffer.toString("utf8"), at: Date.now() };
     },
@@ -650,7 +667,7 @@ function startFrameStream() {
         );
       }
     } catch {}
-  }, 250);
+  }, 100);
   frameTimer.unref?.();
 }
 function stopFrameStream() {
@@ -719,6 +736,114 @@ async function reverify(label) {
     y: label.y,
   });
 }
+// Model safety classifier over the REST providers only (OpenRouter /
+// Vercel / custom chat completions). Live-voice providers have no text
+// classification call, so they return null and the caller falls back to
+// the rule-based guard. Never throws: any failure means rules.
+async function askSafetyModel(steps) {
+  const id = provider();
+  const endpoints = {
+    openrouter: "https://openrouter.ai/api/v1/chat/completions",
+    vercel: "https://ai-gateway.vercel.sh/v1/chat/completions",
+    custom: config.customBaseUrl
+      ? config.customBaseUrl.replace(/\/$/, "") + "/chat/completions"
+      : "",
+  };
+  const endpoint = endpoints[id];
+  if (!endpoint) return null;
+  let key = "";
+  try {
+    key = readKey(id, config, safeStorage) || "";
+  } catch {
+    return null;
+  }
+  if (!key) return null;
+  return classifyWithModel(steps, {
+    endpoint,
+    key,
+    model: modelSettings(config)[id],
+  });
+}
+
+// Ground a named control (OCR + focused-window geometry), then click the
+// grounded point after the usual re-verify. When displayOnly is true the
+// command is "label X" — a display marker, not a click — so grounding is
+// best-effort: a found point marks the label at its real location, and a
+// miss falls back to the original placeholder mark instead of failing.
+// A click never falls back: no point means an honest stop, never a guess.
+async function groundAndAct(route, labelStep = null) {
+  const displayOnly = !!labelStep;
+  let frame = null;
+  try {
+    if (await media("active")) frame = await media("frame");
+  } catch {}
+  if (frame) {
+    const found = await readLabelWords(frame);
+    if (found) {
+      const win = await focusedWindowRect();
+      const point = groundFromWords({
+        words: found.words,
+        target: route.target,
+        width: found.width,
+        height: found.height,
+        windowRect: win.available ? win.rect : null,
+      });
+      if (point) {
+        status(
+          "Found " +
+            route.target +
+            " (" +
+            Math.round(point.confidence * 100) +
+            "% · " +
+            point.source +
+            ")",
+        );
+        return act(
+          displayOnly
+            ? [{ action: "label", text: route.target, x: point.x, y: point.y }]
+            : [{ action: "click", x: point.x, y: point.y, text: route.target }],
+          true,
+        );
+      }
+    }
+  }
+  if (displayOnly) return act([labelStep], true);
+  // OCR found nothing (or stayed ambiguous): let the frontier model point
+  // at it from a fresh frame, then re-verify before any click. No model
+  // configured, or a vision model that cannot be reached, means an honest
+  // stop, not a guess — the underlying error is kept in the message.
+  if (!route.provider) throw Error("I couldn't locate " + route.target + ".");
+  // A local vision model that is not running must be checked BEFORE the
+  // call: the provider client's own fail() displays its raw error and
+  // cancels the turn (epoch++), so a failure inside askWithFallback would
+  // never reach the wrapped error below.
+  if (route.provider === "ollama") {
+    try {
+      await verifyOllama(route.model || config.models?.ollama);
+    } catch (e) {
+      throw Error(
+        "I couldn't locate " +
+          route.target +
+          " (vision model unavailable: " +
+          e.message +
+          ")",
+      );
+    }
+  }
+  try {
+    await askWithFallback("Click " + route.target, route.provider);
+  } catch (e) {
+    throw Error(
+      "I couldn't locate " +
+        route.target +
+        " (vision model unavailable: " +
+        e.message +
+        ")",
+    );
+  }
+  return "Done";
+}
+
 async function act(steps, localOnly = false, opts = {}) {
   const started = performance.now();
   const validated = validate(steps);
@@ -726,14 +851,29 @@ async function act(steps, localOnly = false, opts = {}) {
   // text. A flagged step pauses the batch; the user confirms in the bar
   // (safetyConfirm) and it runs once with force. Nothing is dropped.
   if (!opts.force) {
-    const { blocked } = checkBatch(validated);
+    // Model-based safety where a REST provider is available (OpenRouter /
+    // Vercel / custom), rule-based otherwise. Only batches that type, press
+    // or open get a model call — pure scroll/label batches stay rules-only
+    // so a model round-trip never slows a local scroll.
+    let blocked = checkBatch(validated).blocked;
+    let source = "rules";
+    if (validated.some((s) => ["type", "press", "open"].includes(s.action))) {
+      const verdict = await askSafetyModel(validated);
+      if (verdict) {
+        source = verdict.source;
+        if (!verdict.safe)
+          blocked = [{ index: -1, step: validated[0], reason: verdict.reason }];
+      }
+    }
     if (blocked.length) {
       recordSafetyBlock(app.getPath("userData"));
       pendingSafety = { steps: validated, localOnly };
       const reasons = [...new Set(blocked.map((b) => b.reason))];
       ui("safetyBlock", reasons.join("; "));
       throw Error(
-        "Safety check paused this action: " +
+        "Safety check paused this action (" +
+          source +
+          "): " +
           reasons.join("; ") +
           ". Confirm in the bar to continue.",
       );
@@ -781,7 +921,11 @@ async function act(steps, localOnly = false, opts = {}) {
       throw Error("Paused · You took control");
     return current;
   };
-  for (const s of validated) {
+  // One step, extracted so consecutive safe steps (scroll/label/
+  // screenshot) can run in parallel via runStepsParallel; clicks, types
+  // and presses always run sequentially. `last`/`lastLabel` are outer
+  // lets, so the closure sees every move.
+  const runOne = async (s) => {
     const a = s.action;
     if (token !== epoch) throw Error("Cancelled");
     const pointerInput = a.includes("click") || a === "scroll";
@@ -792,7 +936,7 @@ async function act(steps, localOnly = false, opts = {}) {
     if (["label", "box", "line"].includes(a)) {
       if (a === "label") lastLabel = { text: s.text, x: s.x, y: s.y };
       mark(s);
-      continue;
+      return;
     }
     if (a === "copy_region") {
       const data = await media("crop", s);
@@ -807,11 +951,11 @@ async function act(steps, localOnly = false, opts = {}) {
       );
       await clipboard.write([new ClipboardItem({ "image/png": image })]);
       result = localOnly ? tr("Screenshot copied") : "Screenshot copied";
-      continue;
+      return;
     }
     if (a === "record") {
       const data = await media("record", s.seconds);
-      if (token !== epoch) return;
+      if (token !== epoch) throw Error("Cancelled");
       // Timestamp alone collided when two recordings landed in the same
       // millisecond. Timestamp + random suffix makes the name unique.
       const file = path.join(
@@ -824,16 +968,16 @@ async function act(steps, localOnly = false, opts = {}) {
       );
       await fs.promises.writeFile(file, Buffer.from(data));
       result = "Saved " + file;
-      continue;
+      return;
     }
     if (a === "open") {
       await openProgram(s.text);
       if (!localOnly) await delay(220);
-      continue;
+      return;
     }
     if (a === "wait") {
       await delay(400);
-      continue;
+      return;
     }
     if (mac && !systemPreferences.isTrustedAccessibilityClient(false))
       throw Error("Allow Accessibility in Settings to control apps.");
@@ -936,6 +1080,20 @@ async function act(steps, localOnly = false, opts = {}) {
       }
     }
     if (!localOnly) await delay(settleFor(config.mouseSpeed, config.slow));
+  };
+  let i = 0;
+  while (i < validated.length) {
+    if (isParallelSafe(validated[i])) {
+      const run = [];
+      while (i < validated.length && isParallelSafe(validated[i])) {
+        run.push(validated[i]);
+        i++;
+      }
+      await runStepsParallel(run, (step) => runOne(step));
+    } else {
+      await runOne(validated[i]);
+      i++;
+    }
   }
   recordSample(app.getPath("userData"), "action", performance.now() - started);
   return result;
@@ -946,8 +1104,8 @@ function configured() {
 // Ask the primary provider, falling back to the next configured provider
 // when one fails. The bar shows each switch. In privacy mode only local
 // providers are tried; when the daily cap is hit, cloud calls stop here.
-async function askWithFallback(input) {
-  const chain = fallbackChain(provider(), config, safeStorage);
+async function askWithFallback(input, head = provider()) {
+  const chain = fallbackChain(head, config, safeStorage);
   const usable = privacyOn(config)
     ? chain.filter((id) => isLocalProvider(id))
     : chain;
@@ -1094,7 +1252,10 @@ ipcMain.handle("getKey", (_, id) => {
     return shell.openExternal("https://platform.openai.com/api-keys");
 });
 ipcMain.handle("save", (_, prefs) => {
-  const next = saveConfig(config, prefs, safeStorage);
+  const next = withRoutingConfig(
+    saveConfig(config, prefs, safeStorage),
+    prefs.routing,
+  );
   if (prefs.provider === "openrouter") {
     const entry = routerList?.find((m) => m.id === prefs.model);
     next.routerAudio = entry?.audio ?? prefs.model === defaults.openrouter;
@@ -1237,6 +1398,28 @@ ipcMain.on("command", async (_, input) => {
     await release();
     if (token !== epoch) return;
 
+    // Strongest-model routing: local built-ins stay local, named controls
+    // go through grounding, everything else to the routed frontier model.
+    const providers = detectProviders(config, safeStorage);
+    const route = routeTask(config, input, providers);
+    recordRoute(app.getPath("userData"), route);
+    if (route.tier === "local" && route.blocked)
+      throw Error("Privacy mode is on: that needs a cloud model.");
+    if (route.tier === "grounding") {
+      const result = await groundAndAct(
+        route,
+        step?.action === "label" ? step : null,
+      );
+      if (token === epoch) finish(result || tr("Done"));
+      return;
+    }
+    if (route.tier === "frontier" && !route.provider) {
+      throw Error(
+        route.reason === "privacy-mode"
+          ? "Privacy mode is on: that needs a cloud model."
+          : "No frontier model is configured. Choose a connection in Settings.",
+      );
+    }
     if (step) {
       if (!["label", "open", "record", "copy_region"].includes(step.action))
         await delay(35);
@@ -1252,7 +1435,7 @@ ipcMain.on("command", async (_, input) => {
         finish(result || tr("Done"));
       }
     } else {
-      await askWithFallback(input);
+      await askWithFallback(input, route.provider || provider());
     }
   } catch (e) {
     if (token === epoch) stop(e.message);

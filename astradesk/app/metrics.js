@@ -78,6 +78,7 @@ function summary(userData, io = {}) {
     perKind,
     tasksCompleted: data.tasksCompleted || 0,
     safetyBlocks: data.safetyBlocks || 0,
+    routes: data.routes || {},
     samples: data.samples.length,
   };
 }

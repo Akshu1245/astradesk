@@ -44,16 +44,16 @@ function matchLabel(words, target, width, height) {
   return matches.length === 1 ? matches[0] : null;
 }
 
-function readLabel(frame, target, signal) {
+function readLabelWords(frame, signal) {
   if (!frame || signal?.aborted) return Promise.resolve(null);
   return new Promise((resolve) => {
     let worker, timer;
-    const finish = (point = null) => {
+    const finish = (words = null) => {
       clearTimeout(timer);
       signal?.removeEventListener("abort", cancel);
       worker?.removeAllListeners("exit");
       worker?.terminate();
-      resolve(point);
+      resolve(words);
     };
     const cancel = () => finish();
     try {
@@ -69,15 +69,19 @@ function readLabel(frame, target, signal) {
       });
       timer = setTimeout(cancel, 700);
       signal?.addEventListener("abort", cancel, { once: true });
-      worker.once("message", (words) =>
-        finish(matchLabel(words, target, width, height)),
-      );
+      worker.once("message", (words) => finish({ words, width, height }));
       worker.once("error", cancel);
       worker.once("exit", cancel);
     } catch {
       finish();
     }
   });
+}
+
+async function readLabel(frame, target, signal) {
+  const found = await readLabelWords(frame, signal);
+  if (!found) return null;
+  return matchLabel(found.words, target, found.width, found.height);
 }
 // Re-verify a labelled point on a fresh frame before clicking it. Returns
 // the confirmed (possibly moved) point, or null when the label is gone and
@@ -92,4 +96,4 @@ async function reverifyPoint(readLabelFn, frame, target, point, signal) {
   if (Math.hypot(fresh.x - point.x, fresh.y - point.y) > 120) return null;
   return fresh;
 }
-module.exports = { matchLabel, readLabel, reverifyPoint };
+module.exports = { matchLabel, readLabel, readLabelWords, reverifyPoint };

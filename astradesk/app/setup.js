@@ -650,6 +650,7 @@ async function openSettings(saved, reconnect = false) {
   $("mouseSpeed").value = prefs.mouseSpeed || "normal";
   $("teachMode").checked = !!prefs.teachMode;
   $("streamFps").value = prefs.streamFps || 2;
+  $("routingFrontier").value = prefs.routing?.frontier || "auto";
   $("autoListen").checked = prefs.autoListen;
   $("privacyMode").checked = !!prefs.privacyMode;
   $("dailyCap").value = prefs.dailyCap || 0;
@@ -735,6 +736,7 @@ async function save(listen) {
       mouseSpeed: $("mouseSpeed").value,
       teachMode: $("teachMode").checked,
       streamFps: Number($("streamFps").value) || 2,
+      routing: { frontier: $("routingFrontier").value },
       preferences: $("preferences").value,
       privacyMode: $("privacyMode").checked,
       dailyCap: Number($("dailyCap").value) || 0,
@@ -914,6 +916,12 @@ async function refreshSpeed() {
       data.tasksCompleted +
       " · Safety blocks: " +
       data.safetyBlocks,
+  );
+  const routes = Object.entries(data.routes || {});
+  rows.push(
+    routes.length
+      ? "Routes: " + routes.map(([k, v]) => k + " ×" + v).join(", ")
+      : "Routes: none yet",
   );
   list.replaceChildren();
   for (const row of rows) {

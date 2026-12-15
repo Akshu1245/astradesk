@@ -54,4 +54,43 @@ function checkBatch(steps) {
   }
   return { blocked, allowed };
 }
-module.exports = { classifyStep, checkBatch, TERMINAL_APPS };
+
+// Model-based check: askFn(steps) is an injected provider call returning
+// { safe: boolean, reason?: string }. The model governs when it answers:
+// unsafe blocks the whole batch with the model's reason, safe allows it.
+// The rule-based check stays as the offline fallback, and it is also the
+// fallback on any provider error or malformed verdict: a safety check must
+// never block just because the provider is down, and must never allow
+// blindly because the provider answered garbage. Every result carries
+// `source` so the caller (and the log) can tell which layer decided.
+async function checkBatchModel(steps, askFn) {
+  const list = steps || [];
+  const fallback = (source) => ({ ...checkBatch(list), source });
+  if (typeof askFn !== "function") return fallback("rules");
+  let verdict;
+  try {
+    verdict = await askFn(list);
+  } catch {
+    return fallback("rules (model unavailable)");
+  }
+  if (!verdict || typeof verdict.safe !== "boolean")
+    return fallback("rules (model unavailable)");
+  if (verdict.safe === false) {
+    return {
+      blocked: list.map((step, index) => ({
+        index,
+        step,
+        reason: verdict.reason || "Model safety check blocked this batch",
+      })),
+      allowed: [],
+      source: "model",
+    };
+  }
+  return { blocked: [], allowed: list, source: "model" };
+}
+module.exports = {
+  classifyStep,
+  checkBatch,
+  checkBatchModel,
+  TERMINAL_APPS,
+};

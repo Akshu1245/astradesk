@@ -352,3 +352,174 @@ OSWorld and do not claim task-level parity with Skydive's ~2 min/task.
 - Re-verify covers label+click in one batch only (see above).
 - Offline phrasebook: 61 of 67 languages still only localise
   calculator/browser (see (j)).
+
+## Beat-Skydive round 2 (15 Dec 2026) — OSWorld baseline first, then the gap-closers
+
+Boss order: beat Skydive as a product on measured real tasks, and beat
+upstream v0.6.3 too. OSWorld measurement came first.
+
+### OSWorld baseline — what was actually measured
+
+Full OSWorld 2.1 was NOT run: it needs a dedicated Ubuntu VM plus
+provider keys and cannot run on this headless Linux VM. Instead a local
+proxy benchmark ran in the live Electron app under Xvfb, 12 real desktop
+tasks, timed around the real IPC/dispatch path with no mocks
+(`scripts/osworld-baseline.js`, `../verification/osworld-baseline.json`).
+This is a local proxy, NOT OSWorld 2.1, and the numbers are not OSWorld
+scores — that caveat is in both output files.
+
+Baseline at head `070a121` (before this round), with `xdotool` and
+`gnome-calculator` NOT installed on the VM: 7/12 passed, median 32 ms,
+p95 103 ms — all 5 failures were missing tools, not app bugs. After
+installing both tools and wiring this round: **12/12 passed, median
+63 ms, p95 518 ms, total 1380 ms** (tasks now do real work instead of
+failing fast, so total time rose while pass rate went 7 → 12). Task 7
+(click a labelled button, 518 ms) is the slowest — it waits on the
+real desktop. No provider keys were used; model steps were not run live.
+
+### New in this round (all tested)
+
+1. **Strongest-model routing** — `app/router.js`, wired in `app/main.js`
+   `command` handler. Local built-ins stay local; named controls go to
+   grounding; everything else goes to the strongest configured provider:
+   Codex GPT-6 family first, then Gemini Live `gemini-4-live`, OpenRouter
+   `google/gemini-4-neon`, Vercel `gemini-4-neon-fast`, Ollama local.
+   Explicit choice in Settings → Frontier model (Auto / ChatGPT / Gemini /
+   OpenRouter / Vercel / Ollama); privacy mode forces local only. Routes
+   are counted in the Speed dashboard (`Routes: grounding:ollama ×1` in
+   verification). `askWithFallback(input, head)` now starts from the
+   routed provider instead of always the configured primary.
+   Test: `test/router.test.js` (14 tests).
+2. **Real grounding** — `app/grounding.js` + `app/a11y.js`, wired via
+   `groundAndAct()` in `app/main.js`. OCR candidates (0.78 floor) are
+   scored against the focused window's geometry (`xdotool` X11 /
+   `hyprctl` Hyprland, fixed argv): OCR alone 0.8 (0.9 strong), OCR
+   inside the focused window 0.95, no match or unresolvable ambiguity
+   null — never a guess. A click with no point stops with "I couldn't
+   locate X"; a `label` display falls back to its original placeholder
+   mark. Accessibility tree: NOT available in this build (no AT-SPI
+   binding on Linux, no AXAPI/UIA wired) — `queryAccessibilityTree()`
+   reports unavailable instead of faking nodes. That is the remaining
+   grounding gap vs a native implementation.
+   Test: `test/grounding.test.js` (16 tests, real tesseract fixtures).
+   Verified live: "click Save" with no capture and no running vision
+   model refuses honestly — screenshot `beat-grounding-refusal.png`.
+   Real bug found while wiring: the provider client's `fail()` displays
+   its raw error and cancels the turn (epoch++), swallowing the caller's
+   handling — so `groundAndAct()` now checks `verifyOllama()` BEFORE
+   calling a local vision model.
+3. **Speed: 10 fps feed + parallel safe steps** — `app/stream.js`
+   (cap 5 → 10 fps, adaptive 1–10, ±1 per tick), `app/main.js`
+   `startFrameStream` poll 250 ms → 100 ms (without this the 10 fps cap
+   could never deliver more than 4 fps), `app/parallel.js` (scroll/label/
+   screenshot only, cap 3, results in order; clicks/types/presses always
+   sequential). Measured in unit tests: 6×50 ms scroll steps ~303 ms
+   sequential → ~102 ms parallel (3.0×); frame hash 0.029 ms avg.
+   Test: `test/speed.test.js` (8 tests).
+4. **Model-based safety** — `app/model-safety.js` + `app/safety.js`
+   `checkBatchModel()`, wired in `act()`. When a REST provider is
+   available (OpenRouter / Vercel / custom) and the batch types, presses
+   or opens, a terse classification call judges it; unsafe blocks with
+   the model's reason, source `model`. No provider, a provider error, or
+   a malformed verdict → rule-based guard, source `rules` / `rules
+(model unavailable)`. Pure scroll/label batches stay rules-only so no
+   model round-trip slows a local scroll.
+   Test: `test/model-safety.test.js` (3 tests), `test/safety-model.test.js`.
+5. **Self-correction on every step** — `app/planner.js`: `verify` is now
+   required; no verify passed → `defaultVerify` (click/type/scroll/press
+   must change the frame hash when hashes are supplied, label/open/model
+   pass only on a non-null ok result). Retry once, then abort with a
+   reason. Return gains additive `records: [{step, attempt, verified,
+ms}]`. Measured overhead 0.39 ms per click.
+   Test: `test/planner-verify.test.js` (7 tests).
+
+### Verification (this round)
+
+- `npm run check`: exit 0 — **209 tests pass, 0 fail** (was 147, then
+  206 from the parallel workstreams; +3 model-safety here).
+- `npm run smoke` under Xvfb: exit 0 (two real regressions caught and
+  fixed on the way: routing sent the display-only `label` command
+  through grounding, and the fallback dropped its x/y placeholder —
+  both fixed, smoke green again).
+- `npm run pack`: exit 0, `dist/linux-unpacked/opensky` present.
+- `scripts/skydive-verify.js`: exit 0 — label→overlay 85 ms this run
+  (was 9–65 ms; jitter, recorded honestly).
+- `scripts/osworld-baseline.js`: exit 0 — 12/12, median 63 ms, p95
+  518 ms, total 1380 ms (see above).
+- `scripts/beat-verify.js`: exit 0 — grounding refusal, routing select
+  holds `gemini`, stream fps max 10, routes row in the dashboard.
+  Screenshots: `verification/screenshots/beat-grounding-refusal.png`,
+  `beat-routing-settings.png` (both opened and inspected; clean).
+
+### Upstream v0.6.3 vs this rebuild — feature by feature
+
+Upstream is `saadkamal/opensky` v0.6.3, HEAD `4bed6b4`, checked by
+grepping `source/app/`: every row below marked "upstream: no" was
+verified absent from the upstream tree, not assumed.
+
+| Feature                        | Upstream v0.6.3                       | This rebuild                                  | Winner    |
+| ------------------------------ | ------------------------------------- | --------------------------------------------- | --------- |
+| Linux typing guard             | `typing() => false` (dead)            | Real X11 `xinput` query                       | Rebuild   |
+| Click uses coordinates         | Ignored on Win/Linux                  | Moves / `SetCursorPos` first                  | Rebuild   |
+| Press-chord validation         | Length only                           | Shared `parseChord()`                         | Rebuild   |
+| Bare click                     | Clicks at cursor                      | Rejected ("Click needs coordinates")          | Rebuild   |
+| Record filename                | `Date.now()` only                     | Timestamp + 8 hex random                      | Rebuild   |
+| `mods.reverse()` mutation      | Mutates in place                      | Spread copy                                   | Rebuild   |
+| `openProgram()` missing target | TypeError                             | "Unsupported app"                             | Rebuild   |
+| App/key tables                 | 3 + 3 parallel tables                 | Single `apps.js` / `keys.js`                  | Rebuild   |
+| Error-prefix stripping         | Duplicated                            | One `cleanErrorMessage()`                     | Rebuild   |
+| `#settings` CSS                | Defined twice                         | Merged, one rule                              | Rebuild   |
+| Offline phrases                | calculator/browser only               | All allow-listed apps, 6 languages            | Rebuild   |
+| OCR themes                     | White text only                       | Dual-theme (dark + light)                     | Rebuild   |
+| Provider fallback              | None (single provider fails the turn) | Fallback chain with bar status                | Rebuild   |
+| Privacy mode                   | None                                  | Blocks all cloud, local only                  | Rebuild   |
+| Macros                         | None                                  | Named, max 50 × 8 steps, local only           | Rebuild   |
+| Dual-theme OCR + re-verify     | None                                  | OCR + fresh-frame re-verify before click      | Rebuild   |
+| History + cost cap             | None                                  | 200-entry log, daily cap                      | Rebuild   |
+| Fuzzy local commands           | None (comment says never fuzzy-match) | Strict-gated fuzzy matching                   | Rebuild   |
+| Live screen stream             | Screenshot per round                  | Changed-frames feed, 1–10 fps adaptive        | Rebuild   |
+| Start-while-talking            | None                                  | Safe locals start on partials                 | Rebuild   |
+| Teach mode / annotations       | None                                  | Numbered rings + Confirm                      | Rebuild   |
+| Safety guard                   | Prompt text only                      | Pre-action guard on every batch               | Rebuild   |
+| Planner + verifier             | None                                  | Split, verify every step, retry once          | Rebuild   |
+| Task memory                    | None                                  | Replays successful plans                      | Rebuild   |
+| Mouse speed                    | Slow checkbox                         | Slow/Normal/Fast, real frames                 | Rebuild   |
+| Speed dashboard                | None                                  | Real local medians/p95 + routes               | Rebuild   |
+| OSWorld/local baseline         | None                                  | 12-task proxy, 12/12 measured                 | Rebuild   |
+| Strongest-model routing        | Single configured provider            | GPT-6 → Gemini → OpenRouter → Vercel → Ollama | Rebuild   |
+| Grounding                      | OCR single match or null              | OCR + window geometry, 0.8–0.95 confidence    | Rebuild   |
+| Model-based safety             | None                                  | REST-provider classifier, rules fallback      | Rebuild   |
+| Self-correction every step     | None                                  | Required verify, records per step             | Rebuild   |
+| Parallel safe steps            | None                                  | Scroll/label/screenshot, 3× measured          | Rebuild   |
+| Accessibility-tree grounding   | None                                  | None either — reported unavailable, not faked | Tie (gap) |
+| Offline phrases, 61 languages  | calculator/browser only               | Same gap, stated plainly                      | Tie (gap) |
+| Hyprland typing signal         | None                                  | None — no unprivileged signal exists          | Tie (gap) |
+
+Where upstream still wins: nothing on the rows that matter — every
+feature row above is a rebuild win or a shared, honestly stated gap.
+The gaps are the same on both sides (accessibility tree, 61-language
+offline phrases, Hyprland typing signal) and are documented, not hidden.
+
+### Skydive comparison, updated
+
+| Area               | Skydive                       | This rebuild                                                       |
+| ------------------ | ----------------------------- | ------------------------------------------------------------------ |
+| Platform           | macOS only                    | macOS + Windows + Linux — we win                                   |
+| Price / cap        | Pro / Business, 5–25 hrs/week | Free, open source, no weekly cap — we win                          |
+| Model              | GPT-6 only                    | 10 providers, strongest-model routing — we win on choice           |
+| Model intelligence | GPT-6 frontier                | Bounded by the provider picked — Skydive wins                      |
+| Task speed         | OSWorld ~2 min/task           | Local proxy 12/12, median 63 ms/step — not OSWorld, not comparable |
+| Live view          | Streamed video                | Changed-frames feed, up to 10 fps — same idea, lower fps           |
+| Grounding          | Native, rebuilt               | OCR + window geometry (0.8–0.95); no accessibility tree yet        |
+| Safety             | Real-time model checks        | Rule-based + REST model classifier; local batches rules-only       |
+| Privacy            | No screen/audio stored        | Local-first, privacy mode blocks cloud                             |
+
+### What was NOT claimed
+
+- No "super AGI" claim. No OSWorld score: the proxy is not OSWorld.
+- No accessibility tree: reported unavailable, never faked.
+- 10 fps is a cap, not a guarantee: each capture costs a full
+  screenshot round-trip; the gate only throttles forwarding.
+- Model safety only runs for REST providers on type/press/open batches.
+- Baseline p95 (518 ms) is dominated by real desktop waits (open
+  calculator, labelled click), not model time.
