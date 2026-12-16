@@ -3,6 +3,7 @@
 
 pub mod ax;
 pub mod capture;
+pub mod desktop;
 pub mod input;
 pub mod jpeg;
 pub mod mic;
@@ -37,7 +38,7 @@ pub fn find_target(name: &str) -> Result<TargetBinding, String> {
     winlist::find_target(&probe::windows(), name, &probe::image_path)
 }
 
-/// Capture, UI Automation, input and the process probe. `target` is the
+/// Capture, UI Automation, input, the process probe and the launcher/voice. `target` is the
 /// bound instance in Private mode; None for full screen.
 pub fn backends(target: Option<TargetBinding>) -> Result<Backends, String> {
     Ok(Backends {
@@ -45,5 +46,6 @@ pub fn backends(target: Option<TargetBinding>) -> Result<Backends, String> {
         ax: Box::new(ax::WinAx::new()?),
         input: Box::new(input::WinInput::default()),
         probe: Box::new(probe::WinProbe),
+        desktop: Box::new(desktop::WinDesktop::default()),
     })
 }

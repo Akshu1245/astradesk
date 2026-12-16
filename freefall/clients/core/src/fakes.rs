@@ -176,6 +176,51 @@ impl FakeInput {
     }
 }
 
+/// A launcher and voice that only record: `open` resolves against a short
+/// fake Start menu, `speak` keeps the text.
+#[derive(Default, Clone)]
+pub struct FakeDesktop {
+    pub opened: Rc<RefCell<Vec<crate::desktop::Place>>>,
+    pub spoken: Rc<RefCell<Vec<String>>>,
+    pub stops: Rc<RefCell<u32>>,
+}
+
+impl FakeDesktop {
+    pub fn start_menu() -> Vec<crate::desktop::AppEntry> {
+        [
+            ("Notepad", "notepad"),
+            ("Google Chrome", "chrome"),
+            ("Calculator", "calc"),
+        ]
+        .into_iter()
+        .map(|(n, i)| crate::desktop::AppEntry {
+            name: n.into(),
+            id: i.into(),
+        })
+        .collect()
+    }
+}
+
+impl crate::backend::Desktop for FakeDesktop {
+    fn open(&mut self, name: &str) -> Result<&'static str, String> {
+        let place = crate::desktop::resolve(name, &Self::start_menu())?;
+        let via = match place {
+            crate::desktop::Place::Settings(_) => "open-settings",
+            crate::desktop::Place::Folder(_) => "open-folder",
+            crate::desktop::Place::App(_) => "open-app",
+        };
+        self.opened.borrow_mut().push(place);
+        Ok(via)
+    }
+    fn speak(&mut self, text: &str) -> Result<(), String> {
+        self.spoken.borrow_mut().push(text.to_string());
+        Ok(())
+    }
+    fn stop_speaking(&mut self) {
+        *self.stops.borrow_mut() += 1;
+    }
+}
+
 #[derive(Default, Clone)]
 pub struct FakeProbe {
     pub alive: Rc<RefCell<HashMap<u32, u64>>>,
@@ -199,6 +244,9 @@ pub struct FakeHandles {
     pub released: Rc<RefCell<Vec<Vec<String>>>>,
     pub fail_after: Rc<RefCell<Option<usize>>>,
     pub alive: Rc<RefCell<HashMap<u32, u64>>>,
+    pub opened: Rc<RefCell<Vec<crate::desktop::Place>>>,
+    pub spoken: Rc<RefCell<Vec<String>>>,
+    pub speech_stops: Rc<RefCell<u32>>,
 }
 
 /// Fake backends. `target` makes the fake capture report frames from that
@@ -217,6 +265,7 @@ pub fn backends(target: Option<TargetBinding>) -> (Backends, FakeHandles) {
     }
     let ax = FakeAccessibility::default();
     let input = FakeInput::default();
+    let desktop = FakeDesktop::default();
     let handles = FakeHandles {
         grabs: capture.grabs.clone(),
         changes: capture.changes.clone(),
@@ -228,6 +277,9 @@ pub fn backends(target: Option<TargetBinding>) -> (Backends, FakeHandles) {
         released: input.released.clone(),
         fail_after: input.fail_after.clone(),
         alive: probe.alive.clone(),
+        opened: desktop.opened.clone(),
+        spoken: desktop.spoken.clone(),
+        speech_stops: desktop.stops.clone(),
     };
     (
         Backends {
@@ -235,6 +287,7 @@ pub fn backends(target: Option<TargetBinding>) -> (Backends, FakeHandles) {
             ax: Box::new(ax),
             input: Box::new(input),
             probe: Box::new(probe),
+            desktop: Box::new(desktop),
         },
         handles,
     )

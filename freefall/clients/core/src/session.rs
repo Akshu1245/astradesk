@@ -31,6 +31,8 @@ pub struct ClientConfig {
     /// `platform` in session.create (macos, windows, linux): the brain plans
     /// ctrl shortcuts on Windows and Linux. From the client name by default.
     pub platform: Option<String>,
+    /// Speak the brain's `say` replies aloud (`--quiet` turns it off).
+    pub speak: bool,
 }
 
 impl ClientConfig {
@@ -42,6 +44,7 @@ impl ClientConfig {
             drive_consent: false,
             confirm: ConfirmPolicy::Deny,
             platform: platform_of(client_name).map(str::to_string),
+            speak: true,
         }
     }
 }
@@ -347,7 +350,17 @@ impl<T: Transport> Client<T> {
                 }
                 self.labels.push(l.label.clone());
             }
-            BrainEvent::Say(s) => self.said.push(s.text.clone()),
+            BrainEvent::Say(s) => {
+                self.said.push(s.text.clone());
+                let text = crate::desktop::speakable(&s.text);
+                if self.cfg.speak
+                    && !self.stopped
+                    && !text.is_empty()
+                    && let Err(e) = self.b.desktop.speak(&text)
+                {
+                    self.log.push(format!("speak failed: {e}"));
+                }
+            }
             BrainEvent::Error(e) => self.log.push(format!("brain error {}: {}", e.code, e.message)),
             BrainEvent::Commands(c) => {
                 self.queue.extend(c.cmds.iter().cloned());
@@ -456,7 +469,11 @@ impl<T: Transport> Client<T> {
             return Ok(json!({ "via": "noop" }));
         }
         let target = self.binding();
-        safety::check_mode(self.cfg.mode, c.mode, self.cfg.drive_consent, target.is_some())?;
+        // `open` delivers no input to any window, so Background needs no bound
+        // target for it: as the brain's no_target_app hint says, opening the app
+        // is how a task starts there. Guide and unconsented Drive still refuse.
+        let bound = target.is_some() || matches!(line, Line::Open { .. });
+        safety::check_mode(self.cfg.mode, c.mode, self.cfg.drive_consent, bound)?;
         if line.is_element() {
             return self.run_element(c, &line);
         }
@@ -547,9 +564,10 @@ impl<T: Transport> Client<T> {
     }
 
     /// `open "name"`: no input events. A session with a target app opens only
-    /// that app (`Notepad` is `notepad.exe`). Dry-run plans it; the clients
-    /// have no launcher yet, so acting says so instead of acknowledging it.
-    fn open(&self, name: &str) -> Result<Value, String> {
+    /// that app (`Notepad` is `notepad.exe`). Dry-run plans it; otherwise the
+    /// backend opens what the name resolves to (`desktop::resolve`): a
+    /// Settings page, a known folder or a Start menu app, never a path or URL.
+    fn open(&mut self, name: &str) -> Result<Value, String> {
         let app = |s: &str| s.trim().to_lowercase().trim_end_matches(".exe").to_string();
         if let CaptureScope::Private { name: target, .. } = &self.cfg.scope
             && app(name) != app(target)
@@ -559,7 +577,8 @@ impl<T: Transport> Client<T> {
         if self.cfg.mode == Mode::DryRun {
             return Ok(json!({ "via": "dry-run", "planned": ["open"] }));
         }
-        Err("bad_command: this client cannot open apps or folders yet".into())
+        let via = self.b.desktop.open(name)?;
+        Ok(json!({ "via": via }))
     }
 
     fn run_element(&mut self, c: &WireCommand, line: &Line) -> Result<Value, String> {
@@ -635,6 +654,7 @@ impl<T: Transport> Client<T> {
             Decision::Interrupt => NackScope::UserInput,
             Decision::KillAll => {
                 self.stopped = true;
+                self.b.desktop.stop_speaking();
                 NackScope::Escape
             }
         };

@@ -90,10 +90,35 @@ pub trait Input {
     }
 }
 
+/// Opening apps, folders and Settings pages, and speaking `say` replies.
+pub trait Desktop {
+    /// Open what `name` resolves to (`desktop::resolve`): never a path, URL
+    /// or command line. Returns `observed.via`: open-app, open-folder,
+    /// open-settings.
+    fn open(&mut self, name: &str) -> Result<&'static str, String> {
+        let _ = name;
+        Err("bad_command: this client cannot open apps or folders yet".into())
+    }
+    /// Speak a reply aloud, replacing whatever is being spoken. Errors are
+    /// logged, never fatal.
+    fn speak(&mut self, text: &str) -> Result<(), String> {
+        let _ = text;
+        Ok(())
+    }
+    /// Stop speaking now (Esc twice, takeover, the task ending).
+    fn stop_speaking(&mut self) {}
+}
+
+/// A client with no launcher and no voice (Linux for now).
+pub struct NoDesktop;
+
+impl Desktop for NoDesktop {}
+
 /// Every OS seam a client needs, boxed so the session is OS-neutral.
 pub struct Backends {
     pub capture: Box<dyn Capture>,
     pub ax: Box<dyn Accessibility>,
     pub input: Box<dyn Input>,
     pub probe: Box<dyn ProcessProbe>,
+    pub desktop: Box<dyn Desktop>,
 }

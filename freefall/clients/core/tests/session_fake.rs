@@ -675,12 +675,88 @@ fn open_is_planned_in_dry_run_and_never_leaves_the_target() {
     let (mut c, mut brain, h) = session(Mode::Background, true);
     let r = command(&mut brain, &mut c, open("Notepad", "background"));
     assert_eq!(r[0]["error"], json!("off_target_app"));
+    // The target's own name passes the target check, then must still be an
+    // app the Start menu lists; the fake one has no FixtureApp.
     let r = command(&mut brain, &mut c, open("fixtureapp.exe", "background"));
     assert_eq!(
         r[0]["error"],
-        json!("bad_command: this client cannot open apps or folders yet")
+        json!("open_not_found: no app, folder or Settings page called \"fixtureapp.exe\"")
     );
     assert!(h.posted.borrow().is_empty());
+    assert!(h.opened.borrow().is_empty());
+}
+
+#[test]
+fn open_launches_start_menu_apps_folders_and_settings_only() {
+    use freefall_client_core::desktop::{AppEntry, Place};
+    let open = |id: &str, name: &str| json!([{"cmd_id": id, "line": format!("open \"{name}\""), "frame_seq": 1, "mode": "background"}]);
+    let (mut c, mut brain, h) = session(Mode::Background, false);
+    let r = command(&mut brain, &mut c, open("c1", "chrome"));
+    assert_eq!(r[0]["observed"], json!({"via": "open-app"}));
+    let r = command(&mut brain, &mut c, open("c2", "Downloads"));
+    assert_eq!(r[0]["observed"], json!({"via": "open-folder"}));
+    let r = command(&mut brain, &mut c, open("c3", "wifi settings"));
+    assert_eq!(r[0]["observed"], json!({"via": "open-settings"}));
+    for (id, bad) in [("c4", "C:\\Windows\\System32\\cmd.exe"), ("c5", "https://example.com")] {
+        let r = command(&mut brain, &mut c, open(id, bad));
+        assert_eq!(r[0]["ok"], json!(false), "{bad}");
+        assert!(
+            r[0]["error"].as_str().unwrap().starts_with("open_not_found"),
+            "{}",
+            r[0]
+        );
+    }
+    assert_eq!(
+        *h.opened.borrow(),
+        vec![
+            Place::App(AppEntry {
+                name: "Google Chrome".into(),
+                id: "chrome".into()
+            }),
+            Place::Folder("Downloads"),
+            Place::Settings("network-wifi"),
+        ]
+    );
+    assert!(h.posted.borrow().is_empty(), "opening posts no input");
+    // Other acting lines still need a bound app in Background.
+    let click = json!([{"cmd_id": "c6", "line": "click 5 5", "frame_seq": 1, "mode": "background"}]);
+    assert_eq!(command(&mut brain, &mut c, click)[0]["error"], json!("no_target_app"));
+    // Guide never opens anything.
+    let (mut c, mut brain, h) = session(Mode::Guide, false);
+    let r = command(
+        &mut brain,
+        &mut c,
+        json!([{"cmd_id": "g1", "line": "open \"chrome\"", "frame_seq": 1, "mode": "guide"}]),
+    );
+    assert_eq!(r[0]["ok"], json!(false));
+    assert!(h.opened.borrow().is_empty());
+}
+
+#[test]
+fn say_is_spoken_unless_quiet_and_esc_twice_stops_it() {
+    let (mut c, mut brain, h) = session(Mode::Background, true);
+    brain.say("say", json!({"text": "Saved the file.\nAnything else?"}));
+    c.pump(T).unwrap();
+    assert_eq!(*h.spoken.borrow(), vec!["Saved the file. Anything else?".to_string()]);
+    c.on_user_event(esc(1.0)).unwrap();
+    assert_eq!(c.on_user_event(esc(1.3)).unwrap(), Decision::KillAll);
+    assert_eq!(*h.speech_stops.borrow(), 1);
+    brain.say("say", json!({"text": "after the stop"}));
+    c.pump(T).unwrap();
+    assert_eq!(h.spoken.borrow().len(), 1, "nothing is spoken once stopped");
+
+    let (client_end, brain_end) = mem_pair();
+    let (backends, h) = fakes::backends(None);
+    let mut cfg = ClientConfig::new("freefall-test/0.1");
+    cfg.speak = false;
+    let mut brain = Brain(brain_end);
+    brain.say("session.created", json!({"session": "s_1", "brain": "freefall/0.2"}));
+    let mut c = Client::new(cfg, client_end, backends);
+    c.start(Duration::from_secs(1)).unwrap();
+    brain.expect("session.create");
+    brain.say("say", json!({"text": "quiet please"}));
+    c.pump(T).unwrap();
+    assert!(h.spoken.borrow().is_empty(), "--quiet speaks nothing");
 }
 
 #[test]
