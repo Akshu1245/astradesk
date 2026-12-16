@@ -21,8 +21,11 @@ path = "src/bin/fixture.rs"
 freefall-client-core.workspace = true
 
 [features]
+default = ["relay"]
 # Silero voice detection for --listen; see core/Cargo.toml.
 silero = ["freefall-client-core/silero"]
+# The localhost model relay for --juno; see core/src/relay.rs.
+relay = ["freefall-client-core/relay"]
 
 # Microsoft's own projection of the Windows API, pinned exactly (Cargo.lock
 # holds every transitive crate with its checksum). Only the features used.
@@ -46,6 +49,7 @@ features = [
     "Win32_Graphics_Imaging",
     "Win32_Media_Audio",
     "Win32_Media_Speech",
+    "Win32_Security_Credentials",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
     "Win32_System_LibraryLoader",

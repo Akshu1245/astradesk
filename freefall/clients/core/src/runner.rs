@@ -38,6 +38,12 @@ pub struct Args {
     pub listen: bool,
     pub quiet: bool,
     pub silero: Option<String>,
+    /// Start the brain for this run (patch 5); `--juno` implies it.
+    pub start_brain: bool,
+    /// Plan with Juno through the local relay.
+    pub juno: bool,
+    /// Arguments after `--`, passed to the brain that `--start-brain` starts.
+    pub brain_args: Vec<String>,
 }
 
 /// The speech detector for `--listen`: Silero from `--silero`, or from
@@ -78,7 +84,15 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
         listen: false,
         quiet: false,
         silero: None,
+        start_brain: false,
+        juno: false,
+        brain_args: Vec::new(),
     };
+    let (args, brain_args) = match args.iter().position(|x| x == "--") {
+        Some(i) => (&args[..i], args[i + 1..].to_vec()),
+        None => (args, Vec::new()),
+    };
+    a.brain_args = brain_args;
     let mut it = args.iter();
     while let Some(flag) = it.next() {
         let mut value = || it.next().cloned().ok_or(format!("{flag} needs a value"));
@@ -92,6 +106,11 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
             "--listen" => a.listen = true,
             "--quiet" => a.quiet = true,
             "--silero" => a.silero = Some(value()?),
+            "--start-brain" => a.start_brain = true,
+            "--juno" => {
+                a.juno = true;
+                a.start_brain = true;
+            }
             "--help" | "-h" => return Err(USAGE.into()),
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
         }
@@ -116,10 +135,19 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     if a.silero.is_some() && !a.listen {
         return Err("--silero is for --listen".into());
     }
+    if !a.brain_args.is_empty() && !a.start_brain {
+        return Err("arguments after -- go to the brain that --start-brain starts".into());
+    }
+    if a.start_brain {
+        crate::launch::brain_port(&a.brain)?;
+    }
+    if a.juno && a.fake {
+        return Err("--juno plans with Juno for real; leave out --fake".into());
+    }
     Ok(a)
 }
 
-pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen] [--mode dry-run|background|guide] [--private NAME] [--seconds N] [--quiet] [--silero MODEL]";
+pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen] [--mode dry-run|background|guide] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--start-brain | --juno] [-- BRAIN ARGS]";
 
 /// The fake app instance `--private` binds to in fake runs.
 pub const FAKE_TARGET: TargetBinding = TargetBinding {
@@ -392,6 +420,22 @@ mod tests {
         check(&["stopped"], 2, Err("task stopped".into()), 1);
         check(&["active"], 1, Err(TASK_TIMEOUT.into()), 1);
         check(&["active", "done"], 2, Ok(()), 2);
+    }
+
+    #[test]
+    fn juno_starts_a_local_brain_and_brain_args_follow_the_dashes() {
+        let a = parse_args(&s(&["--juno", "--text", "open Calculator", "--", "--stt", "fake:x"])).unwrap();
+        assert!(a.juno && a.start_brain);
+        assert_eq!(a.brain_args, s(&["--stt", "fake:x"]));
+        assert_eq!(a.text.as_deref(), Some("open Calculator"));
+        let b = parse_args(&s(&["--start-brain", "--brain", "ws://127.0.0.1:8799/v1/session"])).unwrap();
+        assert!(b.start_brain && !b.juno);
+        assert!(
+            parse_args(&s(&["--text", "hi", "--", "--provider", "x"])).is_err(),
+            "-- without --start-brain"
+        );
+        assert!(parse_args(&s(&["--start-brain", "--brain", "ws://100.64.0.1:8765/v1/session"])).is_err());
+        assert!(parse_args(&s(&["--juno", "--fake"])).is_err());
     }
 
     #[test]

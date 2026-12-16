@@ -122,6 +122,10 @@ pub fn main() -> i32 {
             return 2;
         }
     };
+    if a.start_brain {
+        eprintln!("--start-brain and --juno are Windows-only for now; start the brain yourself");
+        return 2;
+    }
     let print = |line: String| println!("{line}");
     let result = if a.fake {
         let backends = fakes::backends(a.private.as_ref().map(|_| FAKE_TARGET)).0;

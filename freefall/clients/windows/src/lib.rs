@@ -61,6 +61,13 @@ pub fn main() -> i32 {
             return 2;
         }
     };
+    let exe = std::env::current_exe().ok();
+    let exe_dir = exe.as_deref().and_then(std::path::Path::parent);
+    // --start-brain / --juno: the brain (and the relay) run until this returns.
+    let _started = match freefall_client_core::launch::start_for(&a, exe_dir, relay_token, |l| eprintln!("{l}")) {
+        Ok(s) => s,
+        Err(e) => return runner::exit_code(Err(e)),
+    };
     let print = |line: String| println!("{line}");
     let result = if a.fake {
         let backends = fakes::backends(a.private.as_ref().map(|_| FAKE_TARGET)).0;
@@ -70,6 +77,16 @@ pub fn main() -> i32 {
         real(&a, print)
     };
     runner::exit_code(result)
+}
+
+#[cfg(windows)]
+fn relay_token() -> Result<String, String> {
+    win::cred::relay_token()
+}
+
+#[cfg(not(windows))]
+fn relay_token() -> Result<String, String> {
+    Err("--juno reads its token from Windows Credential Manager; it runs on Windows only".into())
 }
 
 /// Voice input with Enter as "done talking": a thread waits for one line on

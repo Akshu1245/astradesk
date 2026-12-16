@@ -20,6 +20,11 @@ serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 # Plain ws:// to a loopback brain; no TLS stack until a remote brain is supported.
 tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
+# The model relay (core/src/relay.rs, feature `relay`): one HTTPS client to a
+# pinned tailnet address (rustls with webpki roots), and the request parser
+# tungstenite already uses for the loopback side.
+ureq = { version = "=2.12.1", default-features = false, features = ["tls"] }
+httparse = "=1.10.1"
 
 [profile.release]
 lto = true

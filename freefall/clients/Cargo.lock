@@ -614,10 +614,12 @@ dependencies = [
 name = "freefall-client-core"
 version = "0.2.0"
 dependencies = [
+ "httparse",
  "serde",
  "serde_json",
  "sherpa-onnx",
  "tungstenite",
+ "ureq",
 ]
 
 [[package]]

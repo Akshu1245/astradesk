@@ -11,6 +11,8 @@ publish.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tungstenite.workspace = true
+httparse.workspace = true
+ureq = { workspace = true, optional = true }
 
 # Silero voice detection for --listen (off by default). sherpa-onnx is
 # Apache-2.0 (k2-fsa); its build script fetches prebuilt sherpa-onnx and
@@ -20,6 +22,8 @@ tungstenite.workspace = true
 # runtime (/MT), which does not mix with Rust's default (/MD).
 [features]
 silero = ["dep:sherpa-onnx"]
+# The localhost model relay for --juno: HTTPS to one pinned tailnet address.
+relay = ["dep:ureq"]
 
 [target.'cfg(not(windows))'.dependencies]
 sherpa-onnx = { version = "=2.0.4", optional = true }
