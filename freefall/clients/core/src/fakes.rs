@@ -239,3 +239,37 @@ pub fn backends(target: Option<TargetBinding>) -> (Backends, FakeHandles) {
         handles,
     )
 }
+
+/// A microphone that hears 0.3 s of silence, 1 s of a loud tone (a
+/// "request"), then silence: the fake runs' `--listen`.
+pub struct FakeMic {
+    samples: std::collections::VecDeque<i16>,
+}
+
+impl FakeMic {
+    pub fn scripted(silence_ms: usize, speech_ms: usize) -> Self {
+        let n = |ms: usize| crate::audio::RATE as usize * ms / 1000;
+        let mut samples = std::collections::VecDeque::new();
+        samples.extend(std::iter::repeat_n(0i16, n(silence_ms)));
+        samples.extend((0..n(speech_ms)).map(|i| (9000.0 * (i as f64 * 0.11).sin()) as i16));
+        FakeMic { samples }
+    }
+}
+
+impl crate::audio::Mic for FakeMic {
+    fn read(&mut self, _wait: std::time::Duration) -> Result<Vec<i16>, String> {
+        // 20 ms per read; silence once the script ends.
+        let step = crate::audio::STEP;
+        let mut out: Vec<i16> = self.samples.drain(..step.min(self.samples.len())).collect();
+        out.resize(step, 0);
+        Ok(out)
+    }
+}
+
+/// The fake runs' voice input: [`FakeMic`] and no Enter.
+pub fn listener() -> crate::audio::Listener {
+    crate::audio::Listener {
+        mic: Box::new(FakeMic::scripted(300, 1000)),
+        done: Box::new(|| false),
+    }
+}

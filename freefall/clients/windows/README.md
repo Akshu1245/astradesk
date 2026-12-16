@@ -5,10 +5,16 @@ backends. One binary, `freefall-windows`, talks to the brain over the loopback
 WebSocket like the macOS app does.
 
 ```
-freefall-windows [--brain ws://127.0.0.1:8765/v1/session] [--text "..."]
+freefall-windows [--brain ws://127.0.0.1:8765/v1/session] [--text "..." | --listen]
                  [--mode dry-run|background|guide] [--private APP] [--seconds N]
 freefall-windows --fake ...      # fake backends, any OS: nothing captured or touched
 ```
+
+`--listen` takes the request by voice: the default microphone (WASAPI,
+converted to 24 kHz mono by Windows) until half a second of silence or
+Enter, with the brain's own end-of-speech detector ported to Rust
+(`clients/core/src/audio.rs`). The brain transcribes it with its configured
+speech-to-text and starts the task.
 
 Dry-run is the default. Full screen is the default capture scope; `--private
 APP` (the executable name, e.g. `notepad`) binds the session to the topmost

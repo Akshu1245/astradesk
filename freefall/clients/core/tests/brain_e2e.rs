@@ -210,6 +210,7 @@ fn the_runner_stops_on_escape_twice_from_the_monitor() {
             polls += 1;
             if polls == 2 { vec![esc(1.0), esc(1.3)] } else { vec![] }
         }),
+        listen: None,
     };
     let out = freefall_client_core::runner::run_with("freefall-test/0.1", &a, fakes::backends(None).0, hooks).unwrap();
     assert!(out.iter().any(|l| l == "stopped: Esc pressed twice"), "{out:?}");
@@ -259,4 +260,23 @@ fn private_background_demo_with_the_real_brain_stays_on_the_target() {
     assert!(posted.iter().all(|(m, _)| *m == Mode::Background));
     assert!(h.ax_reads.borrow().iter().all(|r| *r == APP));
     assert!(!c.log.iter().any(|l| l.starts_with("brain error")), "{:?}", c.log);
+}
+
+#[test]
+fn a_spoken_request_through_listen_runs_the_task_with_the_real_brain() {
+    let Some(b) = brain() else { return };
+    let a = freefall_client_core::runner::parse_args(&[
+        "--fake".to_string(),
+        "--listen".to_string(),
+        "--brain".to_string(),
+        b.url.clone(),
+        "--seconds".to_string(),
+        "20".to_string(),
+    ])
+    .unwrap();
+    // The fake mic: 0.3 s of silence, 1 s of "speech", then silence. The
+    // client ends the utterance after half a second of silence and the
+    // brain's fake speech-to-text hears it as a request.
+    let out = freefall_client_core::runner::run("freefall-test/0.1", &a, fakes::backends(None).0).unwrap();
+    assert!(out.iter().any(|l| l.starts_with("heard 1.")), "{out:?}");
 }

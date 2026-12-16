@@ -109,19 +109,14 @@ impl D3d {
         // copied into on this thread.
         unsafe { texture.GetDesc(&mut desc) };
         let key = (desc.Width, desc.Height, desc.Format.0);
-        if self
-            .staging
-            .as_ref()
-            .is_none_or(|(w, h, f, _)| (*w, *h, *f) != key)
-        {
+        if self.staging.as_ref().is_none_or(|(w, h, f, _)| (*w, *h, *f) != key) {
             desc.Usage = D3D11_USAGE_STAGING;
             desc.BindFlags = 0;
             desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
             desc.MiscFlags = 0;
             let mut staging: Option<ID3D11Texture2D> = None;
             // SAFETY: a valid description and out pointer.
-            unsafe { self.device.CreateTexture2D(&desc, None, Some(&mut staging)) }
-                .map_err(err("staging texture"))?;
+            unsafe { self.device.CreateTexture2D(&desc, None, Some(&mut staging)) }.map_err(err("staging texture"))?;
             let staging = staging.ok_or("capture: no staging texture")?;
             self.staging = Some((key.0, key.1, key.2, staging));
         }
@@ -372,8 +367,8 @@ impl WinCapture {
         let threads = self.threads;
         let origin = [m.rect[0] as f64, m.rect[1] as f64];
         let img = self.d3d.map(size, |rows| {
-            let rect =
-                frame::crop_rect(origin, region, rows.width, rows.height).ok_or("capture: region outside the display")?;
+            let rect = frame::crop_rect(origin, region, rows.width, rows.height)
+                .ok_or("capture: region outside the display")?;
             frame::shrink_bgr24(rows, rect, frame::fit_width(rect[2], rect[3], MAX_EDGE), threads)
         })?;
         self.finish(img, region, false, None)

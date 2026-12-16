@@ -1,0 +1,365 @@
+//! Voice input for the headless clients: the microphone as 24 kHz mono PCM16,
+//! the end of speech found on the client, then the whole utterance sent as
+//! `AudioIn` media frames followed by `input.audio.end` (the brain
+//! transcribes it and starts the task, as it does for the macOS app's talk keys).
+//!
+//! [`EnergyVad`] is a port of the brain's `audio/vad.py` (energy gate with an
+//! adaptive noise floor, 500 ms hangover and the steady-noise escape), with
+//! the same defaults, so the hands-free endpoint behaves the same on every client.
+
+use std::time::Duration;
+
+/// The brain's audio rate.
+pub const RATE: u32 = 24_000;
+/// Samples per VAD step (20 ms).
+pub const STEP: usize = RATE as usize / 50;
+/// Samples per `AudioIn` media frame (40 ms, as the macOS app sends).
+pub const FRAME: usize = RATE as usize / 25;
+
+/// A microphone delivering 24 kHz mono PCM16.
+pub trait Mic {
+    /// Samples captured since the last call; may be empty. Waits at most `wait`.
+    fn read(&mut self, wait: Duration) -> Result<Vec<i16>, String>;
+}
+
+/// Voice input for a run: the microphone and the user's "done talking"
+/// signal (Enter in the console), which ends the utterance without the
+/// silence wait, like releasing the talk keys.
+pub struct Listener {
+    pub mic: Box<dyn Mic>,
+    pub done: Box<dyn FnMut() -> bool>,
+}
+
+pub fn rms_dbfs(s: &[i16]) -> f64 {
+    if s.is_empty() {
+        return -120.0;
+    }
+    let acc = s.iter().map(|&x| (x as f64) * (x as f64)).sum::<f64>() / s.len() as f64;
+    if acc <= 0.0 {
+        return -120.0;
+    }
+    20.0 * (acc.sqrt() / 32768.0).log10()
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum VadEvent {
+    Start,
+    /// The whole utterance, pre-roll included.
+    End(Vec<i16>),
+}
+
+/// See the module doc. Feed it fixed steps (`STEP` samples).
+#[derive(Debug, Clone)]
+pub struct EnergyVad {
+    pub rate: u32,
+    pub margin_db: f64,
+    pub min_db: f64,
+    pub start_ms: u64,
+    pub hangover_ms: u64,
+    pub noise_escape_ms: u64,
+    pub noise_escape_db: f64,
+    pub noise_steady_db: f64,
+    pub max_utterance_s: f64,
+    pub noise_db: f64,
+    voiced: u64,
+    silent: u64,
+    steady: u64,
+    steady_lo: f64,
+    steady_hi: f64,
+    peak_db: f64,
+    active: bool,
+    buf: Vec<i16>,
+    pre: Vec<Vec<i16>>,
+}
+
+impl Default for EnergyVad {
+    fn default() -> Self {
+        EnergyVad {
+            rate: RATE,
+            margin_db: 12.0,
+            min_db: -45.0,
+            start_ms: 90,
+            hangover_ms: 500,
+            noise_escape_ms: 750,
+            noise_escape_db: 10.0,
+            noise_steady_db: 6.0,
+            max_utterance_s: 20.0,
+            noise_db: -60.0,
+            voiced: 0,
+            silent: 0,
+            steady: 0,
+            steady_lo: 0.0,
+            steady_hi: 0.0,
+            peak_db: -120.0,
+            active: false,
+            buf: Vec::new(),
+            pre: Vec::new(),
+        }
+    }
+}
+
+impl EnergyVad {
+    pub fn active(&self) -> bool {
+        self.active
+    }
+
+    pub fn feed(&mut self, pcm: &[i16]) -> Option<VadEvent> {
+        if pcm.is_empty() {
+            return None;
+        }
+        let n = pcm.len() as u64;
+        let rate = self.rate as u64;
+        let db = rms_dbfs(pcm);
+        let voiced = db > self.min_db.max(self.noise_db + self.margin_db);
+        if !voiced && !self.active {
+            self.noise_db = 0.95 * self.noise_db + 0.05 * db;
+        }
+        if !self.active {
+            self.pre.push(pcm.to_vec());
+            if self.pre.len() > 10 {
+                self.pre.remove(0);
+            }
+            self.voiced = if voiced { self.voiced + n } else { 0 };
+            self.peak_db = if voiced { self.peak_db.max(db) } else { -120.0 };
+            if self.voiced * 1000 >= self.start_ms * rate {
+                self.active = true;
+                self.silent = 0;
+                self.steady = 0;
+                self.buf = self.pre.concat();
+                return Some(VadEvent::Start);
+            }
+            return None;
+        }
+        self.buf.extend_from_slice(pcm);
+        if voiced {
+            self.peak_db = self.peak_db.max(db);
+        }
+        self.silent = if voiced { 0 } else { self.silent + n };
+        self.track_steady(db, voiced, n);
+        let escaped = self.noise_escape_ms > 0 && self.steady * 1000 >= self.noise_escape_ms * rate;
+        if escaped {
+            self.noise_db = self.noise_db.max(self.steady_hi);
+        }
+        if self.silent * 1000 >= self.hangover_ms * rate
+            || escaped
+            || self.buf.len() as f64 / self.rate as f64 >= self.max_utterance_s
+        {
+            return self.close();
+        }
+        None
+    }
+
+    /// End the utterance now (the user said they are done talking).
+    pub fn flush(&mut self) -> Option<VadEvent> {
+        if self.active && !self.buf.is_empty() {
+            return self.close();
+        }
+        None
+    }
+
+    fn close(&mut self) -> Option<VadEvent> {
+        self.active = false;
+        self.voiced = 0;
+        self.peak_db = -120.0;
+        self.pre.clear();
+        Some(VadEvent::End(std::mem::take(&mut self.buf)))
+    }
+
+    fn track_steady(&mut self, db: f64, voiced: bool, n: u64) {
+        if !voiced {
+            return;
+        }
+        if db > self.peak_db - self.noise_escape_db {
+            self.steady = 0;
+            return;
+        }
+        let (lo, hi) = (self.steady_lo.min(db), self.steady_hi.max(db));
+        if self.steady > 0 && hi - lo <= self.noise_steady_db {
+            self.steady_lo = lo;
+            self.steady_hi = hi;
+            self.steady += n;
+        } else {
+            self.steady_lo = db;
+            self.steady_hi = db;
+            self.steady = n;
+        }
+    }
+}
+
+/// Listen until one utterance ends: the hangover, the user's "done", or the
+/// 20 s cap. None when `budget` ran out with no speech heard. `now` is the
+/// time since listening started.
+pub fn record_utterance(
+    l: &mut Listener,
+    budget: Duration,
+    now: impl Fn() -> Duration,
+) -> Result<Option<Vec<i16>>, String> {
+    let mut vad = EnergyVad::default();
+    let mut pending: Vec<i16> = Vec::new();
+    loop {
+        if (l.done)() {
+            return Ok(match vad.flush() {
+                Some(VadEvent::End(pcm)) => Some(pcm),
+                _ => None,
+            });
+        }
+        if now() >= budget && !vad.active() {
+            return Ok(None);
+        }
+        pending.extend(l.mic.read(Duration::from_millis(20))?);
+        let whole = pending.len() / STEP * STEP;
+        let steps: Vec<i16> = pending.drain(..whole).collect();
+        for step in steps.chunks(STEP) {
+            if let Some(VadEvent::End(pcm)) = vad.feed(step) {
+                return Ok(Some(pcm));
+            }
+        }
+    }
+}
+
+/// Little-endian PCM16 media payloads of at most `FRAME` samples.
+pub fn frames(pcm: &[i16]) -> Vec<Vec<u8>> {
+    pcm.chunks(FRAME)
+        .map(|c| c.iter().flat_map(|s| s.to_le_bytes()).collect())
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tone(ms: usize, amp: f64) -> Vec<i16> {
+        (0..RATE as usize * ms / 1000)
+            .map(|i| (amp * 32767.0 * (i as f64 * 0.11).sin()) as i16)
+            .collect()
+    }
+
+    fn feed_all(vad: &mut EnergyVad, s: &[i16]) -> Vec<VadEvent> {
+        s.chunks(STEP).filter_map(|c| vad.feed(c)).collect()
+    }
+
+    #[test]
+    fn speech_then_half_a_second_of_silence_ends_the_utterance() {
+        let mut vad = EnergyVad::default();
+        assert!(feed_all(&mut vad, &tone(400, 0.0)).is_empty());
+        let ev = feed_all(&mut vad, &tone(800, 0.3));
+        assert_eq!(ev, vec![VadEvent::Start]);
+        assert!(
+            feed_all(&mut vad, &tone(480, 0.0)).is_empty(),
+            "480 ms of silence is not the end"
+        );
+        let ev = feed_all(&mut vad, &tone(40, 0.0));
+        let [VadEvent::End(pcm)] = ev.as_slice() else {
+            panic!("{ev:?}")
+        };
+        // pre-roll (10 steps before the start) + rest of the speech + 500 ms silence
+        assert!(pcm.len() >= RATE as usize * 1200 / 1000, "{}", pcm.len());
+        assert!(!vad.active());
+    }
+
+    #[test]
+    fn a_short_click_does_not_open_an_utterance() {
+        let mut vad = EnergyVad::default();
+        let mut s = tone(300, 0.0);
+        s.extend(tone(60, 0.5));
+        s.extend(tone(600, 0.0));
+        assert!(feed_all(&mut vad, &s).is_empty());
+    }
+
+    #[test]
+    fn steady_hum_after_speech_closes_by_the_noise_escape() {
+        let mut vad = EnergyVad::default();
+        feed_all(&mut vad, &tone(200, 0.0));
+        assert_eq!(feed_all(&mut vad, &tone(500, 0.5)), vec![VadEvent::Start]);
+        let ev = feed_all(&mut vad, &tone(2000, 0.03));
+        assert!(matches!(ev.as_slice(), [VadEvent::End(_)]), "{ev:?}");
+    }
+
+    #[test]
+    fn matches_the_brains_dbfs() {
+        assert_eq!(rms_dbfs(&[]), -120.0);
+        assert_eq!(rms_dbfs(&[0; 10]), -120.0);
+        assert!((rms_dbfs(&[32767; 10]) - 0.0).abs() < 0.01);
+        assert!((rms_dbfs(&[3277; 10]) + 20.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn frames_are_40_ms_little_endian() {
+        let f = frames(&vec![0x0102i16; FRAME + 1]);
+        assert_eq!(f.len(), 2);
+        assert_eq!(f[0].len(), FRAME * 2);
+        assert_eq!(&f[1], &[2, 1]);
+    }
+
+    /// The same signals through the brain's `audio/vad.py` (EnergyVAD with
+    /// rate 24000, 20 ms chunks) gave these events: (kind, step, samples).
+    #[test]
+    fn same_events_as_the_brains_vad() {
+        fn run(parts: &[(usize, f64)]) -> Vec<(&'static str, usize, usize)> {
+            let s: Vec<i16> = parts.iter().flat_map(|&(ms, a)| tone(ms, a)).collect();
+            let mut vad = EnergyVad::default();
+            let mut out = Vec::new();
+            for (k, c) in s.chunks(STEP).enumerate() {
+                match vad.feed(c) {
+                    Some(VadEvent::Start) => out.push(("start", k, 0)),
+                    Some(VadEvent::End(pcm)) => out.push(("end", k, pcm.len())),
+                    None => {}
+                }
+            }
+            out
+        }
+        assert_eq!(
+            run(&[(400, 0.0), (800, 0.3), (520, 0.0)]),
+            vec![("start", 24, 0), ("end", 84, 33600)]
+        );
+        assert_eq!(run(&[(300, 0.0), (60, 0.5), (600, 0.0)]), vec![]);
+        assert_eq!(
+            run(&[(200, 0.0), (500, 0.5), (2000, 0.03)]),
+            vec![("start", 14, 0), ("end", 72, 32640)]
+        );
+        let mixed = [
+            (100, 0.002),
+            (300, 0.0),
+            (20, 0.3),
+            (20, 0.01),
+            (700, 0.0),
+            (700, 0.002),
+            (20, 0.0),
+            (300, 0.05),
+            (20, 0.002),
+            (20, 0.3),
+            (300, 0.0),
+            (700, 0.0),
+            (40, 0.3),
+            (20, 0.3),
+            (700, 0.05),
+            (20, 0.002),
+            (20, 0.3),
+            (40, 0.01),
+            (300, 0.002),
+            (700, 0.0),
+            (700, 0.01),
+            (700, 0.002),
+            (20, 0.3),
+            (700, 0.002),
+            (100, 0.0),
+            (700, 0.0),
+            (700, 0.0),
+            (700, 0.002),
+            (300, 0.3),
+            (300, 0.01),
+        ];
+        assert_eq!(
+            run(&mixed),
+            vec![
+                ("start", 97, 0),
+                ("end", 134, 22560),
+                ("start", 164, 0),
+                ("end", 226, 34560),
+                ("start", 256, 0),
+                ("end", 311, 31200),
+                ("start", 472, 0),
+            ]
+        );
+    }
+}

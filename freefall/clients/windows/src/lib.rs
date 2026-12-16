@@ -72,17 +72,40 @@ pub fn main() -> i32 {
     runner::exit_code(result)
 }
 
+/// Voice input with Enter as "done talking": a thread waits for one line on
+/// the console, so the utterance ends at once instead of after the silence wait.
+fn runner_listener(mic: Box<dyn freefall_client_core::audio::Mic>) -> freefall_client_core::audio::Listener {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut line = String::new();
+        if std::io::stdin().read_line(&mut line).is_ok_and(|n| n > 0) {
+            let _ = tx.send(());
+        }
+    });
+    freefall_client_core::audio::Listener {
+        mic,
+        done: Box::new(move || rx.try_recv().is_ok()),
+    }
+}
+
 #[cfg(windows)]
 fn real(a: &Args, output: impl FnMut(String)) -> Result<(), String> {
     win::init()?;
     let target = a.private.as_deref().map(win::find_target).transpose()?;
     let backends = win::backends(target)?;
     let monitor = win::monitor::Monitor::start()?;
+    // The microphone opens only for --listen.
+    let listen = if a.listen {
+        Some(runner_listener(Box::new(win::mic::WinMic::open()?)))
+    } else {
+        None
+    };
     let hooks = RunHooks {
         // Unused without --private (full screen binds nothing).
         target: target.unwrap_or(FAKE_TARGET),
         // The session owns the monitor; the hooks come off when it ends.
         user_events: Box::new(move || monitor.drain()),
+        listen,
     };
     runner::run_with_output(CLIENT_NAME, a, backends, hooks, output)
 }
@@ -92,7 +115,9 @@ fn real(_: &Args, _: impl FnMut(String)) -> Result<(), String> {
     let _ = RunHooks {
         target: FAKE_TARGET,
         user_events: Box::new(Vec::new),
+        listen: None,
     };
+    let _ = runner_listener;
     Err("the real Windows backends run on Windows only; use --fake here".into())
 }
 

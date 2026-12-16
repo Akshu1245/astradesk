@@ -761,20 +761,30 @@ fn stop_cuts_a_wait_short_and_drops_what_follows() {
 #[test]
 fn a_change_tracking_capture_sends_changes_at_once_and_idle_frames_as_a_heartbeat() {
     let (mut c, mut brain, h) = session(Mode::DryRun, false);
-    assert_eq!(c.frame_interval(), Duration::from_secs(1), "untracked: one frame a second");
+    assert_eq!(
+        c.frame_interval(),
+        Duration::from_secs(1),
+        "untracked: one frame a second"
+    );
     *h.changes.borrow_mut() = Some([vec![0, 0, 1280, 800], vec![], vec![10, 20, 30, 40]].into());
     assert_eq!(c.frame_interval(), Duration::from_millis(250));
     // First frame: sent, with its changed_rect.
     assert!(c.capture_once().unwrap());
     brain.expect("media");
-    assert_eq!(brain.expect("media.frame.meta")["changed_rect"], json!([0, 0, 1280, 800]));
+    assert_eq!(
+        brain.expect("media.frame.meta")["changed_rect"],
+        json!([0, 0, 1280, 800])
+    );
     // Idle right after: not sent.
     assert!(!c.capture_once().unwrap());
     assert!(brain.idle());
     // A change: sent at once, seq continues without a gap.
     assert!(c.capture_once().unwrap());
     assert_eq!(brain.expect("media")["seq"], 2);
-    assert_eq!(brain.expect("media.frame.meta")["changed_rect"], json!([10, 20, 30, 40]));
+    assert_eq!(
+        brain.expect("media.frame.meta")["changed_rect"],
+        json!([10, 20, 30, 40])
+    );
     // Idle again: skipped until the heartbeat is due, then sent with [].
     assert!(!c.capture_once().unwrap());
     std::thread::sleep(Duration::from_millis(1050));

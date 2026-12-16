@@ -74,7 +74,12 @@ impl FrameGate {
         let rh = height as f64 / Self::ROWS as f64;
         let x = (c0 as f64 * cw) as i64;
         let y = (r0 as f64 * rh) as i64;
-        Some(vec![x, y, ((c1 + 1) as f64 * cw) as i64 - x, ((r1 + 1) as f64 * rh) as i64 - y])
+        Some(vec![
+            x,
+            y,
+            ((c1 + 1) as f64 * cw) as i64 - x,
+            ((r1 + 1) as f64 * rh) as i64 - y,
+        ])
     }
 
     pub fn reset(&mut self) {
@@ -111,6 +116,9 @@ mod tests {
         assert_eq!(g.feed(grid(&b), 1280, 720), None, "baseline moved");
         // A new size is a new screen.
         let (s2, c) = solid(640, 360, 100);
-        assert_eq!(g.feed(FrameGate::grid(640, 360, s2, &c), 640, 360), Some(vec![0, 0, 640, 360]));
+        assert_eq!(
+            g.feed(FrameGate::grid(640, 360, s2, &c), 640, 360),
+            Some(vec![0, 0, 640, 360])
+        );
     }
 }

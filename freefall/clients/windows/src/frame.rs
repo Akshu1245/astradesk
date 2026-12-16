@@ -575,7 +575,9 @@ mod tests {
                 1.0 + rng.below(w as u64) as f64,
                 1.0 + rng.below(h as u64) as f64,
             ];
-            let Some(rect) = crop_rect(origin, region, w, h) else { continue };
+            let Some(rect) = crop_rect(origin, region, w, h) else {
+                continue;
+            };
             let max_w = 1 + rng.below(320) as u32;
             let want = original(&data, w, h, pitch, origin, region, max_w);
             let rows = Rows::new(&data, w, h, pitch).unwrap();

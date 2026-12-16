@@ -2,8 +2,12 @@
 //!
 //! ```text
 //! freefall-windows --fake [--brain ws://127.0.0.1:8765/v1/session] [--text "..."]
-//!                  [--mode dry-run|background|drive] [--private NAME] [--seconds N]
+//!                  [--mode dry-run|background|drive] [--private NAME] [--seconds N] [--listen]
 //! ```
+//!
+//! `--listen` takes the request by voice instead of `--text`: the client
+//! listens on the microphone until you stop talking (half a second of
+//! silence) or press Enter, sends the recording, and the brain transcribes it.
 //!
 //! Dry-run is the default. `--fake` uses the fake backends (fixture frame,
 //! scripted accessibility tree, input recorder): nothing on this machine is
@@ -12,6 +16,7 @@
 
 use std::time::{Duration, Instant};
 
+use crate::audio::{self, Listener};
 use crate::backend::Backends;
 use crate::fakes;
 use crate::privacy::{CaptureScope, TargetBinding, private_display};
@@ -27,6 +32,7 @@ pub struct Args {
     pub private: Option<String>,
     pub fake: bool,
     pub seconds: u64,
+    pub listen: bool,
 }
 
 pub fn parse_args(args: &[String]) -> Result<Args, String> {
@@ -37,6 +43,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
         private: None,
         fake: false,
         seconds: 30,
+        listen: false,
     };
     let mut it = args.iter();
     while let Some(flag) = it.next() {
@@ -48,6 +55,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
             "--private" => a.private = Some(value()?),
             "--seconds" => a.seconds = value()?.parse().map_err(|_| "seconds must be a number")?,
             "--fake" => a.fake = true,
+            "--listen" => a.listen = true,
             "--help" | "-h" => return Err(USAGE.into()),
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
         }
@@ -66,11 +74,13 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     if a.text.as_ref().is_some_and(|text| text.trim().is_empty()) {
         return Err("--text needs a non-empty request".into());
     }
+    if a.listen && a.text.is_some() {
+        return Err("use --text or --listen, not both".into());
+    }
     Ok(a)
 }
 
-pub const USAGE: &str =
-    "usage: --fake [--brain URL] [--text TEXT] [--mode dry-run|background|guide] [--private NAME] [--seconds N]";
+pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen] [--mode dry-run|background|guide] [--private NAME] [--seconds N]";
 
 /// The fake app instance `--private` binds to in fake runs.
 pub const FAKE_TARGET: TargetBinding = TargetBinding {
@@ -126,6 +136,8 @@ pub struct RunHooks {
     /// between brain messages and before every command (Esc twice stops
     /// everything, other input takes over).
     pub user_events: UserMonitor,
+    /// The microphone for `--listen`. None: voice is unavailable.
+    pub listen: Option<Listener>,
 }
 
 impl RunHooks {
@@ -134,6 +146,7 @@ impl RunHooks {
         RunHooks {
             target: FAKE_TARGET,
             user_events: Box::new(Vec::new),
+            listen: Some(fakes::listener()),
         }
     }
 }
@@ -158,11 +171,11 @@ pub fn run_with_output(
     client_name: &str,
     a: &Args,
     backends: Backends,
-    hooks: RunHooks,
+    mut hooks: RunHooks,
     mut output: impl FnMut(String),
 ) -> Result<(), String> {
     // Don't submit a task the client would abandon at once.
-    if a.text.is_some() && a.seconds == 0 {
+    if (a.text.is_some() || a.listen) && a.seconds == 0 {
         return Err(TASK_TIMEOUT.into());
     }
     let mut cfg = ClientConfig::new(client_name);
@@ -191,13 +204,32 @@ pub fn run_with_output(
     let created = c.start(Duration::from_secs(5))?;
     output(format!("session {} with {}", created.session, created.brain));
     c.capture_once()?;
-    let outcome = match &a.text {
-        None => Ok(()), // a connection check
-        Some(text) => {
+    let budget = Duration::from_secs(a.seconds);
+    let outcome = match (&a.text, a.listen) {
+        (Some(text), _) => {
             c.send_text(text)?;
             let start = Instant::now();
-            wait_for_task(&mut c, Duration::from_secs(a.seconds), || start.elapsed())
+            wait_for_task(&mut c, budget, || start.elapsed())
         }
+        (None, true) => {
+            let l = hooks.listen.as_mut().ok_or("no microphone")?;
+            output("listening: say your request, then pause or press Enter".into());
+            let start = Instant::now();
+            match audio::record_utterance(l, budget, || start.elapsed())? {
+                None => Err("no speech heard".into()),
+                Some(pcm) => {
+                    output(format!(
+                        "heard {:.1} s of speech",
+                        pcm.len() as f64 / audio::RATE as f64
+                    ));
+                    c.capture_once()?; // the screen as it is now, before the plan
+                    c.send_audio(&pcm)?;
+                    let start = Instant::now();
+                    wait_for_task(&mut c, budget, || start.elapsed())
+                }
+            }
+        }
+        (None, false) => Ok(()), // a connection check
     };
     // Exit: let go of anything the agent still holds (the Drop does it too,
     // for error paths; this one reports what was released).
@@ -245,12 +277,16 @@ fn wait_for_task<T: Transport>(
         if c.stopped() {
             return Ok(()); // Esc twice while a batch ran
         }
-        if let Some(BrainEvent::TaskUpdated(t)) = event {
-            match t.state.as_str() {
+        match event {
+            Some(BrainEvent::TaskUpdated(t)) => match t.state.as_str() {
                 "done" => return Ok(()),
                 "stopped" => return Err("task stopped".into()),
                 _ => {}
-            }
+            },
+            // A spoken request the brain could not use (no speech heard,
+            // speech-to-text failed or has no key): no task will start.
+            Some(BrainEvent::Error(e)) if e.code.starts_with("audio") => return Err(e.message),
+            _ => {}
         }
         // A read can cross both the refresh interval and the task timeout.
         let now = elapsed();

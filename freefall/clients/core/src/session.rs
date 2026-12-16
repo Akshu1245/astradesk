@@ -189,6 +189,18 @@ impl<T: Transport> Client<T> {
         self.send(ev::INPUT_TEXT_APPEND, &json!({ "text": text }))
     }
 
+    /// One spoken request: the utterance as 40 ms `AudioIn` frames (24 kHz
+    /// mono PCM16), then `input.audio.end`. The brain transcribes it and
+    /// starts the task. Audio frames number on their own (the brain ignores
+    /// their seq), so screen frame numbers stay continuous.
+    pub fn send_audio(&mut self, pcm: &[i16]) -> Result<(), String> {
+        for (i, payload) in crate::audio::frames(pcm).iter().enumerate() {
+            let frame = media::encode(MediaKind::AudioIn, self.now(), i as u32 + 1, payload);
+            self.t.send_binary(frame)?;
+        }
+        self.send(ev::INPUT_AUDIO_END, &json!({}))
+    }
+
     /// How often the runner should call `capture_once`: four times a second
     /// when the capture backend tracks changes (an idle look costs almost
     /// nothing and only changed frames are sent), else once a second.
