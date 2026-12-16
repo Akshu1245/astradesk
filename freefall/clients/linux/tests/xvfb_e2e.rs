@@ -230,6 +230,8 @@ fn xvfb_end_to_end() {
             juno: false,
             brain_args: Vec::new(),
             forget_consent: false,
+            reflex: None,
+            idle: 60,
         };
         assert!(real.monitor.is_some(), "the XInput2 monitor started");
         let monitor = freefall_linux::require_monitor(Mode::DryRun, real.monitor).unwrap();

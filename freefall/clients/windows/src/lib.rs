@@ -127,8 +127,9 @@ fn real(a: &Args, output: impl FnMut(String)) -> Result<(), String> {
     let target = a.private.as_deref().map(win::find_target).transpose()?;
     let backends = win::backends(target)?;
     let monitor = win::monitor::Monitor::start()?;
-    // The microphone opens only for --listen.
-    let listen = if a.listen {
+    // The microphone opens only for --listen and --reflex (reflex streams it
+    // to the brain on this machine, which runs its own voice detection).
+    let listen = if a.listen || a.reflex.is_some() {
         let exe = std::env::current_exe().ok();
         let detector = runner::speech_detector(a, exe.as_deref().and_then(std::path::Path::parent))?;
         Some(runner_listener(Box::new(win::mic::WinMic::open()?), detector))

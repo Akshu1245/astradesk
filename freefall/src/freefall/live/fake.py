@@ -8,7 +8,8 @@ client execution. Use it to measure Freefall's own overhead; model latency
 must come from a real backend.
 
 Spec: `fake:fixture` (the FixtureApp request: search for Jev, then open the
-second result) or `fake:<anything>` with a script passed in code.
+second result), `fake:windows` (open Calculator, then a reply) or
+`fake:<anything>` with a script passed in code.
 """
 
 from __future__ import annotations
@@ -25,6 +26,16 @@ FIXTURE_SCRIPT: list[list[tuple[str, dict]]] = [
     [("act", {"lines": ['click @"second result"']}), ("check", {"question": "Is the second result opened?"})],
 ]
 
+# `fake:windows`: a request any Windows desktop can serve, for the Windows
+# client's reflex test. First utterance: open Calculator and say so; second:
+# a plain reply. No accessibility target is needed.
+WINDOWS_SCRIPT: list[list[tuple[str, dict]]] = [
+    [("act", {"lines": ['open "Calculator"']}), ("say", {"text": "Opening Calculator."})],
+    [("say", {"text": "Done."})],
+]
+
+SCRIPTS = {"fixture": FIXTURE_SCRIPT, "windows": WINDOWS_SCRIPT}
+
 
 class FakeLiveBackend:
     max_fps = 1.0
@@ -34,7 +45,9 @@ class FakeLiveBackend:
     def __init__(self, model: str = "fixture", *, script=None, silence_ms: int = 300, think_s: float = 0.0):
         self.model = model or "fixture"
         self.name = f"fake:{self.model}"
-        self.script = list(script if script is not None else FIXTURE_SCRIPT)
+        if script is None:
+            script = SCRIPTS.get(self.model, FIXTURE_SCRIPT)
+        self.script = list(script)
         self.silence_s = silence_ms / 1000
         self.think_s = think_s
         self.q: asyncio.Queue[LiveEvent] = asyncio.Queue()

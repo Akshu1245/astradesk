@@ -49,6 +49,34 @@ impl ClientConfig {
     }
 }
 
+/// One spoken turn in a reflex session, on the session clock (seconds).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct ReflexTurn {
+    /// The brain said the user stopped talking.
+    pub speech_end: f64,
+    /// The first command batch of the turn arrived.
+    pub first_command: Option<f64>,
+    /// The first result of the turn went back to the brain.
+    pub first_result: Option<f64>,
+}
+
+/// What the reflex (live) session did, kept on the laptop only.
+#[derive(Debug, Clone, Default)]
+pub struct ReflexTrace {
+    /// None until the brain answers `live.start`.
+    pub on: Option<bool>,
+    pub provider: String,
+    pub error: Option<String>,
+    pub heard: Vec<String>,
+    pub replies: Vec<String>,
+    pub turns: Vec<ReflexTurn>,
+    /// Agent voice bytes the brain sent; patch 8 speaks the text instead.
+    pub voice_bytes: usize,
+    pub interruptions: u32,
+    /// Session clock of the last speech, command or reply: the idle timer.
+    pub last_activity: f64,
+}
+
 /// Drains the user's input since the last call (the OS monitor).
 pub type UserMonitor = Box<dyn FnMut() -> Vec<UserEvent>>;
 
@@ -91,6 +119,8 @@ pub struct Client<T: Transport> {
     pub said: Vec<String>,
     pub labels: Vec<String>,
     pub results: Vec<CommandResult>,
+    pub reflex: ReflexTrace,
+    mic_seq: u32,
 }
 
 impl<T: Transport> Client<T> {
@@ -120,6 +150,8 @@ impl<T: Transport> Client<T> {
             said: Vec::new(),
             labels: Vec::new(),
             results: Vec::new(),
+            reflex: ReflexTrace::default(),
+            mic_seq: 0,
         }
     }
 
@@ -202,6 +234,83 @@ impl<T: Transport> Client<T> {
             self.t.send_binary(frame)?;
         }
         self.send(ev::INPUT_AUDIO_END, &json!({}))
+    }
+
+    /// Ask the brain for its realtime (reflex) session. The brain keeps the
+    /// model connection and its key; this client only streams the microphone
+    /// and frames to the brain on this machine. `speak: false`: the agent's
+    /// own audio is not forwarded, its words are spoken here instead.
+    pub fn live_start(&mut self, provider: Option<&str>) -> Result<(), String> {
+        let mut data = json!({ "speak": false });
+        if let Some(p) = provider {
+            data["provider"] = json!(p);
+        }
+        self.reflex.last_activity = self.now();
+        self.send(ev::LIVE_START, &data)
+    }
+
+    pub fn live_stop(&mut self) -> Result<(), String> {
+        self.send(ev::LIVE_STOP, &json!({}))
+    }
+
+    /// Stream microphone samples to the live session as 40 ms `AudioIn` frames.
+    pub fn send_mic(&mut self, pcm: &[i16]) -> Result<(), String> {
+        for payload in crate::audio::frames(pcm) {
+            self.mic_seq = self.mic_seq.wrapping_add(1);
+            let frame = media::encode(MediaKind::AudioIn, self.now(), self.mic_seq, &payload);
+            self.t.send_binary(frame)?;
+        }
+        Ok(())
+    }
+
+    fn on_live(&mut self, event: &BrainEvent) {
+        let now = self.now();
+        let r = &mut self.reflex;
+        match event {
+            BrainEvent::LiveState(s) => {
+                r.on = Some(s.on);
+                r.provider = s.provider.clone();
+                r.error = s.error.clone();
+            }
+            BrainEvent::LiveActivity(a) => {
+                r.last_activity = now;
+                if a.interrupted {
+                    r.interruptions += 1;
+                    self.b.desktop.stop_speaking();
+                } else if a.who == "user" && a.active {
+                    // The user talks over the agent: stop its voice at once.
+                    self.b.desktop.stop_speaking();
+                } else if a.who == "user" && !a.active {
+                    r.turns.push(ReflexTurn {
+                        speech_end: now,
+                        ..ReflexTurn::default()
+                    });
+                }
+            }
+            BrainEvent::LiveTranscript(t) if t.is_final => {
+                r.last_activity = now;
+                let text = t.text.trim().to_string();
+                if text.is_empty() {
+                    return;
+                }
+                if t.role == "user" {
+                    r.heard.push(text);
+                } else {
+                    r.replies.push(text.clone());
+                    let speakable = crate::desktop::speakable(&text);
+                    let already = self.said.last().is_some_and(|s| s.trim() == text);
+                    if self.cfg.speak
+                        && !self.stopped
+                        && !already
+                        && !speakable.is_empty()
+                        && let Err(e) = self.b.desktop.speak(&speakable)
+                    {
+                        self.log.push(format!("speak failed: {e}"));
+                    }
+                }
+            }
+            _ => {}
+        }
     }
 
     /// How often the runner should call `capture_once`: four times a second
@@ -328,7 +437,14 @@ impl<T: Transport> Client<T> {
         let text = match self.t.recv(timeout)? {
             // Only when nothing has arrived: a stop already sent comes first.
             None => return self.run_queue().map(|_| None),
-            Some(Incoming::Binary(_)) => return Ok(None), // agent voice: not in this skeleton
+            Some(Incoming::Binary(b)) => {
+                // Agent voice (kind 3). Live sessions here ask for none; count
+                // anything that comes so the trace shows it.
+                if let Ok((MediaKind::VoiceOut, _, _, pcm)) = media::decode(&b) {
+                    self.reflex.voice_bytes += pcm.len();
+                }
+                return Ok(None);
+            }
             Some(Incoming::Closed) => return Err("brain closed the session".into()),
             Some(Incoming::Text(t)) => t,
         };
@@ -363,6 +479,13 @@ impl<T: Transport> Client<T> {
             }
             BrainEvent::Error(e) => self.log.push(format!("brain error {}: {}", e.code, e.message)),
             BrainEvent::Commands(c) => {
+                let now = self.now();
+                self.reflex.last_activity = now;
+                if let Some(turn) = self.reflex.turns.last_mut()
+                    && turn.first_command.is_none()
+                {
+                    turn.first_command = Some(now);
+                }
                 self.queue.extend(c.cmds.iter().cloned());
                 self.run_queue()?;
             }
@@ -400,6 +523,9 @@ impl<T: Transport> Client<T> {
                     },
                 )?;
             }
+            BrainEvent::LiveState(_) | BrainEvent::LiveTranscript(_) | BrainEvent::LiveActivity(_) => {
+                self.on_live(event)
+            }
             BrainEvent::TaskUpdated(_) | BrainEvent::Other(_) => {}
         }
         Ok(())
@@ -435,6 +561,13 @@ impl<T: Transport> Client<T> {
             return Ok(());
         }
         let results = std::mem::take(&mut self.finished);
+        let now = self.now();
+        if let Some(turn) = self.reflex.turns.last_mut()
+            && turn.first_command.is_some()
+            && turn.first_result.is_none()
+        {
+            turn.first_result = Some(now);
+        }
         self.results.extend(results.iter().cloned());
         self.send(ev::COMMAND_RESULTS, &CommandResults { results })
     }
@@ -465,6 +598,7 @@ impl<T: Transport> Client<T> {
             return Err("bad_command: stopped by the user".into());
         }
         let line = lines::parse(&c.line).map_err(|e| format!("bad_command: {e}"))?;
+        safety::protected(&line)?;
         if !line.posts_input() {
             return Ok(json!({ "via": "noop" }));
         }

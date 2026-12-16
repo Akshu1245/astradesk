@@ -158,6 +158,40 @@ pub fn check_mode(session_mode: Mode, cmd_mode: Option<Mode>, drive_consent: boo
     }
 }
 
+
+/// Words that mark Freefall's own keys and settings: the Credential Manager
+/// entries the relay and the reflex brain read, `relay.toml`, the consent
+/// file under %APPDATA%\Freefall, and the tools that change stored
+/// credentials. A `type` or `open` that names one is refused whatever brain
+/// sent it, so no model can read or rewrite the keys or the allowlist.
+const PROTECTED: [&str; 9] = [
+    "cmdkey",
+    "credential manager",
+    "credentialmanager",
+    "keymgr.dll",
+    "credwiz",
+    "freefall-relay",
+    "freefall-gemini",
+    "relay.toml",
+    "appdata\\roaming\\freefall",
+];
+
+/// `Err` when the line touches Freefall's own keys or settings.
+pub fn protected(line: &crate::lines::Line) -> Result<(), String> {
+    use crate::lines::Line;
+    let text = match line {
+        Line::Type { text } => text,
+        Line::Open { target } => target,
+        _ => return Ok(()),
+    };
+    let t = text.to_lowercase().replace('/', "\\");
+    let appdata = t.contains("%appdata%\\freefall") || t.contains("appdata\\roaming\\freefall");
+    if appdata || PROTECTED.iter().any(|p| t.contains(p)) {
+        return Err("refused: protected: this touches Freefall's own keys or settings".into());
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -226,5 +260,23 @@ mod tests {
         );
         assert!(check_mode(Mode::Guide, Some(Mode::Guide), true, true).is_err());
         assert_eq!(ConfirmPolicy::default(), ConfirmPolicy::Deny);
+    }
+
+    #[test]
+    fn no_brain_may_touch_freefalls_own_keys() {
+        use crate::lines::parse;
+        for bad in [
+            r#"type "cmdkey /list""#,
+            r#"type "CMDKEY /delete:Freefall-relay""#,
+            r#"type "notepad %APPDATA%\Freefall\relay.toml""#,
+            r#"type "C:/Users/aksha/AppData/Roaming/Freefall/consent""#,
+            r#"open "Credential Manager""#,
+        ] {
+            let line = parse(bad).unwrap();
+            assert!(protected(&line).is_err(), "{bad}");
+        }
+        for ok in [r#"type "hello""#, r#"open "Calculator""#, "press enter", "click 10 10"] {
+            assert!(protected(&parse(ok).unwrap()).is_ok(), "{ok}");
+        }
     }
 }

@@ -46,6 +46,12 @@ pub struct Args {
     pub brain_args: Vec<String>,
     /// Delete the saved drive-mode consent and exit.
     pub forget_consent: bool,
+    /// Reflex mode (patch 8): the brain's realtime session hears the
+    /// microphone and sees the screen and acts while you talk. `Some("")`
+    /// uses the brain's `live_provider`; `fake:windows` runs offline.
+    pub reflex: Option<String>,
+    /// Seconds with nothing said and nothing done before reflex mode closes.
+    pub idle: u64,
 }
 
 /// The speech detector for `--listen`: Silero from `--silero`, or from
@@ -90,14 +96,25 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
         juno: false,
         brain_args: Vec::new(),
         forget_consent: false,
+        reflex: None,
+        idle: REFLEX_IDLE_S,
     };
     let (args, brain_args) = match args.iter().position(|x| x == "--") {
         Some(i) => (&args[..i], args[i + 1..].to_vec()),
         None => (args, Vec::new()),
     };
     a.brain_args = brain_args;
-    let mut it = args.iter();
+    let mut it = args.iter().peekable();
     while let Some(flag) = it.next() {
+        if flag == "--reflex" {
+            // The provider is optional: `--reflex` or `--reflex fake:windows`.
+            let provider = match it.peek() {
+                Some(v) if !v.starts_with("--") => it.next().cloned().unwrap_or_default(),
+                _ => String::new(),
+            };
+            a.reflex = Some(provider);
+            continue;
+        }
         let mut value = || it.next().cloned().ok_or(format!("{flag} needs a value"));
         match flag.as_str() {
             "--brain" => a.brain = value()?,
@@ -111,6 +128,12 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
             "--silero" => a.silero = Some(value()?),
             "--start-brain" => a.start_brain = true,
             "--forget-consent" => a.forget_consent = true,
+            "--idle" => {
+                a.idle = value()?.parse().map_err(|_| "idle must be a number of seconds")?;
+                if a.idle == 0 {
+                    return Err("--idle must be at least 1 second".into());
+                }
+            }
             "--juno" => {
                 a.juno = true;
                 a.start_brain = true;
@@ -143,10 +166,26 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     if a.juno && a.fake {
         return Err("--juno plans with Juno for real; leave out --fake".into());
     }
+    if a.reflex.is_some() {
+        if a.text.is_some() || a.listen {
+            return Err("--reflex listens all the time; leave out --text and --listen".into());
+        }
+        // His rule: the reflex brain is on only while driving. Dry-run plans
+        // and posts nothing, so it stays allowed for tests.
+        if !matches!(a.mode, Mode::DryRun | Mode::Drive) {
+            return Err("--reflex runs in dry-run or drive mode only".into());
+        }
+        if a.juno {
+            return Err("--reflex and --juno are separate brains; pick one per run".into());
+        }
+    }
     Ok(a)
 }
 
-pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen] [--mode dry-run|background|guide] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
+pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen | --reflex [PROVIDER] [--idle N]] [--mode dry-run|background|guide|drive] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
+
+/// Reflex mode closes after this long with nothing said and nothing done.
+pub const REFLEX_IDLE_S: u64 = 60;
 
 /// Before a real drive run: the one-time consent, asked in the terminal.
 /// Fake runs move nothing and need none. `--forget-consent` deletes it.
@@ -254,7 +293,7 @@ pub fn run_with_output(
     mut output: impl FnMut(String),
 ) -> Result<(), String> {
     // Don't submit a task the client would abandon at once.
-    if (a.text.is_some() || a.listen) && a.seconds == 0 {
+    if (a.text.is_some() || a.listen || a.reflex.is_some()) && a.seconds == 0 {
         return Err(TASK_TIMEOUT.into());
     }
     let mut cfg = ClientConfig::new(client_name);
@@ -286,6 +325,20 @@ pub fn run_with_output(
     c.capture_once()?;
     let budget = Duration::from_secs(a.seconds);
     let outcome = match (&a.text, a.listen) {
+        _ if a.reflex.is_some() => {
+            let l = hooks.listen.as_mut().ok_or("no microphone")?;
+            let provider = a.reflex.as_deref().filter(|p| !p.is_empty());
+            let start = Instant::now();
+            run_reflex(
+                &mut c,
+                l,
+                provider,
+                Duration::from_secs(a.seconds),
+                Duration::from_secs(a.idle),
+                || start.elapsed(),
+                &mut output,
+            )
+        }
         (Some(text), _) => {
             c.send_text(text)?;
             let start = Instant::now();
@@ -328,6 +381,15 @@ pub fn run_with_output(
     for s in &c.said {
         output(format!("say: {s}"));
     }
+    for h in &c.reflex.heard {
+        output(format!("heard: {h}"));
+    }
+    for r in &c.reflex.replies {
+        output(format!("reply: {r}"));
+    }
+    for line in reflex_timing(&c.reflex) {
+        output(line);
+    }
     if c.stopped() {
         output("stopped: Esc pressed twice".into());
     }
@@ -335,6 +397,107 @@ pub fn run_with_output(
         output(format!("released: {}", released.join(", ")));
     }
     outcome
+}
+
+/// Reflex mode: start the brain's live session, stream the microphone and the
+/// screen to it and run its commands until the budget ends, Enter or Esc
+/// twice, the brain ends it, or `idle` passes with nothing said or done.
+/// Always asks the brain to stop the live session on the way out.
+fn run_reflex<T: Transport>(
+    c: &mut Client<T>,
+    l: &mut audio::Listener,
+    provider: Option<&str>,
+    budget: Duration,
+    idle: Duration,
+    elapsed: impl Fn() -> Duration,
+    output: &mut impl FnMut(String),
+) -> Result<(), String> {
+    c.live_start(provider)?;
+    // The brain answers with live.state; a model that cannot connect says why.
+    let started = elapsed();
+    while c.reflex.on.is_none() {
+        if elapsed().saturating_sub(started) >= Duration::from_secs(15) {
+            let _ = c.live_stop();
+            return Err("the brain did not answer live.start".into());
+        }
+        c.pump(Duration::from_millis(100))?;
+    }
+    if c.reflex.on != Some(true) {
+        let why = c.reflex.error.clone().unwrap_or_else(|| "no reason given".into());
+        return Err(format!("reflex did not start: {why}"));
+    }
+    output(format!(
+        "reflex on ({}): talk to it; Enter or Esc twice ends it, {} s of quiet closes it",
+        c.reflex.provider,
+        idle.as_secs()
+    ));
+    let mut last_frame = Duration::ZERO;
+    let outcome = loop {
+        let now = elapsed();
+        if now >= budget {
+            break Ok(());
+        }
+        c.poll_user()?;
+        if c.stopped() || (l.done)() {
+            break Ok(());
+        }
+        let pcm = l.mic.read(Duration::from_millis(20))?;
+        if !pcm.is_empty() {
+            c.send_mic(&pcm)?;
+        }
+        c.pump(Duration::from_millis(10))?;
+        if c.reflex.on == Some(false) {
+            break match c.reflex.error.clone() {
+                Some(e) => Err(format!("reflex session ended: {e}")),
+                None => Ok(()),
+            };
+        }
+        if c.now() - c.reflex.last_activity >= idle.as_secs_f64() {
+            output(format!("reflex closed after {} s with nothing said or done", idle.as_secs()));
+            break Ok(());
+        }
+        let now = elapsed();
+        if now.saturating_sub(last_frame) >= c.frame_interval() {
+            c.capture_once()?;
+            last_frame = now;
+        }
+    };
+    if c.reflex.on == Some(true) {
+        c.live_stop()?;
+        // Let the brain's last results and its live.state off arrive.
+        let end = elapsed() + Duration::from_millis(500);
+        while elapsed() < end && c.reflex.on == Some(true) {
+            c.pump(Duration::from_millis(50))?;
+        }
+    }
+    outcome
+}
+
+/// One line per spoken turn: speech end to the first command, and to its result.
+pub fn reflex_timing(r: &crate::session::ReflexTrace) -> Vec<String> {
+    let ms = |a: f64, b: Option<f64>| b.map_or("none".to_string(), |b| format!("{:.0} ms", (b - a) * 1000.0));
+    let mut out: Vec<String> = r
+        .turns
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            format!(
+                "reflex turn {}: speech end to first command {}, to first result {}",
+                i + 1,
+                ms(t.speech_end, t.first_command),
+                ms(t.speech_end, t.first_result)
+            )
+        })
+        .collect();
+    if r.on.is_some() {
+        out.push(format!(
+            "reflex: {} turns, {} interrupted, {} bytes of agent voice received",
+            r.turns.len(),
+            r.interruptions,
+            r.voice_bytes
+        ));
+    }
+    out
 }
 
 /// Answer the brain until the task ends. `Ok` when it is done or the user
@@ -471,5 +634,112 @@ mod tests {
                 .as_deref(),
             Some("FixtureApp")
         );
+    }
+
+    fn reflex_run(events: &[(&str, serde_json::Value)], budget_ms: u64, idle_s: u64) -> (Result<(), String>, Vec<String>, Vec<String>, usize, crate::session::ReflexTrace) {
+        use crate::protocol::{encode, ev};
+        use crate::transport::{Incoming, mem_pair};
+        use serde_json::json;
+
+        let (transport, mut brain) = mem_pair();
+        let (backends, _h) = fakes::backends(None);
+        let mut c = Client::new(ClientConfig::new("test-windows"), transport, backends);
+        let created = json!({"session": "s_1", "brain": "test"});
+        brain.send_text(encode(ev::SESSION_CREATED, Some("s_1"), 0.0, 1, &created)).unwrap();
+        c.start(Duration::from_secs(1)).unwrap();
+        for (i, (kind, data)) in events.iter().enumerate() {
+            brain.send_text(encode(kind, Some("s_1"), 1.0, i as u64 + 2, data)).unwrap();
+        }
+        let mut l = fakes::listener();
+        let mut out = Vec::new();
+        let start = Instant::now();
+        let r = run_reflex(
+            &mut c,
+            &mut l,
+            Some("fake:windows"),
+            Duration::from_millis(budget_ms),
+            Duration::from_secs(idle_s),
+            || start.elapsed(),
+            &mut |line| out.push(line),
+        );
+        // What the brain got: event kinds in order, and how many audio frames.
+        let (mut kinds, mut audio) = (Vec::new(), 0);
+        while let Ok(Some(m)) = brain.recv(Duration::from_millis(1)) {
+            match m {
+                Incoming::Text(t) => {
+                    let v: serde_json::Value = serde_json::from_str(&t).unwrap();
+                    let kind = v["type"].as_str().unwrap_or_default().to_string();
+                    if kind == ev::LIVE_START {
+                        assert_eq!(v["data"], json!({"provider": "fake:windows", "speak": false}));
+                    }
+                    kinds.push(kind);
+                }
+                Incoming::Binary(b) if b[0] == 2 => audio += 1,
+                _ => {}
+            }
+        }
+        (r, out, kinds, audio, c.reflex.clone())
+    }
+
+    #[test]
+    fn reflex_streams_the_mic_runs_commands_and_times_the_turn() {
+        use crate::protocol::ev;
+        use serde_json::json;
+        let (r, out, kinds, audio, trace) = reflex_run(
+            &[
+                (ev::LIVE_STATE, json!({"on": true, "provider": "fake:windows"})),
+                (ev::LIVE_ACTIVITY, json!({"who": "user", "active": true})),
+                (ev::LIVE_ACTIVITY, json!({"who": "user", "active": false})),
+                (ev::LIVE_TRANSCRIPT, json!({"role": "user", "text": "open calculator", "final": true})),
+                (ev::COMMANDS, json!({"cmds": [{"cmd_id": "c1", "line": "open \"Calculator\""}]})),
+                (ev::LIVE_TRANSCRIPT, json!({"role": "agent", "text": "Opening Calculator.", "final": true})),
+            ],
+            800,
+            60,
+        );
+        assert_eq!(r, Ok(()));
+        assert!(out[0].starts_with("reflex on (fake:windows)"), "{out:?}");
+        assert!(audio > 0, "the microphone was streamed");
+        assert_eq!(kinds.first().map(String::as_str), Some(ev::SESSION_CREATE));
+        assert!(kinds.contains(&ev::LIVE_START.to_string()));
+        assert!(kinds.contains(&ev::COMMAND_RESULTS.to_string()));
+        assert_eq!(kinds.last().map(String::as_str), Some(ev::LIVE_STOP), "{kinds:?}");
+        assert_eq!(trace.heard, ["open calculator"]);
+        assert_eq!(trace.replies, ["Opening Calculator."]);
+        assert_eq!(trace.turns.len(), 1);
+        assert!(trace.turns[0].first_command.is_some() && trace.turns[0].first_result.is_some());
+        let timing = reflex_timing(&trace);
+        assert!(timing[0].starts_with("reflex turn 1: speech end to first command "), "{timing:?}");
+    }
+
+    #[test]
+    fn reflex_says_why_it_did_not_start_and_closes_when_idle() {
+        use crate::protocol::ev;
+        use serde_json::json;
+        let (r, _, kinds, _, _) = reflex_run(
+            &[(ev::LIVE_STATE, json!({"on": false, "provider": "gemini-live:gemini-4-live", "error": "MissingKey: GEMINI_API_KEY"}))],
+            2000,
+            60,
+        );
+        assert_eq!(r, Err("reflex did not start: MissingKey: GEMINI_API_KEY".into()));
+        assert!(!kinds.contains(&ev::LIVE_STOP.to_string()));
+
+        let (r, out, kinds, _, _) = reflex_run(&[(ev::LIVE_STATE, json!({"on": true, "provider": "fake:windows"}))], 5000, 1);
+        assert_eq!(r, Ok(()));
+        assert!(out.iter().any(|l| l == "reflex closed after 1 s with nothing said or done"), "{out:?}");
+        assert_eq!(kinds.last().map(String::as_str), Some(ev::LIVE_STOP));
+    }
+
+    #[test]
+    fn reflex_arguments() {
+        let a = parse_args(&s(&["--reflex", "--seconds", "120"])).unwrap();
+        assert_eq!((a.reflex.as_deref(), a.idle, a.seconds), (Some(""), REFLEX_IDLE_S, 120));
+        let b = parse_args(&s(&["--reflex", "fake:windows", "--mode", "drive", "--idle", "30"])).unwrap();
+        assert_eq!((b.reflex.as_deref(), b.mode, b.idle), (Some("fake:windows"), Mode::Drive, 30));
+        assert!(parse_args(&s(&["--reflex", "--text", "hi"])).is_err());
+        assert!(parse_args(&s(&["--reflex", "--listen"])).is_err());
+        assert!(parse_args(&s(&["--reflex", "--mode", "background"])).is_err());
+        assert!(parse_args(&s(&["--reflex", "--juno"])).is_err());
+        assert!(parse_args(&s(&["--reflex", "--idle", "0"])).is_err());
     }
 }

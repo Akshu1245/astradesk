@@ -377,6 +377,36 @@ pub struct Say {
     pub text: String,
 }
 
+/// `live.state`: the brain's realtime (reflex) session went on or off.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+pub struct LiveState {
+    pub on: bool,
+    #[serde(default)]
+    pub provider: String,
+    #[serde(default)]
+    pub error: Option<String>,
+}
+
+/// `live.transcript`: what the user or the agent said so far in this turn.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+pub struct LiveTranscript {
+    pub role: String,
+    #[serde(default)]
+    pub text: String,
+    #[serde(default, rename = "final")]
+    pub is_final: bool,
+}
+
+/// `live.activity`: the user started or stopped talking, or the agent was cut off.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+pub struct LiveActivity {
+    pub who: String,
+    #[serde(default)]
+    pub active: bool,
+    #[serde(default)]
+    pub interrupted: bool,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct ErrorEvent {
     pub code: String,
@@ -408,6 +438,9 @@ pub enum BrainEvent {
     Error(ErrorEvent),
     AxQuery(AxQuery),
     TaskUpdated(TaskUpdated),
+    LiveState(LiveState),
+    LiveTranscript(LiveTranscript),
+    LiveActivity(LiveActivity),
     Other(String),
 }
 
@@ -436,6 +469,9 @@ impl BrainEvent {
             ev::ERROR => BrainEvent::Error(data(&env)?),
             ev::AX_QUERY => BrainEvent::AxQuery(data(&env)?),
             ev::TASK_UPDATED => BrainEvent::TaskUpdated(data(&env)?),
+            ev::LIVE_STATE => BrainEvent::LiveState(data(&env)?),
+            ev::LIVE_TRANSCRIPT => BrainEvent::LiveTranscript(data(&env)?),
+            ev::LIVE_ACTIVITY => BrainEvent::LiveActivity(data(&env)?),
             other if BRAIN_TO_CLIENT.contains(&other) => BrainEvent::Other(other.to_string()),
             other => return Err(format!("unknown event {other}")),
         })
