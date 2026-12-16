@@ -47,6 +47,18 @@ pub struct WinDesktop {
 }
 
 impl WinDesktop {
+    /// Replies spoken with Kokoro from `dir` (patch 9) instead of SAPI. The
+    /// model loads now, so a bad folder fails before the session starts.
+    #[cfg(feature = "local-voice")]
+    pub fn with_kokoro(dir: &str) -> Result<Self, String> {
+        Ok(WinDesktop { apps: None, voice: Some(start_kokoro(std::path::PathBuf::from(dir))?) })
+    }
+
+    #[cfg(not(feature = "local-voice"))]
+    pub fn with_kokoro(_: &str) -> Result<Self, String> {
+        Err("this build has no on-device voice; build it with --features local-voice".into())
+    }
+
     fn launch(&mut self, place: &Place) -> Result<&'static str, String> {
         let (target, via) = match place {
             Place::Settings(page) => (format!("ms-settings:{page}"), "open-settings"),
@@ -185,6 +197,89 @@ unsafe fn display_name(item: &IShellItem, kind: SIGDN) -> Option<String> {
         CoTaskMemFree(Some(p.0 as *const _));
         s.filter(|s| !s.trim().is_empty())
     }
+}
+
+/// Start the thread that speaks with Kokoro and plays the result with
+/// PlaySound from memory. A new reply or Stop cuts off the one playing.
+#[cfg(feature = "local-voice")]
+fn start_kokoro(dir: std::path::PathBuf) -> Result<mpsc::Sender<Voice>, String> {
+    use std::time::Instant;
+
+    use freefall_client_core::local_tts::{LocalTts, wav};
+    use windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_FLAGS, SND_MEMORY, SND_NODEFAULT};
+
+    /// The WAV playing and when it ends. PlaySound reads the buffer while it
+    /// plays, so it is dropped only after playback is stopped.
+    struct Playing {
+        _wav: Vec<u8>,
+        end: Instant,
+    }
+
+    fn stop(playing: &mut Option<Playing>) {
+        if playing.take().is_some() {
+            // SAFETY: a null sound stops whatever this process is playing.
+            unsafe {
+                let _ = PlaySoundW(PCWSTR::null(), None, SND_FLAGS(0));
+            }
+        }
+    }
+
+    let (tx, rx) = mpsc::channel::<Voice>();
+    let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
+    thread::spawn(move || {
+        let tts = match LocalTts::open(&dir) {
+            Ok(t) => t,
+            Err(e) => {
+                let _ = ready_tx.send(Err(e));
+                return;
+            }
+        };
+        let _ = ready_tx.send(Ok(()));
+        let mut playing: Option<Playing> = None;
+        for msg in rx {
+            match msg {
+                Voice::Say(text) => {
+                    let asked = Instant::now();
+                    match tts.speak(&text) {
+                        Ok(out) => {
+                            stop(&mut playing);
+                            let buf = wav(&out.pcm, out.rate);
+                            // SAFETY: `buf` is a whole WAV file that stays alive
+                            // in `playing` until playback is stopped.
+                            let ok = unsafe {
+                                PlaySoundW(PCWSTR(buf.as_ptr().cast()), None, SND_MEMORY | SND_ASYNC | SND_NODEFAULT)
+                            };
+                            eprintln!(
+                                "kokoro: first audio {} ms after the reply came, {:.1} s of speech{}",
+                                asked.elapsed().as_millis(),
+                                out.seconds(),
+                                if ok.as_bool() { "" } else { " (Windows did not play it)" }
+                            );
+                            let end = Instant::now() + Duration::from_secs_f64(out.seconds());
+                            playing = Some(Playing { _wav: buf, end });
+                        }
+                        Err(e) => eprintln!("kokoro: {e}"),
+                    }
+                }
+                Voice::Stop => stop(&mut playing),
+                Voice::Finish(done) => {
+                    if let Some(p) = &playing {
+                        let left = p.end.saturating_duration_since(Instant::now());
+                        thread::sleep(left.min(Duration::from_millis(u64::from(FINISH_MS))));
+                    }
+                    stop(&mut playing);
+                    let _ = done.send(());
+                    break;
+                }
+            }
+        }
+        stop(&mut playing);
+    });
+    // Loading Kokoro takes a few seconds on a laptop CPU.
+    ready_rx
+        .recv_timeout(Duration::from_secs(60))
+        .map_err(|_| "Kokoro did not load within a minute".to_string())??;
+    Ok(tx)
 }
 
 /// Start the thread that owns the SAPI voice (the voice set in Windows

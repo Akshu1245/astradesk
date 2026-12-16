@@ -22,6 +22,9 @@ ureq = { workspace = true, optional = true }
 # runtime (/MT), which does not mix with Rust's default (/MD).
 [features]
 silero = ["dep:sherpa-onnx"]
+# Speech to text (streaming Zipformer) and Kokoro voice on the laptop, for
+# --stt-local and --voice-kokoro; see local_stt.rs and local_tts.rs.
+local-voice = ["dep:sherpa-onnx"]
 # The localhost model relay for --juno: HTTPS to one pinned tailnet address.
 relay = ["dep:ureq"]
 

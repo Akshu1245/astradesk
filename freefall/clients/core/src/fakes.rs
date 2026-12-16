@@ -325,5 +325,45 @@ pub fn listener() -> crate::audio::Listener {
         mic: Box::new(FakeMic::scripted(300, 1000)),
         done: Box::new(|| false),
         detector: None,
+        transcriber: None,
+    }
+}
+
+/// A transcriber that "hears" `text` one word per `every` steps of speech,
+/// for runs that test `--stt-local` without a model.
+pub struct FakeTranscriber {
+    words: Vec<String>,
+    every: usize,
+    steps: usize,
+}
+
+impl FakeTranscriber {
+    pub fn new(text: &str, every: usize) -> Self {
+        FakeTranscriber { words: text.split_whitespace().map(String::from).collect(), every, steps: 0 }
+    }
+    fn heard(&self) -> String {
+        let n = (self.steps / self.every.max(1)).min(self.words.len());
+        self.words[..n].join(" ")
+    }
+}
+
+impl crate::audio::Transcriber for FakeTranscriber {
+    fn feed(&mut self, step: &[i16]) -> Option<String> {
+        if crate::audio::rms_dbfs(step) < -50.0 {
+            return None; // silence: nothing new
+        }
+        let before = self.heard();
+        self.steps += 1;
+        let now = self.heard();
+        (now != before).then_some(now)
+    }
+    fn finish(&mut self) -> String {
+        self.words.join(" ")
+    }
+    fn first_words_at(&self) -> Option<f64> {
+        Some(0.5)
+    }
+    fn real_time_factor(&self) -> f64 {
+        0.05
     }
 }

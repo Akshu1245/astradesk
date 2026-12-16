@@ -106,6 +106,7 @@ fn relay_token() -> Result<String, String> {
 fn runner_listener(
     mic: Box<dyn freefall_client_core::audio::Mic>,
     detector: Option<Box<dyn freefall_client_core::audio::SpeechDetector>>,
+    transcriber: Option<Box<dyn freefall_client_core::audio::Transcriber>>,
 ) -> freefall_client_core::audio::Listener {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
@@ -118,6 +119,7 @@ fn runner_listener(
         mic,
         done: Box::new(move || rx.try_recv().is_ok()),
         detector,
+        transcriber,
     }
 }
 
@@ -125,14 +127,15 @@ fn runner_listener(
 fn real(a: &Args, output: impl FnMut(String)) -> Result<(), String> {
     win::init()?;
     let target = a.private.as_deref().map(win::find_target).transpose()?;
-    let backends = win::backends(target)?;
+    let backends = win::backends(target, a.voice_kokoro.as_deref())?;
     let monitor = win::monitor::Monitor::start()?;
     // The microphone opens only for --listen and --reflex (reflex streams it
     // to the brain on this machine, which runs its own voice detection).
     let listen = if a.listen || a.reflex.is_some() {
         let exe = std::env::current_exe().ok();
         let detector = runner::speech_detector(a, exe.as_deref().and_then(std::path::Path::parent))?;
-        Some(runner_listener(Box::new(win::mic::WinMic::open()?), detector))
+        let transcriber = runner::local_transcriber(a)?;
+        Some(runner_listener(Box::new(win::mic::WinMic::open()?), detector, transcriber))
     } else {
         None
     };

@@ -15,6 +15,10 @@ pub mod fakes;
 pub mod gate;
 pub mod launch;
 pub mod lines;
+#[cfg(feature = "local-voice")]
+pub mod local_stt;
+#[cfg(feature = "local-voice")]
+pub mod local_tts;
 pub mod media;
 pub mod paths;
 pub mod plan;

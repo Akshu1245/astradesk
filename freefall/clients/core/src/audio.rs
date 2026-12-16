@@ -35,6 +35,19 @@ pub trait SpeechDetector {
     fn name(&self) -> &'static str;
 }
 
+/// Turns speech into text on this machine while you talk (the
+/// `local-voice` feature's streaming model, or a fake in tests).
+pub trait Transcriber {
+    /// One step of 24 kHz audio; the words so far when they changed.
+    fn feed(&mut self, step: &[i16]) -> Option<String>;
+    /// Ends the utterance; its final text (empty if nothing was heard).
+    fn finish(&mut self) -> String;
+    /// How far into the audio the first words came, in seconds.
+    fn first_words_at(&self) -> Option<f64>;
+    /// Decode time per second of audio.
+    fn real_time_factor(&self) -> f64;
+}
+
 /// Voice input for a run: the microphone and the user's "done talking"
 /// signal (Enter in the console), which ends the utterance without the
 /// silence wait, like releasing the talk keys.
@@ -43,6 +56,8 @@ pub struct Listener {
     pub done: Box<dyn FnMut() -> bool>,
     /// None: the energy gate decides what is speech.
     pub detector: Option<Box<dyn SpeechDetector>>,
+    /// Some: the words are worked out here and only text goes to the brain.
+    pub transcriber: Option<Box<dyn Transcriber>>,
 }
 
 /// Below this a detector's "speech" is ignored: digital silence or a muted mic.
@@ -221,6 +236,17 @@ pub fn record_utterance(
     budget: Duration,
     now: impl Fn() -> Duration,
 ) -> Result<Option<Vec<i16>>, String> {
+    record_utterance_with(l, budget, now, &mut |_| {})
+}
+
+/// [`record_utterance`] that also feeds `l.transcriber` every step and hands
+/// each new partial text to `partial` while you are still talking.
+pub fn record_utterance_with(
+    l: &mut Listener,
+    budget: Duration,
+    now: impl Fn() -> Duration,
+    partial: &mut dyn FnMut(&str),
+) -> Result<Option<Vec<i16>>, String> {
     let mut vad = EnergyVad::default();
     let mut pending: Vec<i16> = Vec::new();
     loop {
@@ -237,6 +263,9 @@ pub fn record_utterance(
         let whole = pending.len() / STEP * STEP;
         let steps: Vec<i16> = pending.drain(..whole).collect();
         for step in steps.chunks(STEP) {
+            if let Some(words) = l.transcriber.as_mut().and_then(|t| t.feed(step)) {
+                partial(&words);
+            }
             let speech = l.detector.as_mut().map(|d| d.is_speech(step));
             if let Some(VadEvent::End(pcm)) = vad.feed_judged(step, speech) {
                 return Ok(Some(pcm));
@@ -429,6 +458,7 @@ mod tests {
         }
         let total = pcm.len();
         let mut l = Listener {
+            transcriber: None,
             mic: Box::new(Script(pcm.into())),
             done: Box::new(|| false),
             detector,

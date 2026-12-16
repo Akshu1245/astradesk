@@ -280,3 +280,30 @@ fn a_spoken_request_through_listen_runs_the_task_with_the_real_brain() {
     let out = freefall_client_core::runner::run("freefall-test/0.1", &a, fakes::backends(None).0).unwrap();
     assert!(out.iter().any(|l| l.starts_with("heard 1.")), "{out:?}");
 }
+
+#[test]
+fn local_speech_sends_only_text_to_the_real_brain() {
+    let Some(b) = brain() else { return };
+    let a = freefall_client_core::runner::parse_args(&[
+        "--fake".to_string(),
+        "--listen".to_string(),
+        "--brain".to_string(),
+        b.url.clone(),
+        "--seconds".to_string(),
+        "20".to_string(),
+    ])
+    .unwrap();
+    let mut hooks = freefall_client_core::runner::RunHooks::fake();
+    // Words come one per 5 steps (100 ms) of speech, as a streaming model's do.
+    hooks.listen.as_mut().unwrap().transcriber =
+        Some(Box::new(fakes::FakeTranscriber::new("open the demo page", 5)));
+    let mut out = Vec::new();
+    freefall_client_core::runner::run_with_output("freefall-test/0.1", &a, fakes::backends(None).0, hooks, |l| {
+        out.push(l)
+    })
+    .unwrap();
+    let partials: Vec<_> = out.iter().filter(|l| l.starts_with("hearing: ")).collect();
+    assert!(partials.len() >= 3, "words appear while talking: {out:?}");
+    assert!(out.iter().any(|l| l == "heard on this machine: open the demo page"), "{out:?}");
+    assert!(out.iter().any(|l| l.starts_with("local speech: final text ")), "{out:?}");
+}

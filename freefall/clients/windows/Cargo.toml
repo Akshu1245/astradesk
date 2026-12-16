@@ -24,6 +24,8 @@ freefall-client-core.workspace = true
 default = ["relay"]
 # Silero voice detection for --listen; see core/Cargo.toml.
 silero = ["freefall-client-core/silero"]
+# Speech to text and Kokoro voice on this machine (patch 9); see core.
+local-voice = ["freefall-client-core/local-voice"]
 # The localhost model relay for --juno; see core/src/relay.rs.
 relay = ["freefall-client-core/relay"]
 

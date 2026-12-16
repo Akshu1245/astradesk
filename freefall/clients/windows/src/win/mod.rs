@@ -41,12 +41,16 @@ pub fn find_target(name: &str) -> Result<TargetBinding, String> {
 
 /// Capture, UI Automation, input, the process probe and the launcher/voice. `target` is the
 /// bound instance in Private mode; None for full screen.
-pub fn backends(target: Option<TargetBinding>) -> Result<Backends, String> {
+pub fn backends(target: Option<TargetBinding>, kokoro: Option<&str>) -> Result<Backends, String> {
+    let desktop = match kokoro {
+        Some(dir) => desktop::WinDesktop::with_kokoro(dir)?,
+        None => desktop::WinDesktop::default(),
+    };
     Ok(Backends {
         capture: Box::new(capture::WinCapture::new(target)?),
         ax: Box::new(ax::WinAx::new()?),
         input: Box::new(input::WinInput::default()),
         probe: Box::new(probe::WinProbe),
-        desktop: Box::new(desktop::WinDesktop::default()),
+        desktop: Box::new(desktop),
     })
 }

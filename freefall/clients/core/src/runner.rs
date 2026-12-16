@@ -12,6 +12,12 @@
 //! the `silero` feature); such a build also uses `silero_vad.onnx` next to the
 //! binary when it is there. Otherwise the energy gate decides.
 //!
+//! `--stt-local DIR` (builds with the `local-voice` feature) works out the
+//! words on this machine with a streaming model while you talk, prints them
+//! as they come, and sends the brain only the final text. `--voice-kokoro
+//! DIR` speaks the brain's replies with Kokoro on this machine instead of the
+//! Windows voice.
+//!
 //! Dry-run is the default. `--fake` uses the fake backends (fixture frame,
 //! scripted accessibility tree, input recorder): nothing on this machine is
 //! captured or touched. Without `--fake` the OS backends are used once they
@@ -52,6 +58,10 @@ pub struct Args {
     pub reflex: Option<String>,
     /// Seconds with nothing said and nothing done before reflex mode closes.
     pub idle: u64,
+    /// Patch 9: a streaming speech model folder; `--listen` then sends text.
+    pub stt_local: Option<String>,
+    /// Patch 9: a Kokoro folder; replies are spoken with it on this machine.
+    pub voice_kokoro: Option<String>,
 }
 
 /// The speech detector for `--listen`: Silero from `--silero`, or from
@@ -81,6 +91,23 @@ pub fn speech_detector(
     }
 }
 
+/// The on-device speech-to-text for `--listen --stt-local DIR`, or None.
+#[cfg(feature = "local-voice")]
+pub fn local_transcriber(a: &Args) -> Result<Option<Box<dyn audio::Transcriber>>, String> {
+    match &a.stt_local {
+        None => Ok(None),
+        Some(dir) => Ok(Some(Box::new(crate::local_stt::LocalStt::open(std::path::Path::new(dir))?))),
+    }
+}
+
+#[cfg(not(feature = "local-voice"))]
+pub fn local_transcriber(a: &Args) -> Result<Option<Box<dyn audio::Transcriber>>, String> {
+    match a.stt_local {
+        Some(_) => Err("this build has no on-device speech; build it with --features local-voice".into()),
+        None => Ok(None),
+    }
+}
+
 pub fn parse_args(args: &[String]) -> Result<Args, String> {
     let mut a = Args {
         brain: DEFAULT_BRAIN_URL.into(),
@@ -98,6 +125,8 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
         forget_consent: false,
         reflex: None,
         idle: REFLEX_IDLE_S,
+        stt_local: None,
+        voice_kokoro: None,
     };
     let (args, brain_args) = match args.iter().position(|x| x == "--") {
         Some(i) => (&args[..i], args[i + 1..].to_vec()),
@@ -126,6 +155,8 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
             "--listen" => a.listen = true,
             "--quiet" => a.quiet = true,
             "--silero" => a.silero = Some(value()?),
+            "--stt-local" => a.stt_local = Some(value()?),
+            "--voice-kokoro" => a.voice_kokoro = Some(value()?),
             "--start-brain" => a.start_brain = true,
             "--forget-consent" => a.forget_consent = true,
             "--idle" => {
@@ -157,6 +188,12 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     if a.silero.is_some() && !a.listen {
         return Err("--silero is for --listen".into());
     }
+    if a.stt_local.is_some() && !a.listen {
+        return Err("--stt-local is for --listen".into());
+    }
+    if a.voice_kokoro.is_some() && a.quiet {
+        return Err("--quiet speaks nothing; leave out --voice-kokoro".into());
+    }
     if !a.brain_args.is_empty() && !a.start_brain {
         return Err("arguments after -- go to the brain that --start-brain starts".into());
     }
@@ -182,7 +219,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     Ok(a)
 }
 
-pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen | --reflex [PROVIDER] [--idle N]] [--mode dry-run|background|guide|drive] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
+pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen | --reflex [PROVIDER] [--idle N]] [--mode dry-run|background|guide|drive] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--stt-local DIR] [--voice-kokoro DIR] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
 
 /// Reflex mode closes after this long with nothing said and nothing done.
 pub const REFLEX_IDLE_S: u64 = 60;
@@ -351,17 +388,45 @@ pub fn run_with_output(
                 "listening ({detector}): say your request, then pause or press Enter"
             ));
             let start = Instant::now();
-            match audio::record_utterance(l, budget, || start.elapsed())? {
+            let heard = audio::record_utterance_with(l, budget, || start.elapsed(), &mut |words| {
+                output(format!("hearing: {words}"))
+            })?;
+            match heard {
                 None => Err("no speech heard".into()),
                 Some(pcm) => {
                     output(format!(
                         "heard {:.1} s of speech",
                         pcm.len() as f64 / audio::RATE as f64
                     ));
-                    c.capture_once()?; // the screen as it is now, before the plan
-                    c.send_audio(&pcm)?;
-                    let start = Instant::now();
-                    wait_for_task(&mut c, budget, || start.elapsed())
+                    match l.transcriber.as_mut() {
+                        // Words worked out here: only the text goes to the brain.
+                        Some(t) => {
+                            let end = Instant::now();
+                            let text = t.finish();
+                            output(format!(
+                                "local speech: final text {} ms after the end of speech, first words {} s in, \
+                                 decoding at {:.3}x real time",
+                                end.elapsed().as_millis(),
+                                t.first_words_at().map_or("-".into(), |s| format!("{s:.2}")),
+                                t.real_time_factor()
+                            ));
+                            if text.trim().is_empty() {
+                                Err("no words heard".to_string())
+                            } else {
+                                output(format!("heard on this machine: {text}"));
+                                c.capture_once()?;
+                                c.send_text(&text)?;
+                                let start = Instant::now();
+                                wait_for_task(&mut c, budget, || start.elapsed())
+                            }
+                        }
+                        None => {
+                            c.capture_once()?; // the screen as it is now, before the plan
+                            c.send_audio(&pcm)?;
+                            let start = Instant::now();
+                            wait_for_task(&mut c, budget, || start.elapsed())
+                        }
+                    }
                 }
             }
         }
@@ -595,6 +660,20 @@ mod tests {
         check(&["stopped"], 2, Err("task stopped".into()), 1);
         check(&["active"], 1, Err(TASK_TIMEOUT.into()), 1);
         check(&["active", "done"], 2, Ok(()), 2);
+    }
+
+    #[test]
+    fn local_voice_flags_belong_to_listen_and_speaking() {
+        let a = parse_args(&s(&["--listen", "--stt-local", "C:\\models\\stt", "--voice-kokoro", "k"])).unwrap();
+        assert_eq!(a.stt_local.as_deref(), Some("C:\\models\\stt"));
+        assert_eq!(a.voice_kokoro.as_deref(), Some("k"));
+        assert!(parse_args(&s(&["--text", "hi", "--stt-local", "x"])).is_err(), "needs --listen");
+        assert!(parse_args(&s(&["--text", "hi", "--quiet", "--voice-kokoro", "x"])).is_err());
+        assert!(parse_args(&s(&["--text", "hi", "--voice-kokoro", "x"])).is_ok());
+        #[cfg(not(feature = "local-voice"))]
+        assert!(local_transcriber(&a).err().unwrap().contains("local-voice"));
+        #[cfg(feature = "local-voice")]
+        assert!(local_transcriber(&a).err().unwrap().contains("no model folder"));
     }
 
     #[test]
