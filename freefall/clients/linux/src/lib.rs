@@ -122,6 +122,10 @@ pub fn main() -> i32 {
             return 2;
         }
     };
+    if a.forget_consent || (a.mode == Mode::Drive && !a.fake) {
+        eprintln!("drive mode is Windows-only for now on these clients");
+        return 2;
+    }
     if a.start_brain {
         eprintln!("--start-brain and --juno are Windows-only for now; start the brain yourself");
         return 2;

@@ -61,6 +61,17 @@ pub fn main() -> i32 {
             return 2;
         }
     };
+    if a.forget_consent {
+        let r = freefall_client_core::paths::config_dir().and_then(|d| freefall_client_core::consent::forget(&d));
+        if r.is_ok() {
+            eprintln!("drive-mode consent removed; the next drive run asks again");
+        }
+        return runner::exit_code(r);
+    }
+    // Drive moves the real mouse and keyboard: ask once, before anything starts.
+    if let Err(e) = runner::drive_consent(&a) {
+        return runner::exit_code(Err(e));
+    }
     let exe = std::env::current_exe().ok();
     let exe_dir = exe.as_deref().and_then(std::path::Path::parent);
     // --start-brain / --juno: the brain (and the relay) run until this returns.

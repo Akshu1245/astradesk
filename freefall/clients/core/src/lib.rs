@@ -8,6 +8,7 @@
 
 pub mod audio;
 pub mod backend;
+pub mod consent;
 pub mod desktop;
 pub mod fakes;
 pub mod gate;

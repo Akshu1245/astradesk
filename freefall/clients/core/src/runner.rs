@@ -44,6 +44,8 @@ pub struct Args {
     pub juno: bool,
     /// Arguments after `--`, passed to the brain that `--start-brain` starts.
     pub brain_args: Vec<String>,
+    /// Delete the saved drive-mode consent and exit.
+    pub forget_consent: bool,
 }
 
 /// The speech detector for `--listen`: Silero from `--silero`, or from
@@ -87,6 +89,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
         start_brain: false,
         juno: false,
         brain_args: Vec::new(),
+        forget_consent: false,
     };
     let (args, brain_args) = match args.iter().position(|x| x == "--") {
         Some(i) => (&args[..i], args[i + 1..].to_vec()),
@@ -107,6 +110,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
             "--quiet" => a.quiet = true,
             "--silero" => a.silero = Some(value()?),
             "--start-brain" => a.start_brain = true,
+            "--forget-consent" => a.forget_consent = true,
             "--juno" => {
                 a.juno = true;
                 a.start_brain = true;
@@ -115,17 +119,12 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
         }
     }
-    // TODO(drive): drive stays refused until (1) a consent flow exists and
-    // (2) the drive fixes from the #55 review have run on a real Windows
-    // desktop: held keys left out of the modifier guard and released on Esc
-    // twice, takeover, a cut-short SendInput and exit (plan::Held,
-    // Input::release_all, Client's Drop); takeover firing while a batch runs
-    // (Client::poll_user before every command); drive points and keys
-    // refused outside the target in Private mode (keys::require_on_target).
-    // All are built and tested with fakes; none has run on Windows yet.
-    if a.mode == Mode::Drive {
-        return Err("drive mode needs the app's consent flow, which this headless client does not have".into());
-    }
+    // Drive mode (patch 6) needs the one-time consent in the terminal; see
+    // [`drive_consent`], which the binaries call before any capture. The drive
+    // fixes from the #55 review (held keys outside the modifier guard and
+    // released on Esc twice, takeover mid-batch, a cut-short SendInput, drive
+    // points and keys refused outside the target in Private mode) are tested
+    // with fakes here and by `e2e_windows` on a real desktop.
     if a.text.as_ref().is_some_and(|text| text.trim().is_empty()) {
         return Err("--text needs a non-empty request".into());
     }
@@ -147,7 +146,20 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     Ok(a)
 }
 
-pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen] [--mode dry-run|background|guide] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--start-brain | --juno] [-- BRAIN ARGS]";
+pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen] [--mode dry-run|background|guide] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
+
+/// Before a real drive run: the one-time consent, asked in the terminal.
+/// Fake runs move nothing and need none. `--forget-consent` deletes it.
+pub fn drive_consent(a: &Args) -> Result<(), String> {
+    if a.mode != Mode::Drive || a.fake {
+        return Ok(());
+    }
+    use std::io::IsTerminal;
+    let dir = crate::paths::config_dir()?;
+    let stdin = std::io::stdin();
+    let interactive = stdin.is_terminal();
+    crate::consent::ensure(&dir, interactive, &mut stdin.lock(), &mut std::io::stderr())
+}
 
 /// The fake app instance `--private` binds to in fake runs.
 pub const FAKE_TARGET: TargetBinding = TargetBinding {
@@ -439,14 +451,17 @@ mod tests {
     }
 
     #[test]
-    fn dry_run_is_the_default_and_drive_is_refused() {
+    fn dry_run_is_the_default_and_drive_is_allowed_to_parse() {
         let a = parse_args(&s(&["--fake", "--text", "hi"])).unwrap();
         assert_eq!(
             (a.mode, a.fake, a.brain.as_str()),
             (Mode::DryRun, true, DEFAULT_BRAIN_URL)
         );
         assert!(parse_args(&s(&["--text", "  "])).is_err());
-        assert!(parse_args(&s(&["--mode", "drive"])).is_err());
+        assert_eq!(parse_args(&s(&["--mode", "drive"])).unwrap().mode, Mode::Drive);
+        assert!(parse_args(&s(&["--forget-consent"])).unwrap().forget_consent);
+        // A fake drive run moves nothing, so it needs no consent.
+        assert!(drive_consent(&parse_args(&s(&["--fake", "--mode", "drive"])).unwrap()).is_ok());
         assert!(parse_args(&s(&["--mode"])).is_err());
         assert!(parse_args(&s(&["--bogus"])).is_err());
         assert_eq!(
