@@ -4,7 +4,11 @@
   build-msi.ps1, which stages the files and passes the two variables below.
   Per-machine install into Program Files; bin\ goes on PATH.
 
-  Not built or installed on a real machine yet (see ../README.md).
+  Patch 7 adds a Start menu entry (a terminal with the client's usage) and the
+  Silero files in bin\ (staged by build-msi.ps1). Uninstall from Settings >
+  Apps removes everything here; the user's own settings, consent and logs in
+  %APPDATA%\Freefall and %LOCALAPPDATA%\Freefall, and the Freefall-relay
+  token in Credential Manager, stay until the user deletes them.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package
@@ -30,9 +34,24 @@
       <Environment Id="FreefallPath" Name="PATH" Value="[INSTALLFOLDER]bin" Permanent="no" Part="last" Action="set" System="yes" />
     </Component>
 
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="FreefallMenu" Name="Freefall" />
+    </StandardDirectory>
+
+    <Component Id="StartMenu" Directory="FreefallMenu" Guid="6DD23614-4BB3-4B13-86FB-B7433F688DB5">
+      <Shortcut Id="FreefallTerminal" Name="Freefall terminal"
+                Description="A terminal that shows how to run freefall-windows"
+                Target="[System64Folder]cmd.exe"
+                Arguments='/k ""[INSTALLFOLDER]bin\freefall-windows.exe" --help"'
+                WorkingDirectory="INSTALLFOLDER" />
+      <RemoveFolder Id="RemoveFreefallMenu" On="uninstall" />
+      <RegistryValue Root="HKLM" Key="Software\Freefall" Name="StartMenu" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
     <Feature Id="Main" Title="Freefall" Level="1">
       <ComponentGroupRef Id="Staged" />
       <ComponentRef Id="PathEntry" />
+      <ComponentRef Id="StartMenu" />
     </Feature>
   </Package>
 </Wix>

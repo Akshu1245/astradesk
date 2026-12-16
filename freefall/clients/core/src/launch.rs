@@ -119,6 +119,11 @@ impl BrainChild {
     pub fn id(&self) -> u32 {
         self.child.id()
     }
+
+    /// The brain's exit status if it has stopped.
+    pub fn exited(&mut self) -> Option<std::process::ExitStatus> {
+        self.child.try_wait().ok().flatten()
+    }
 }
 
 impl Drop for BrainChild {
@@ -175,6 +180,17 @@ pub fn start(cmd: &BrainCommand, ready_within: Duration) -> Result<BrainChild, S
 pub struct Started {
     _brain: Option<BrainChild>,
     _relay: Option<crate::relay::RelayGuard>,
+}
+
+impl Started {
+    /// A run's error, with a plain note when the brain this run started has
+    /// stopped (the usual reason a session drops).
+    pub fn explain(&mut self, result: Result<(), String>) -> Result<(), String> {
+        match (result, self._brain.as_mut().and_then(BrainChild::exited)) {
+            (Err(e), Some(status)) => Err(format!("{e}\nthe brain stopped ({status}); its messages are above")),
+            (r, _) => r,
+        }
+    }
 }
 
 /// Start the relay (for `--juno`) and the brain (for `--start-brain`).

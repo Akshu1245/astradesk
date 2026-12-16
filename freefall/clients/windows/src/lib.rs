@@ -53,6 +53,7 @@ pub fn disclosure(a: &Args) -> String {
 /// The binary: `--fake` runs the fake backends on any OS; otherwise the real
 /// Windows backends (Windows only).
 pub fn main() -> i32 {
+    freefall_client_core::crash::install(CLIENT_NAME);
     let args: Vec<String> = std::env::args().skip(1).collect();
     let a = match runner::parse_args(&args) {
         Ok(a) => a,
@@ -75,7 +76,7 @@ pub fn main() -> i32 {
     let exe = std::env::current_exe().ok();
     let exe_dir = exe.as_deref().and_then(std::path::Path::parent);
     // --start-brain / --juno: the brain (and the relay) run until this returns.
-    let _started = match freefall_client_core::launch::start_for(&a, exe_dir, relay_token, |l| eprintln!("{l}")) {
+    let mut started = match freefall_client_core::launch::start_for(&a, exe_dir, relay_token, |l| eprintln!("{l}")) {
         Ok(s) => s,
         Err(e) => return runner::exit_code(Err(e)),
     };
@@ -87,7 +88,7 @@ pub fn main() -> i32 {
         eprintln!("{}", disclosure(&a));
         real(&a, print)
     };
-    runner::exit_code(result)
+    runner::exit_code(started.explain(result))
 }
 
 #[cfg(windows)]

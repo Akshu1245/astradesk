@@ -9,6 +9,7 @@
 pub mod audio;
 pub mod backend;
 pub mod consent;
+pub mod crash;
 pub mod desktop;
 pub mod fakes;
 pub mod gate;

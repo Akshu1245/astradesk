@@ -3,7 +3,9 @@
   Build the Freefall MSI for Windows x64: the client and the bundled brain.
 
 .DESCRIPTION
-  1. cargo build --locked --release of freefall-windows.
+  1. cargo build --locked --release of freefall-windows. With -SileroModel
+     (patch 7) it is built with Silero voice detection, and sherpa-onnx's DLLs
+     and silero_vad.onnx (checked against its SHA-256) go into bin\.
   2. A standalone CPython (python-build-standalone "install_only" archive for
      x86_64-pc-windows-msvc), checked against the SHA-256 you pass.
   3. The brain installed into it from this checkout with its exactly pinned
@@ -11,7 +13,7 @@
   4. WiX Toolset 5 (pinned) builds out\Freefall-<version>-x64.msi.
 
   It builds a file. It does not sign, upload or publish anything.
-  Not run on a real machine yet (see ..\README.md).
+  Patch 7: first run on a real machine is the laptop test in the batch prompt.
 
 .EXAMPLE
   pwsh clients/windows/packaging/build-msi.ps1 -PythonUrl <archive URL> -PythonSha256 <hex>
@@ -19,17 +21,27 @@
 param(
   [Parameter(Mandatory = $true)] [string] $PythonUrl,
   [Parameter(Mandatory = $true)] [ValidatePattern('^[0-9a-fA-F]{64}$')] [string] $PythonSha256,
-  [string] $Version = "0.2.0",
+  [string] $Version = "0.2.1",
+  [string] $SileroModel = "",
   [string] $WixVersion = "5.0.2"
 )
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
+# silero_vad.onnx from k2-fsa/sherpa-onnx's asr-models release (MIT), 643,854 bytes.
+$SileroSha256 = "9E2449E1087496D8D4CABA907F23E0BD3F78D91FA552479BB9C23AC09CBB1FD6"
+$WithSilero = [bool]$SileroModel
+if ($WithSilero) {
+  $Got = (Get-FileHash -Algorithm SHA256 -LiteralPath $SileroModel).Hash
+  if ($Got -ne $SileroSha256) { throw "silero_vad.onnx SHA-256 is $Got, expected $SileroSha256" }
+}
+
 $Here = $PSScriptRoot
 $Root = (Resolve-Path -LiteralPath (Join-Path $Here "..\..\..")).Path
 $Out = Join-Path $Here "out"
 $Stage = Join-Path $Out "stage"
+$Target = Join-Path $Out "target"
 
 if (Test-Path -LiteralPath $Stage) { Remove-Item -LiteralPath $Stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path (Join-Path $Stage "bin"), (Join-Path $Stage "brain") | Out-Null
@@ -41,12 +53,25 @@ $CargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME ".c
 $PreviousRustFlags = $env:RUSTFLAGS
 try {
   $env:RUSTFLAGS = "--remap-path-prefix=$Root=freefall --remap-path-prefix=$CargoHome=cargo"
-  cargo build --locked --release --manifest-path (Join-Path $Root "clients\Cargo.toml") -p freefall-windows --bin freefall-windows
+  # Our own target folder, so a CARGO_TARGET_DIR set in the shell can't send
+  # the build elsewhere, and sherpa-onnx's DLLs are found below.
+  $Features = if ($WithSilero) { @("--features", "silero") } else { @() }
+  cargo build --locked --release --manifest-path (Join-Path $Root "clients\Cargo.toml") --target-dir $Target -p freefall-windows --bin freefall-windows @Features
   if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
 } finally {
   $env:RUSTFLAGS = $PreviousRustFlags
 }
-Copy-Item -LiteralPath (Join-Path $Root "clients\target\release\freefall-windows.exe") -Destination (Join-Path $Stage "bin")
+$Bin = Join-Path $Stage "bin"
+Copy-Item -LiteralPath (Join-Path $Target "release\freefall-windows.exe") -Destination $Bin
+if ($WithSilero) {
+  # The client loads sherpa-onnx-c-api.dll, which loads onnxruntime.dll: all
+  # of the prebuilt package's DLLs go beside the exe, and the model too
+  # (the client looks for silero_vad.onnx in its own folder).
+  $Dlls = @(Get-ChildItem -Path (Join-Path $Target "sherpa-onnx-prebuilt\*\lib\*.dll"))
+  if ($Dlls.Count -lt 2) { throw "sherpa-onnx's DLLs were not found under $Target\sherpa-onnx-prebuilt" }
+  $Dlls | Copy-Item -Destination $Bin
+  Copy-Item -LiteralPath $SileroModel -Destination (Join-Path $Bin "silero_vad.onnx")
+}
 
 Write-Host "2/4 standalone Python, checked"
 $Archive = Join-Path $Out "python.tar.gz"
@@ -93,7 +118,7 @@ Copy-Item -LiteralPath (Join-Path $Root "LICENSE") -Destination (Join-Path $Stag
 $Needles = @($Root, $Stage) | ForEach-Object { $_; $_.Replace('\', '/') } | Select-Object -Unique
 $CargoNeedles = @($CargoHome) | ForEach-Object { $_; $_.Replace('\', '/') } | Select-Object -Unique
 $SitePackages = Join-Path $PyDir "Lib\site-packages"
-$Own = @(Get-ChildItem -LiteralPath (Join-Path $Stage "bin") -Recurse -File) +
+$Own = @(Get-Item -LiteralPath (Join-Path $Stage "bin\freefall-windows.exe")) +
   @(Get-ChildItem -LiteralPath $SitePackages -Directory | Where-Object { $_.Name -eq "freefall" -or $_.Name -like "freefall-*.dist-info" } |
     Get-ChildItem -Recurse -File) +
   @(Get-Item -LiteralPath (Join-Path $Stage "freefall-brain.cmd"))
