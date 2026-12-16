@@ -14,15 +14,15 @@ Palu Opensky'l osutada videokõne vaigistusnupule või laadida alla rõngastega 
 
 ## Allalaadimine
 
-macOS / Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/SHA256SUMS)
+macOS / Linux · [Opensky 0.6.2](https://github.com/saadkamal/opensky/releases/tag/v0.6.2) · [SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/SHA256SUMS)
 
-Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Linux / Omarchy](../linux.md)
+Windows · [Opensky 0.6.3](https://github.com/saadkamal/opensky/releases/tag/v0.6.3) · [SHA-256](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/SHA256SUMS) · [Linux / Omarchy](../linux.md)
 
 | Süsteem | Allalaadimine | Paigaldamine |
 | --- | --- | --- |
-| macOS · Apple Silicon | [**DMG**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | Macis ava DMG-fail ja lohista Opensky kausta **Applications**. |
-| Windows · x64 | [**Setup.exe**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/anilkumara9/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | Windowsis käivita `Setup.exe`. ZIP-faili puhul paki kogu kaust lahti ja ava `Opensky.exe`. |
-| Linux · x64 | [AppImage](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [**tar.gz**](https://github.com/anilkumara9/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | **AppImage** · `chmod +x AstraDesk-0.6.2-linux-x64.AppImage` → `./AstraDesk-0.6.2-linux-x64.AppImage` · **tar.gz** · Linuxis paigalda vajalikud tööriistad, paki arhiiv lahti ja käivita `./opensky`. |
+| macOS · Apple Silicon | [**DMG**](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.dmg) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-mac-arm64.zip) | Macis ava DMG-fail ja lohista Opensky kausta **Applications**. |
+| Windows · x64 | [**Setup.exe**](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64-Setup.exe) · [ZIP](https://github.com/Akshu1245/astradesk/releases/download/v0.6.3/AstraDesk-0.6.3-win-x64.zip) | Windowsis käivita `Setup.exe`. ZIP-faili puhul paki kogu kaust lahti ja ava `Opensky.exe`. |
+| Linux · x64 | [AppImage](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.AppImage) · [**tar.gz**](https://github.com/Akshu1245/astradesk/releases/download/v0.6.2/AstraDesk-0.6.2-linux-x64.tar.gz) | **AppImage** · `chmod +x AstraDesk-0.6.2-linux-x64.AppImage` → `./AstraDesk-0.6.2-linux-x64.AppImage` · **tar.gz** · Linuxis paigalda vajalikud tööriistad, paki arhiiv lahti ja käivita `./opensky`. |
 
 Maci ja Windowsi failid on digiallkirjastatud. Apple on Maci rakenduse ja kettatõmmise kontrollinud ja kinnitanud. X11 vajab tööriista `xdotool`. Hyprlandi tugi on katseline ja korraga saab kasutada üht ekraani. [Omarchy / Hyprland](../linux.md)
 
@@ -36,13 +36,13 @@ Macis vali **Settings → Permissions → Microphone → Allow**. Kui oled loa j
 
 Demos leiab Opensky JB Hi-Fi poest roosa Instax Mini 13 kaamera, avab arvustuse ja lisab kaamera soovi korral ostukorvi. Salvestus tehti Linuxis ChatGPT ja GPT-6.3 Astra režiimiga Fast. Tegelik katse kestis 73 sekundit. 33-sekundilisest klipist lõigati pausid välja ning lisati sünteetiline jutustus ja muusika.
 
-[![Vaata subtiitritega](../demo/shopping-preview.jpg)](https://anilkumara9.github.io/astradesk/#demo)
+[![Vaata subtiitritega](../demo/shopping-preview.jpg)](https://Akshu1245.github.io/astradesk/#demo)
 
-[**Vaata subtiitritega · 33 s**](https://anilkumara9.github.io/astradesk/#demo) · [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
+[**Vaata subtiitritega · 33 s**](https://Akshu1245.github.io/astradesk/#demo) · [MP4](https://saadkamal.github.io/opensky/demo/shopping.mp4)
 
-[![2048 → LibreOffice → Excalidraw → ESA/Webb · 3:40](../demo/stargazing-preview.jpg)](https://anilkumara9.github.io/astradesk/#stargazing)
+[![2048 → LibreOffice → Excalidraw → ESA/Webb · 3:40](../demo/stargazing-preview.jpg)](https://Akshu1245.github.io/astradesk/#stargazing)
 
-[**2048 → LibreOffice → Excalidraw → ESA/Webb · 3:40**](https://anilkumara9.github.io/astradesk/#stargazing)
+[**2048 → LibreOffice → Excalidraw → ESA/Webb · 3:40**](https://Akshu1245.github.io/astradesk/#stargazing)
 
 <a id="start"></a>
 

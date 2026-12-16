@@ -10,7 +10,7 @@ const { endpoint } = require("../app/local-services");
 const root = path.join(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
 
-test("package identity is AstraDesk, home is anilkumara9/astradesk", () => {
+test("package identity is AstraDesk, home is Akshu1245/astradesk", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.name, "astradesk");
   assert.equal(pkg.productName, "AstraDesk");
@@ -22,11 +22,11 @@ test("package identity is AstraDesk, home is anilkumara9/astradesk", () => {
   assert.deepEqual(pkg.build.publish.publisherName, ["AstraDesk"]);
   assert.equal(
     pkg.repository.url,
-    "git+https://github.com/anilkumara9/astradesk.git",
+    "git+https://github.com/Akshu1245/astradesk.git",
   );
   assert.equal(
     pkg.build.publish.url,
-    "https://github.com/anilkumara9/astradesk/releases/latest/download/",
+    "https://github.com/Akshu1245/astradesk/releases/latest/download/",
   );
 });
 
@@ -51,7 +51,7 @@ test("README credits upstream OpenSky and names the rename", () => {
 });
 
 test("updates point at the new home, not upstream", () => {
-  assert.match(read("app/updates.js"), /anilkumara9\/astradesk/);
+  assert.match(read("app/updates.js"), /Akshu1245\/astradesk/);
   assert.doesNotMatch(read("app/updates.js"), /saadkamal/);
 });
 

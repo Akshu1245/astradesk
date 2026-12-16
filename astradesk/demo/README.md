@@ -1,8 +1,8 @@
 # Hands full?
 
-[![A pizza recipe open beside the AstraDesk voice bar](../docs/demo/poster.jpg)](https://anilkumara9.github.io/astradesk/demo/astradesk.mp4)
+[![A pizza recipe open beside the AstraDesk voice bar](../docs/demo/poster.jpg)](https://Akshu1245.github.io/astradesk/demo/astradesk.mp4)
 
-**[Watch the 30-second film](https://anilkumara9.github.io/astradesk/demo/astradesk.mp4)** · [Gemini 4 Live at 1×](https://anilkumara9.github.io/astradesk/demo/replay.mp4) · [Local at 1×](https://anilkumara9.github.io/astradesk/demo/local.mp4)
+**[Watch the 30-second film](https://Akshu1245.github.io/astradesk/demo/astradesk.mp4)** · [Gemini 4 Live at 1×](https://Akshu1245.github.io/astradesk/demo/replay.mp4) · [Local at 1×](https://Akshu1245.github.io/astradesk/demo/local.mp4)
 
 Your hands are covered in flour. The recipe is a scroll away. How much mozzarella do you need? I wanted to see if I could get an answer and start the oven timer without touching the keyboard.
 

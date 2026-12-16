@@ -1,11 +1,11 @@
 # AstraDesk rebuild — what changed and how it was verified
 
-**Current state (16 Dec 2026):** AstraDesk 0.6.3, local head is the GlassyUI glass round commit below. Robot-head character (square, `robot-heads` vendored, MIT), pill-only bar (conversation lives in the Listening pill only, nothing below it), Skydive-style orb + pill + black agent cursor, live stream, provider fallback, privacy mode, macros, dual-theme OCR, history + cost cap. **283 tests pass, 0 fail.** Install: `npm install` (`node_modules/` is not in the repo) then `npm start`; build: `npm run pack`. No Skydive parity claimed — see the honest comparison below. Home: https://github.com/anilkumara9/astradesk
+**Current state (16 Dec 2026):** AstraDesk 0.6.3, local head is the Akshu1245 home-pointing commit below. Robot-head character (square, `robot-heads` vendored, MIT), pill-only bar (conversation lives in the Listening pill only, nothing below it), Skydive-style orb + pill + black agent cursor, live stream, provider fallback, privacy mode, macros, dual-theme OCR, history + cost cap. **283 tests pass, 0 fail.** Install: `npm install` (`node_modules/` is not in the repo) then `npm start`; build: `npm run pack`. No Skydive parity claimed — see the honest comparison below. Home: https://github.com/Akshu1245/astradesk
 
 Source: OpenSky v0.6.3 (MIT, saadkamal/opensky), cloned at `source/` (HEAD `4bed6b4`).
 Rebuilt tree: `rebuilt/` — same files plus the changes below. Earlier commits
 `733d381` and `070a121` were pushed to anilkumara9/opensky; the full history
-now lives at https://github.com/anilkumara9/astradesk. All paths below are
+now lives at https://github.com/Akshu1245/astradesk. All paths below are
 relative to `rebuilt/` unless stated.
 
 ## Pill-only bar (latest, commit `690a41e`)

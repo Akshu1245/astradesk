@@ -1,4 +1,4 @@
-const repository = "anilkumara9/astradesk";
+const repository = "Akshu1245/astradesk";
 const github = "https://github.com/" + repository + "/releases";
 const catalog =
   "https://api.github.com/repos/" + repository + "/releases?per_page=30";
