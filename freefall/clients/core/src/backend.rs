@@ -14,6 +14,12 @@ pub struct Frame {
     /// The process the pixels came from: Some(binding) for a Private-mode
     /// frame built only from that process's windows, None for full screen.
     pub owner: Option<TargetBinding>,
+    /// What changed since the last frame this backend returned, in frame
+    /// pixels: None when the backend does not track changes (the frame is
+    /// always sent), `Some([])` when nothing changed (the JPEG is the last
+    /// one again; the session sends it only as a heartbeat), else
+    /// `Some([x, y, w, h])`. Sent to the brain as `changed_rect`.
+    pub changed: Option<Vec<i64>>,
 }
 
 pub trait Capture {
@@ -26,6 +32,12 @@ pub trait Capture {
     /// Windows: Windows.Graphics.Capture (per window in Private mode).
     /// Linux: X11 per-window capture, or the ScreenCast portal on Wayland.
     fn grab(&mut self, display: u32, plan: &CapturePlan) -> Result<Frame, String>;
+    /// True when `grab` is cheap on an idle screen and fills `Frame.changed`:
+    /// the runner then looks up to four times a second and the session sends
+    /// only changed frames, plus a heartbeat. Otherwise one frame a second.
+    fn tracks_changes(&self) -> bool {
+        false
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -174,6 +174,156 @@ pub fn to_bgr24(src: &Bgra) -> (u32, Vec<u8>) {
     (stride as u32, out)
 }
 
+/// Frames are scaled so their longest edge is at most this, like the macOS
+/// client's frames (`CaptureOptions.maxEdge`): fewer pixels to read back,
+/// encode and upload, and fewer image tokens for the model.
+pub const MAX_EDGE: u32 = 1280;
+
+/// A read-only view of mapped texture rows: packed 8-bit BGRA pixels,
+/// `pitch` bytes from one row start to the next (the last row may be short).
+#[derive(Clone, Copy)]
+pub struct Rows<'a> {
+    pub data: &'a [u8],
+    pub width: u32,
+    pub height: u32,
+    pub pitch: usize,
+}
+
+impl<'a> Rows<'a> {
+    pub fn new(data: &'a [u8], width: u32, height: u32, pitch: usize) -> Result<Rows<'a>, String> {
+        let row = width as usize * 4;
+        if width == 0 || height == 0 || pitch < row || data.len() < pitch * (height as usize - 1) + row {
+            return Err("capture: short texture readback".into());
+        }
+        Ok(Rows {
+            data,
+            width,
+            height,
+            pitch,
+        })
+    }
+}
+
+/// 24-bit BGR rows, each `stride` bytes (padded to 4), as WIC takes them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Bgr24 {
+    pub width: u32,
+    pub height: u32,
+    pub stride: u32,
+    pub data: Vec<u8>,
+}
+
+/// The pixel rect `[x, y, w, h]` of `region` (global pixels) inside a
+/// `w` x `h` source whose top-left is at global `origin`. Same rounding as
+/// Freefall's `crop` (floor the start, ceil the end, clamp to the source).
+pub fn crop_rect(origin: [f64; 2], region: [f64; 4], w: u32, h: u32) -> Option<[u32; 4]> {
+    let r = [region[0] - origin[0], region[1] - origin[1], region[2], region[3]];
+    let x0 = r[0].floor().max(0.0) as i64;
+    let y0 = r[1].floor().max(0.0) as i64;
+    let x1 = ((r[0] + r[2]).ceil() as i64).min(w as i64);
+    let y1 = ((r[1] + r[3]).ceil() as i64).min(h as i64);
+    (x1 > x0 && y1 > y0).then_some([x0 as u32, y0 as u32, (x1 - x0) as u32, (y1 - y0) as u32])
+}
+
+/// The output width that keeps the longest edge of a `w` x `h` image at
+/// most `max_edge` (never wider than `w`).
+pub fn fit_width(w: u32, h: u32, max_edge: u32) -> u32 {
+    if w.max(h) <= max_edge {
+        return w;
+    }
+    if w >= h {
+        max_edge
+    } else {
+        ((w as u64 * max_edge as u64) / h as u64).max(1) as u32
+    }
+}
+
+/// Crop `src` to `rect`, box-filter it down to at most `max_width` wide
+/// (keeping the aspect), and write BGR24 rows, in one pass over the source.
+/// `threads` splits the output rows into bands (1 = this thread only).
+///
+/// Byte-identical to Freefall's `to_bgr24(&downscale(crop(from_rows(..)), max_width))`.
+pub fn shrink_bgr24(src: Rows, rect: [u32; 4], max_width: u32, threads: usize) -> Result<Bgr24, String> {
+    let [cx, cy, cw, ch] = rect;
+    if cw == 0 || ch == 0 || cx + cw > src.width || cy + ch > src.height {
+        return Err("capture: region outside the display".into());
+    }
+    let (w, h) = if cw <= max_width {
+        (cw, ch)
+    } else {
+        let w = max_width.max(1);
+        (w, ((ch as u64 * w as u64) / cw as u64).max(1) as u32)
+    };
+    let stride = (w as usize * 3).div_ceil(4) * 4;
+    let mut data = vec![0u8; stride * h as usize];
+    // Source columns of each output column (identical to Freefall's spans).
+    let spans: Vec<(u32, u32)> = (0..w as u64)
+        .map(|x| {
+            let x0 = x * cw as u64 / w as u64;
+            let x1 = ((x + 1) * cw as u64 / w as u64).max(x0 + 1);
+            (x0 as u32, x1 as u32)
+        })
+        .collect();
+    let threads = threads.clamp(1, h as usize);
+    let band = (h as usize).div_ceil(threads);
+    let job = |first: usize, out: &mut [u8]| {
+        let mut colsum = vec![0u32; cw as usize * 3];
+        for (i, dst) in out.chunks_exact_mut(stride).enumerate() {
+            let y = (first + i) as u64;
+            if w == cw {
+                // No scaling: copy the three colour bytes of each pixel.
+                let s = (cy as usize + y as usize) * src.pitch + cx as usize * 4;
+                let row = &src.data[s..s + cw as usize * 4];
+                for (d, p) in dst[..w as usize * 3].chunks_exact_mut(3).zip(row.chunks_exact(4)) {
+                    d.copy_from_slice(&p[..3]);
+                }
+                continue;
+            }
+            let y0 = y * ch as u64 / h as u64;
+            let y1 = ((y + 1) * ch as u64 / h as u64).max(y0 + 1);
+            colsum.iter_mut().for_each(|v| *v = 0);
+            for sy in y0..y1 {
+                let s = (cy as usize + sy as usize) * src.pitch + cx as usize * 4;
+                let row = &src.data[s..s + cw as usize * 4];
+                for (acc, p) in colsum.chunks_exact_mut(3).zip(row.chunks_exact(4)) {
+                    acc[0] += p[0] as u32;
+                    acc[1] += p[1] as u32;
+                    acc[2] += p[2] as u32;
+                }
+            }
+            let rows = (y1 - y0) as u32;
+            for (d, &(x0, x1)) in dst[..w as usize * 3].chunks_exact_mut(3).zip(&spans) {
+                let mut a = [0u32; 3];
+                for c in colsum[x0 as usize * 3..x1 as usize * 3].chunks_exact(3) {
+                    a[0] += c[0];
+                    a[1] += c[1];
+                    a[2] += c[2];
+                }
+                let n = rows * (x1 - x0);
+                d[0] = (a[0] / n) as u8;
+                d[1] = (a[1] / n) as u8;
+                d[2] = (a[2] / n) as u8;
+            }
+        }
+    };
+    if threads == 1 {
+        job(0, &mut data);
+    } else {
+        std::thread::scope(|s| {
+            for (k, out) in data.chunks_mut(band * stride).enumerate() {
+                let job = &job;
+                s.spawn(move || job(k * band, out));
+            }
+        });
+    }
+    Ok(Bgr24 {
+        width: w,
+        height: h,
+        stride: stride as u32,
+        data,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -327,6 +477,10 @@ mod tests {
             self.0
         }
 
+        fn below(&mut self, n: u64) -> u64 {
+            self.next() % n.max(1)
+        }
+
         /// A whole number in [-span, span] plus a fraction. Region and
         /// origins share these fractions, so global-to-window positions land
         /// just below or above whole columns as often as they do on screen.
@@ -390,5 +544,64 @@ mod tests {
         assert_eq!(stride, 12);
         assert_eq!(&buf[..9], &[1, 2, 3, 1, 2, 3, 1, 2, 3]);
         assert_eq!(buf.len(), 24);
+    }
+
+    /// The original path: copy rows, crop, downscale, convert.
+    fn original(data: &[u8], w: u32, h: u32, pitch: usize, origin: [f64; 2], region: [f64; 4], max_w: u32) -> Bgr24 {
+        let img = Bgra::from_rows(w, h, pitch, data).unwrap();
+        let img = downscale(crop(&img, origin, region).unwrap(), max_w);
+        let (stride, data) = to_bgr24(&img);
+        Bgr24 {
+            width: img.width,
+            height: img.height,
+            stride,
+            data,
+        }
+    }
+
+    #[test]
+    fn one_pass_shrink_is_byte_identical_to_the_original_path() {
+        let mut rng = Rng(7);
+        for case in 0..300 {
+            let w = 1 + rng.below(300) as u32;
+            let h = 1 + rng.below(200) as u32;
+            let pitch = w as usize * 4 + (rng.below(3) * 16) as usize;
+            let data: Vec<u8> = (0..pitch * h as usize).map(|_| rng.next() as u8).collect();
+            let origin = [rng.below(50) as f64 - 25.0, rng.below(50) as f64 - 25.0];
+            let frac = if case % 3 == 0 { 0.37 } else { 0.0 };
+            let region = [
+                origin[0] + rng.below(w as u64) as f64 + frac,
+                origin[1] + rng.below(h as u64) as f64,
+                1.0 + rng.below(w as u64) as f64,
+                1.0 + rng.below(h as u64) as f64,
+            ];
+            let Some(rect) = crop_rect(origin, region, w, h) else { continue };
+            let max_w = 1 + rng.below(320) as u32;
+            let want = original(&data, w, h, pitch, origin, region, max_w);
+            let rows = Rows::new(&data, w, h, pitch).unwrap();
+            for threads in [1, 3] {
+                assert_eq!(shrink_bgr24(rows, rect, max_w, threads).unwrap(), want, "case {case}");
+            }
+        }
+    }
+
+    #[test]
+    fn one_pass_shrink_is_identical_at_screen_sizes() {
+        let mut rng = Rng(99);
+        for (w, h) in [(1920u32, 1080u32), (3840, 2160)] {
+            let pitch = w as usize * 4 + 64;
+            let data: Vec<u8> = (0..pitch * h as usize).map(|_| rng.next() as u8).collect();
+            let region = [0.0, 0.0, w as f64, h as f64];
+            let want = original(&data, w, h, pitch, [0.0, 0.0], region, 1920);
+            let rows = Rows::new(&data, w, h, pitch).unwrap();
+            assert_eq!(shrink_bgr24(rows, [0, 0, w, h], 1920, 4).unwrap(), want);
+        }
+    }
+
+    #[test]
+    fn fit_width_keeps_the_longest_edge() {
+        assert_eq!(fit_width(3840, 2160, MAX_EDGE), 1280);
+        assert_eq!(fit_width(1080, 1920, MAX_EDGE), 720);
+        assert_eq!(fit_width(1024, 768, MAX_EDGE), 1024);
     }
 }

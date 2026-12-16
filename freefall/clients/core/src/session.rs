@@ -52,6 +52,10 @@ pub type UserMonitor = Box<dyn FnMut() -> Vec<UserEvent>>;
 const KEEP_FRAMES: usize = 16;
 const KEEP_TABLES: usize = 8;
 
+/// With a change-tracking capture backend, an unchanged screen is still sent
+/// this often (seconds), like the macOS client's heartbeat.
+pub const HEARTBEAT_S: f64 = 1.0;
+
 pub struct Client<T: Transport> {
     pub cfg: ClientConfig,
     t: T,
@@ -65,6 +69,8 @@ pub struct Client<T: Transport> {
     tables: VecDeque<(String, Vec<AxElement>)>,
     last_table: Option<(Vec<AxElement>, [u32; 2])>,
     table_serial: u32,
+    /// When the last frame was sent (session clock), for the heartbeat.
+    last_frame_at: Option<f64>,
     arbiter: InputArbiter,
     /// Commands not finished yet, the running one first.
     queue: VecDeque<WireCommand>,
@@ -100,6 +106,7 @@ impl<T: Transport> Client<T> {
             tables: VecDeque::new(),
             last_table: None,
             table_serial: 0,
+            last_frame_at: None,
             arbiter: InputArbiter::new(),
             queue: VecDeque::new(),
             wake: None,
@@ -182,6 +189,17 @@ impl<T: Transport> Client<T> {
         self.send(ev::INPUT_TEXT_APPEND, &json!({ "text": text }))
     }
 
+    /// How often the runner should call `capture_once`: four times a second
+    /// when the capture backend tracks changes (an idle look costs almost
+    /// nothing and only changed frames are sent), else once a second.
+    pub fn frame_interval(&self) -> Duration {
+        if self.b.capture.tracks_changes() {
+            Duration::from_millis(250)
+        } else {
+            Duration::from_secs(1)
+        }
+    }
+
     /// Capture and send one frame if the scope allows it, then the target's
     /// element table (Private mode). Returns whether a frame was sent.
     pub fn capture_once(&mut self) -> Result<bool, String> {
@@ -207,6 +225,13 @@ impl<T: Transport> Client<T> {
                 .push(format!("capture stopped: {}", self.guard.tripped().unwrap_or("guard")));
             return Ok(false);
         }
+        // A backend that tracks changes reports an idle screen as `Some([])`:
+        // that frame goes out only as the heartbeat, at most once a second.
+        let idle = frame.changed.as_ref().is_some_and(|r| r.is_empty());
+        if idle && self.last_frame_at.is_some_and(|t| self.now() - t < HEARTBEAT_S) {
+            return Ok(false);
+        }
+        self.last_frame_at = Some(self.now());
         self.seq += 1;
         let seq = self.seq;
         let size = [frame.width, frame.height];
@@ -219,7 +244,7 @@ impl<T: Transport> Client<T> {
             height: frame.height,
             display,
             scale: frame.width as f64 / plan.region[2],
-            changed_rect: None,
+            changed_rect: frame.changed.clone(),
             region: private.then_some(plan.region),
             windows: plan.windows,
             captured: Some(captured),

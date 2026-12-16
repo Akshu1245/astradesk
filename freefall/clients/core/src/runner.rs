@@ -257,7 +257,7 @@ fn wait_for_task<T: Transport>(
         if now >= budget {
             break;
         }
-        if now.saturating_sub(last_frame) >= Duration::from_secs(1) {
+        if now.saturating_sub(last_frame) >= c.frame_interval() {
             c.capture_once()?;
             last_frame = elapsed();
         }

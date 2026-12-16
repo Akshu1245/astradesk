@@ -3,7 +3,7 @@
 //! keyboard, so the whole client is testable on a Mac.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
 use crate::backend::{Accessibility, AxAction, Backends, Capture, Frame, Input};
@@ -21,6 +21,10 @@ pub struct FakeCapture {
     /// The owner the next frames report (Private mode). None = full screen.
     pub owner: Option<TargetBinding>,
     pub grabs: Rc<RefCell<u32>>,
+    /// Scripted change tracking: when set, the capture tracks changes and
+    /// each grab reports the next entry as `Frame.changed` (`Some([])` once
+    /// the script runs out: an idle screen).
+    pub changes: Rc<RefCell<Option<VecDeque<Vec<i64>>>>>,
 }
 
 impl FakeCapture {
@@ -36,6 +40,7 @@ impl FakeCapture {
             windows: Vec::new(),
             owner: None,
             grabs: Rc::new(RefCell::new(0)),
+            changes: Rc::new(RefCell::new(None)),
         }
     }
 }
@@ -71,7 +76,15 @@ impl Capture for FakeCapture {
             width: FIXTURE_SIZE[0],
             height: FIXTURE_SIZE[1],
             owner,
+            changed: self
+                .changes
+                .borrow_mut()
+                .as_mut()
+                .map(|q| q.pop_front().unwrap_or_default()),
         })
+    }
+    fn tracks_changes(&self) -> bool {
+        self.changes.borrow().is_some()
     }
 }
 
@@ -177,6 +190,7 @@ impl ProcessProbe for FakeProbe {
 /// Handles to inspect the fakes after they are boxed into `Backends`.
 pub struct FakeHandles {
     pub grabs: Rc<RefCell<u32>>,
+    pub changes: Rc<RefCell<Option<VecDeque<Vec<i64>>>>>,
     pub tree: Rc<RefCell<Vec<AxNode>>>,
     pub acted: Rc<RefCell<Vec<(String, AxAction)>>>,
     pub ax_reads: Rc<RefCell<Vec<TargetBinding>>>,
@@ -205,6 +219,7 @@ pub fn backends(target: Option<TargetBinding>) -> (Backends, FakeHandles) {
     let input = FakeInput::default();
     let handles = FakeHandles {
         grabs: capture.grabs.clone(),
+        changes: capture.changes.clone(),
         tree: ax.tree.clone(),
         acted: ax.acted.clone(),
         ax_reads: ax.reads.clone(),
