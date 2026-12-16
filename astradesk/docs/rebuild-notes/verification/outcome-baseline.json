@@ -1,0 +1,162 @@
+{
+  "caveat": "This is a local proxy benchmark, NOT OSWorld 2.1. Full OSWorld 2.1 needs a dedicated Ubuntu VM plus provider keys and cannot run on this headless Linux VM. These 12 tasks run in the live Electron app under Xvfb instead, timed around the real IPC/dispatch path with no mocks, so the numbers measure this app on this machine only and are not OSWorld scores.",
+  "generatedAt": "2026-12-16T16:07:23.211Z",
+  "gitHead": "f4ed12f",
+  "platform": "linux 6.18.44-fc-v2641",
+  "electronVersion": "45.7.0",
+  "tasks": [
+    {
+      "id": 1,
+      "name": "open calculator",
+      "mechanism": "runPlan \"open calculator\" via sky.invoke IPC",
+      "ok": true,
+      "ms": 337,
+      "failureMode": null,
+      "detail": "calculator launch dispatched",
+      "dispatchOk": true,
+      "realOk": true,
+      "realDetail": "calculator processes 1, new X windows 1"
+    },
+    {
+      "id": 2,
+      "name": "type text into a field",
+      "mechanism": "runPlan \"type Benchmark hello\" via sky.invoke IPC, bar hidden during dispatch (the app pauses input while its own bar is focused)",
+      "ok": true,
+      "ms": 189,
+      "failureMode": null,
+      "detail": "desktop type dispatch via runPlan",
+      "dispatchOk": true,
+      "realOk": true,
+      "realDetail": "focused text box holds \"Benchmark hello\""
+    },
+    {
+      "id": 3,
+      "name": "label a visible UI element",
+      "mechanism": "runPlan \"label BaselineLabel\" via sky.invoke IPC, verified on the overlay",
+      "ok": true,
+      "ms": 13,
+      "failureMode": null,
+      "detail": "label reached the overlay in 13 ms",
+      "dispatchOk": true,
+      "realOk": true,
+      "realDetail": "task's own check reads app state"
+    },
+    {
+      "id": 4,
+      "name": "scroll down",
+      "mechanism": "runPlan \"scroll down\" via sky.invoke IPC, bar hidden during dispatch (the app pauses input while its own bar is focused)",
+      "ok": true,
+      "ms": 240,
+      "failureMode": null,
+      "detail": "desktop scroll dispatch via runPlan",
+      "dispatchOk": true,
+      "realOk": true,
+      "realDetail": "target page scrollY 720"
+    },
+    {
+      "id": 5,
+      "name": "open settings",
+      "mechanism": "in-app settings panel via openSettings() in the bar",
+      "ok": true,
+      "ms": 30,
+      "failureMode": null,
+      "detail": "in-app settings panel, not the OS settings app",
+      "dispatchOk": true,
+      "realOk": true,
+      "realDetail": "task's own check reads app state"
+    },
+    {
+      "id": 6,
+      "name": "open browser (or app)",
+      "mechanism": "runPlan \"open browser\" via sky.invoke IPC",
+      "ok": false,
+      "ms": 27,
+      "failureMode": "dispatched without error, real effect missing: new X windows after open browser: 0",
+      "detail": "xdg-open spawned; no browser binary installed on this VM, window not verified",
+      "dispatchOk": true,
+      "realOk": false,
+      "realDetail": "new X windows after open browser: 0"
+    },
+    {
+      "id": 7,
+      "name": "click a labelled button",
+      "mechanism": "macro [label ClickTarget, click 500 400] via saveMacro/runMacro IPC, one batch so the label names the click target; bar hidden during dispatch",
+      "ok": true,
+      "ms": 392,
+      "failureMode": null,
+      "detail": "macro label+click dispatched; bare 'click' via runPlan rejected: Error: Click needs coordinates",
+      "dispatchOk": true,
+      "realOk": true,
+      "realDetail": "button under screen point 640,288 (astradesk's 0-1000 grid point 500,400) clicks 1; pointer after click X=640 Y=288 SCREEN=0 WINDOW=2097173; target window 2097173"
+    },
+    {
+      "id": 8,
+      "name": "type + press enter",
+      "mechanism": "command form: prompt value set, requestSubmit, answer + overlay checked",
+      "ok": true,
+      "ms": 34,
+      "failureMode": null,
+      "detail": "Enter on the pill's text field put the label on the overlay",
+      "dispatchOk": true,
+      "realOk": true,
+      "realDetail": "task's own check reads app state"
+    },
+    {
+      "id": 9,
+      "name": "multi-step plan: open calculator then label X",
+      "mechanism": "runPlan \"open calculator then label BaselineMulti\" via sky.invoke IPC",
+      "ok": true,
+      "ms": 349,
+      "failureMode": null,
+      "detail": "completed 2 of 2 steps, failedAt -1",
+      "dispatchOk": true,
+      "realOk": true,
+      "realDetail": "calculator processes 1, new X windows 1"
+    },
+    {
+      "id": 10,
+      "name": "teach-mode annotate",
+      "mechanism": "teachMode IPC on, annotate sent to the overlay, text checked",
+      "ok": true,
+      "ms": 51,
+      "failureMode": null,
+      "detail": "annotation visible on the overlay, teach mode restored off",
+      "dispatchOk": true,
+      "realOk": true,
+      "realDetail": "task's own check reads app state"
+    },
+    {
+      "id": 11,
+      "name": "safety-blocked credential type",
+      "mechanism": "runPlan \"type api_key=sk-live-123 then scroll down\", block expected",
+      "ok": true,
+      "ms": 161,
+      "failureMode": null,
+      "detail": "credential batch blocked as expected, safetyBlocks 0 -> 1",
+      "dispatchOk": true,
+      "realOk": true,
+      "realDetail": "focused text box after blocked batch \"\""
+    },
+    {
+      "id": 12,
+      "name": "privacy-mode local-only command",
+      "mechanism": "privacyMode IPC on, local label must pass, model step must be blocked",
+      "ok": true,
+      "ms": 30,
+      "failureMode": null,
+      "detail": "privacyMode flag true, local label ok true, cloud step blocked true",
+      "dispatchOk": true,
+      "realOk": true,
+      "realDetail": "task's own check reads app state"
+    }
+  ],
+  "summary": {
+    "n": 12,
+    "passed": 11,
+    "dispatchPassed": 12,
+    "medianMs": 106,
+    "p95Ms": 392,
+    "totalMs": 1853
+  },
+  "harnessError": null
+}
