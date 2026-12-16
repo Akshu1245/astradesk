@@ -11,3 +11,18 @@ publish.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tungstenite.workspace = true
+
+# Silero voice detection for --listen (off by default). sherpa-onnx is
+# Apache-2.0 (k2-fsa); its build script fetches prebuilt sherpa-onnx and
+# onnxruntime libraries from the project's GitHub releases, or takes them from
+# SHERPA_ONNX_ARCHIVE_DIR. Windows links the DLL build, which the build script
+# copies next to the binary: the static Windows build uses the static C
+# runtime (/MT), which does not mix with Rust's default (/MD).
+[features]
+silero = ["dep:sherpa-onnx"]
+
+[target.'cfg(not(windows))'.dependencies]
+sherpa-onnx = { version = "=2.0.4", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+sherpa-onnx = { version = "=2.0.4", optional = true, default-features = false, features = ["shared"] }

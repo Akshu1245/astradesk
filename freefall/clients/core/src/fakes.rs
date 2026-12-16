@@ -324,5 +324,6 @@ pub fn listener() -> crate::audio::Listener {
     crate::audio::Listener {
         mic: Box::new(FakeMic::scripted(300, 1000)),
         done: Box::new(|| false),
+        detector: None,
     }
 }

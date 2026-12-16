@@ -19,6 +19,8 @@ pub mod protocol;
 pub mod runner;
 pub mod safety;
 pub mod session;
+#[cfg(feature = "silero")]
+pub mod silero;
 pub mod transport;
 
 pub use session::{Client, ClientConfig};

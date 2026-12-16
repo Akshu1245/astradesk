@@ -6,6 +6,11 @@
 //! [`EnergyVad`] is a port of the brain's `audio/vad.py` (energy gate with an
 //! adaptive noise floor, 500 ms hangover and the steady-noise escape), with
 //! the same defaults, so the hands-free endpoint behaves the same on every client.
+//!
+//! A [`SpeechDetector`] (Silero through sherpa-onnx, with the `silero`
+//! feature) can replace the energy test that decides whether a step is speech.
+//! The same start, hangover and cap timing then applies, but fans, music and
+//! steady hum no longer start an utterance.
 
 use std::time::Duration;
 
@@ -22,13 +27,26 @@ pub trait Mic {
     fn read(&mut self, wait: Duration) -> Result<Vec<i16>, String>;
 }
 
+/// Decides whether one `STEP` of 24 kHz audio is speech. Called once per
+/// step, in order, so it may keep state across steps.
+pub trait SpeechDetector {
+    fn is_speech(&mut self, step: &[i16]) -> bool;
+    /// Shown once when listening starts, e.g. "silero".
+    fn name(&self) -> &'static str;
+}
+
 /// Voice input for a run: the microphone and the user's "done talking"
 /// signal (Enter in the console), which ends the utterance without the
 /// silence wait, like releasing the talk keys.
 pub struct Listener {
     pub mic: Box<dyn Mic>,
     pub done: Box<dyn FnMut() -> bool>,
+    /// None: the energy gate decides what is speech.
+    pub detector: Option<Box<dyn SpeechDetector>>,
 }
+
+/// Below this a detector's "speech" is ignored: digital silence or a muted mic.
+pub const DETECTOR_FLOOR_DB: f64 = -70.0;
 
 pub fn rms_dbfs(s: &[i16]) -> f64 {
     if s.is_empty() {
@@ -104,13 +122,22 @@ impl EnergyVad {
     }
 
     pub fn feed(&mut self, pcm: &[i16]) -> Option<VadEvent> {
+        self.feed_judged(pcm, None)
+    }
+
+    /// As [`feed`](Self::feed), with `speech` from a [`SpeechDetector`] in
+    /// place of the energy test when it is Some.
+    pub fn feed_judged(&mut self, pcm: &[i16], speech: Option<bool>) -> Option<VadEvent> {
         if pcm.is_empty() {
             return None;
         }
         let n = pcm.len() as u64;
         let rate = self.rate as u64;
         let db = rms_dbfs(pcm);
-        let voiced = db > self.min_db.max(self.noise_db + self.margin_db);
+        let voiced = match speech {
+            Some(s) => s && db > DETECTOR_FLOOR_DB,
+            None => db > self.min_db.max(self.noise_db + self.margin_db),
+        };
         if !voiced && !self.active {
             self.noise_db = 0.95 * self.noise_db + 0.05 * db;
         }
@@ -210,11 +237,29 @@ pub fn record_utterance(
         let whole = pending.len() / STEP * STEP;
         let steps: Vec<i16> = pending.drain(..whole).collect();
         for step in steps.chunks(STEP) {
-            if let Some(VadEvent::End(pcm)) = vad.feed(step) {
+            let speech = l.detector.as_mut().map(|d| d.is_speech(step));
+            if let Some(VadEvent::End(pcm)) = vad.feed_judged(step, speech) {
                 return Ok(Some(pcm));
             }
         }
     }
+}
+
+/// 24 kHz PCM16 to 16 kHz f32 in [-1, 1] by linear interpolation (2 out per
+/// 3 in), for detectors trained at 16 kHz. Good enough for speech detection,
+/// not for transcription.
+pub fn to_16k(pcm: &[i16]) -> Vec<f32> {
+    let n = pcm.len() * 2 / 3;
+    (0..n)
+        .map(|j| {
+            let pos = j as f64 * 1.5;
+            let i = pos as usize;
+            let frac = pos - i as f64;
+            let a = pcm[i] as f64;
+            let b = pcm.get(i + 1).copied().unwrap_or(pcm[i]) as f64;
+            ((a + (b - a) * frac) / 32768.0) as f32
+        })
+        .collect()
 }
 
 /// Little-endian PCM16 media payloads of at most `FRAME` samples.
@@ -361,5 +406,114 @@ mod tests {
                 ("start", 472, 0),
             ]
         );
+    }
+
+    struct Says(bool);
+    impl SpeechDetector for Says {
+        fn is_speech(&mut self, _: &[i16]) -> bool {
+            self.0
+        }
+        fn name(&self) -> &'static str {
+            "fixed"
+        }
+    }
+
+    fn listen_to(pcm: Vec<i16>, detector: Option<Box<dyn SpeechDetector>>) -> Option<Vec<i16>> {
+        struct Script(std::collections::VecDeque<i16>);
+        impl Mic for Script {
+            fn read(&mut self, _: Duration) -> Result<Vec<i16>, String> {
+                let mut out: Vec<i16> = self.0.drain(..STEP.min(self.0.len())).collect();
+                out.resize(STEP, 0);
+                Ok(out)
+            }
+        }
+        let total = pcm.len();
+        let mut l = Listener {
+            mic: Box::new(Script(pcm.into())),
+            done: Box::new(|| false),
+            detector,
+        };
+        let read = std::cell::Cell::new(0usize);
+        // Time advances 20 ms per read, so the budget is the clip plus a second.
+        let budget = Duration::from_millis((total / STEP * 20) as u64 + 1000);
+        record_utterance(&mut l, budget, || {
+            read.set(read.get() + 1);
+            Duration::from_millis(read.get() as u64 * 20)
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn a_detector_decides_what_is_speech() {
+        let mut loud = tone(300, 0.0);
+        loud.extend(tone(1000, 0.3));
+        // The energy gate takes a loud tone for speech; a detector that says no wins.
+        assert!(listen_to(loud.clone(), None).is_some());
+        assert_eq!(listen_to(loud.clone(), Some(Box::new(Says(false)))), None);
+        let heard = listen_to(loud, Some(Box::new(Says(true)))).expect("speech");
+        assert!(heard.len() >= RATE as usize, "the whole second and the pre-roll");
+        // Digital silence is not speech, whatever the detector says.
+        assert_eq!(listen_to(vec![0; RATE as usize * 2], Some(Box::new(Says(true)))), None);
+    }
+
+    #[test]
+    fn to_16k_keeps_two_of_every_three_samples_worth() {
+        let step: Vec<i16> = (0..STEP as i16).map(|i| i * 10).collect();
+        let out = to_16k(&step);
+        assert_eq!(out.len(), STEP * 2 / 3);
+        assert_eq!(out[0], 0.0);
+        assert!((out[1] - 15.0 / 32768.0).abs() < 1e-6, "halfway between 10 and 20");
+        assert!(out.iter().all(|x| (-1.0..=1.0).contains(x)));
+    }
+
+    /// With the real model: `FREEFALL_SILERO_MODEL=/path/silero_vad.onnx
+    /// cargo test -p freefall-client-core --features silero -- --ignored silero`.
+    /// `FREEFALL_SILERO_SPEECH` may name a 16 kHz mono WAV of speech.
+    #[cfg(feature = "silero")]
+    #[test]
+    #[ignore = "needs FREEFALL_SILERO_MODEL"]
+    fn silero_ignores_noise_the_energy_gate_takes_for_speech() {
+        let model = std::env::var("FREEFALL_SILERO_MODEL").expect("FREEFALL_SILERO_MODEL");
+        let silero = || -> Box<dyn SpeechDetector> {
+            Box::new(crate::silero::Silero::open(std::path::Path::new(&model)).unwrap())
+        };
+        // Two seconds of quiet room, then three of loud white noise (a fan, a hair dryer).
+        let mut x: u32 = 7;
+        let mut noise = tone(2000, 0.0);
+        noise.extend((0..RATE as usize * 3).map(|_| {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            ((x % 20001) as i32 - 10000) as i16
+        }));
+        assert!(
+            listen_to(noise.clone(), None).is_some(),
+            "energy gate: noise starts an utterance"
+        );
+        assert_eq!(listen_to(noise, Some(silero())), None, "silero: no speech in noise");
+        let mut hum = tone(2000, 0.0);
+        hum.extend(tone(3000, 0.3));
+        assert_eq!(
+            listen_to(hum, Some(silero())),
+            None,
+            "silero: no speech in a steady tone"
+        );
+        if let Ok(wav) = std::env::var("FREEFALL_SILERO_SPEECH") {
+            let w = sherpa_onnx::Wave::read(&wav).expect("wav");
+            assert_eq!(w.sample_rate(), 16_000);
+            // 16 kHz to 24 kHz, linear, first 60 s.
+            let s = &w.samples()[..(16_000 * 60).min(w.samples().len())];
+            let up: Vec<i16> = (0..s.len() * 3 / 2)
+                .map(|j| {
+                    let pos = j as f64 / 1.5;
+                    let i = pos as usize;
+                    let b = s.get(i + 1).copied().unwrap_or(s[i]) as f64;
+                    let v = s[i] as f64 + (b - s[i] as f64) * (pos - i as f64);
+                    (v.clamp(-1.0, 1.0) * 32767.0) as i16
+                })
+                .collect();
+            let heard = listen_to(up, Some(silero())).expect("silero hears the speech");
+            assert!(heard.len() > RATE as usize / 2, "at least half a second of it");
+        }
     }
 }

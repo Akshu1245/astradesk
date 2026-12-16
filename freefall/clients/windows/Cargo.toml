@@ -20,6 +20,10 @@ path = "src/bin/fixture.rs"
 [dependencies]
 freefall-client-core.workspace = true
 
+[features]
+# Silero voice detection for --listen; see core/Cargo.toml.
+silero = ["freefall-client-core/silero"]
+
 # Microsoft's own projection of the Windows API, pinned exactly (Cargo.lock
 # holds every transitive crate with its checksum). Only the features used.
 # Checked: 0.62.2, published 2025-10-06 by Microsoft (microsoft/windows-rs),

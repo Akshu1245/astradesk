@@ -74,7 +74,10 @@ pub fn main() -> i32 {
 
 /// Voice input with Enter as "done talking": a thread waits for one line on
 /// the console, so the utterance ends at once instead of after the silence wait.
-fn runner_listener(mic: Box<dyn freefall_client_core::audio::Mic>) -> freefall_client_core::audio::Listener {
+fn runner_listener(
+    mic: Box<dyn freefall_client_core::audio::Mic>,
+    detector: Option<Box<dyn freefall_client_core::audio::SpeechDetector>>,
+) -> freefall_client_core::audio::Listener {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let mut line = String::new();
@@ -85,6 +88,7 @@ fn runner_listener(mic: Box<dyn freefall_client_core::audio::Mic>) -> freefall_c
     freefall_client_core::audio::Listener {
         mic,
         done: Box::new(move || rx.try_recv().is_ok()),
+        detector,
     }
 }
 
@@ -96,7 +100,9 @@ fn real(a: &Args, output: impl FnMut(String)) -> Result<(), String> {
     let monitor = win::monitor::Monitor::start()?;
     // The microphone opens only for --listen.
     let listen = if a.listen {
-        Some(runner_listener(Box::new(win::mic::WinMic::open()?)))
+        let exe = std::env::current_exe().ok();
+        let detector = runner::speech_detector(a, exe.as_deref().and_then(std::path::Path::parent))?;
+        Some(runner_listener(Box::new(win::mic::WinMic::open()?), detector))
     } else {
         None
     };

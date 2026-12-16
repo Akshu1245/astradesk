@@ -8,6 +8,9 @@
 //! `--listen` takes the request by voice instead of `--text`: the client
 //! listens on the microphone until you stop talking (half a second of
 //! silence) or press Enter, sends the recording, and the brain transcribes it.
+//! `--silero PATH` decides what is speech with the Silero model (builds with
+//! the `silero` feature); such a build also uses `silero_vad.onnx` next to the
+//! binary when it is there. Otherwise the energy gate decides.
 //!
 //! Dry-run is the default. `--fake` uses the fake backends (fixture frame,
 //! scripted accessibility tree, input recorder): nothing on this machine is
@@ -34,6 +37,34 @@ pub struct Args {
     pub seconds: u64,
     pub listen: bool,
     pub quiet: bool,
+    pub silero: Option<String>,
+}
+
+/// The speech detector for `--listen`: Silero from `--silero`, or from
+/// `silero_vad.onnx` beside the binary (`exe_dir`); None leaves the energy gate.
+#[cfg(feature = "silero")]
+pub fn speech_detector(
+    a: &Args,
+    exe_dir: Option<&std::path::Path>,
+) -> Result<Option<Box<dyn audio::SpeechDetector>>, String> {
+    use crate::silero::{MODEL_FILE, Silero};
+    let path = match (&a.silero, exe_dir) {
+        (Some(p), _) => std::path::PathBuf::from(p),
+        (None, Some(dir)) if dir.join(MODEL_FILE).is_file() => dir.join(MODEL_FILE),
+        _ => return Ok(None),
+    };
+    Ok(Some(Box::new(Silero::open(&path)?)))
+}
+
+#[cfg(not(feature = "silero"))]
+pub fn speech_detector(
+    a: &Args,
+    _exe_dir: Option<&std::path::Path>,
+) -> Result<Option<Box<dyn audio::SpeechDetector>>, String> {
+    match a.silero {
+        Some(_) => Err("this build has no Silero support; build it with --features silero".into()),
+        None => Ok(None),
+    }
 }
 
 pub fn parse_args(args: &[String]) -> Result<Args, String> {
@@ -46,6 +77,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
         seconds: 30,
         listen: false,
         quiet: false,
+        silero: None,
     };
     let mut it = args.iter();
     while let Some(flag) = it.next() {
@@ -59,6 +91,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
             "--fake" => a.fake = true,
             "--listen" => a.listen = true,
             "--quiet" => a.quiet = true,
+            "--silero" => a.silero = Some(value()?),
             "--help" | "-h" => return Err(USAGE.into()),
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
         }
@@ -80,10 +113,13 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     if a.listen && a.text.is_some() {
         return Err("use --text or --listen, not both".into());
     }
+    if a.silero.is_some() && !a.listen {
+        return Err("--silero is for --listen".into());
+    }
     Ok(a)
 }
 
-pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen] [--mode dry-run|background|guide] [--private NAME] [--seconds N] [--quiet]";
+pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen] [--mode dry-run|background|guide] [--private NAME] [--seconds N] [--quiet] [--silero MODEL]";
 
 /// The fake app instance `--private` binds to in fake runs.
 pub const FAKE_TARGET: TargetBinding = TargetBinding {
@@ -217,7 +253,10 @@ pub fn run_with_output(
         }
         (None, true) => {
             let l = hooks.listen.as_mut().ok_or("no microphone")?;
-            output("listening: say your request, then pause or press Enter".into());
+            let detector = l.detector.as_ref().map_or("energy", |d| d.name());
+            output(format!(
+                "listening ({detector}): say your request, then pause or press Enter"
+            ));
             let start = Instant::now();
             match audio::record_utterance(l, budget, || start.elapsed())? {
                 None => Err("no speech heard".into()),
