@@ -1,0 +1,166 @@
+/* AstraDesk overlay labels. Solid colours only, no gradients, except
+   the glass chips: teach text and the cursor label are GlassyUI
+   surfaces now (glassy.css, presets "teach" and "cursor") — the frost
+   carries their tint. White text on #2456c8 is 6.5:1; teach text on
+   #0f2a5c is 13.9:1 solid, 8.0:1 worst case as glass. The pin label
+   (.label span) and the annotate ring stay solid: blue on glass
+   measured 3.25:1 over a dark desktop, too tight for a 20px number. */
+.label {
+  filter: drop-shadow(0 1px 1px #fff);
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+/* Leave the target readable. The tip ends at the model's exact coordinate. */
+.label::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  bottom: 0;
+  width: 18px;
+  height: 33px;
+  background: #2456c8;
+  clip-path: polygon(0 70%, 40% 70%, 40% 0, 60% 0, 60% 70%, 100% 70%, 50% 100%);
+}
+.label.below::before {
+  bottom: auto;
+  top: 0;
+  transform: rotate(180deg);
+}
+.label span,
+.box span,
+.line span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font: 600 17px/1.4 system-ui;
+  color: #fff;
+  border-radius: 14px;
+  padding: 8px 14px;
+  box-shadow: 0 3px 16px #182b5650;
+  background: #2456c8;
+  width: max-content;
+  max-width: 36vw;
+  max-height: calc(100vh - 16px);
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
+.box span {
+  transform: translateY(-110%);
+}
+/* Teach mode / overlay annotations: a numbered ring on the next click
+   target, with the explanation beside it. Never covers the target. */
+.annotate {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.annotate .ring {
+  position: absolute;
+  left: -22px;
+  top: -22px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 4px solid #2456c8;
+  background: #fff;
+  box-shadow: 0 0 0 3px #fff;
+  color: #2456c8;
+  font: 700 20px/36px system-ui;
+  text-align: center;
+}
+.annotate .teach-text {
+  position: absolute;
+  left: 34px;
+  top: -18px;
+  font: 600 17px/1.4 system-ui;
+  color: #fff;
+  border-radius: 14px;
+  padding: 8px 14px;
+  /* Glass chip now: navy tint + blur from glassy.css, no solid fill,
+     no own shadow — the surface owns both. */
+  width: max-content;
+  max-width: 36vw;
+  overflow-wrap: anywhere;
+}
+/* Robot head beside the teach text: 64px, just below the ring. The
+   head's canvas overflows its box on hops, so the mark must not clip. */
+.annotate .robot-head-mark {
+  position: absolute;
+  left: -30px;
+  top: 46px;
+  width: 64px;
+  height: 64px;
+  /* Glass disc behind the head, like #orb in the bar. */
+  border-radius: 50%;
+  overflow: visible;
+}
+/* Agent cursor: black rounded-triangle pointer, white outline.
+   Positioned by GPU transform only; the label chip names the next
+   action. The element is created by overlay.js; these rules live here
+   because the overlay page loads label.css, not style.css. */
+#agentCursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 10;
+  pointer-events: none;
+  will-change: transform;
+}
+#agentCursor img {
+  width: 30px;
+  height: 35px;
+  display: block;
+  /* The white stroke in cursor.svg is the outline now (3px, not 6):
+     at 30px wide a 6px stroke plus this halo blurred into a white
+     arrow with a black core. One subtle dark shadow is all the halo
+     that is needed — the black fill reads on light, the white stroke
+     reads on dark. */
+  filter: drop-shadow(0 1px 2px #00000066);
+}
+#agentCursor .cursor-label {
+  position: absolute;
+  left: 26px;
+  top: 30px;
+  font: 600 13px/1.4 system-ui;
+  color: #fff;
+  background: transparent;
+  border-radius: 10px;
+  padding: 5px 10px;
+  white-space: nowrap;
+  /* Glass chip now: accent tint + blur from glassy.css, no solid
+     fill, no own shadow — the surface owns both. */
+}
+#agentCursor .cursor-label:empty {
+  display: none;
+}
+#agentCursor .cursor-ripple {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid #2456c8;
+  opacity: 0;
+}
+#agentCursor.rippling .cursor-ripple {
+  animation: cursor-ripple 0.45s ease-out;
+}
+@keyframes cursor-ripple {
+  from {
+    transform: scale(0.4);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .label,
+  .annotate {
+    transition: none !important;
+  }
+}

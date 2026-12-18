@@ -1,0 +1,100 @@
+name: Verify signed downloads
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published tag, e.g. v0.6.0
+        required: true
+        type: string
+      platform:
+        description: Downloads to verify
+        type: choice
+        options: [both, mac, windows]
+        default: both
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    if: (github.event_name == 'workflow_dispatch' && inputs.platform != 'windows') || contains(join(github.event.release.assets.*.name, ','), '-mac-arm64.')
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify Mac checksums, signatures, microphone access and notarization
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          cd "$RUNNER_TEMP"
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+          prefix="AstraDesk-${TAG#v}-mac-arm64"
+          for asset in SHA256SUMS "$prefix.zip" "$prefix.dmg"; do
+            curl --fail --silent --show-error --location --retry 3 "$base/$asset" -o "$asset"
+          done
+          for file in "$prefix.zip" "$prefix.dmg"; do
+            grep -F "  $file" SHA256SUMS | shasum -a 256 -c -
+          done
+          bash "$GITHUB_WORKSPACE/scripts/verify-mac.sh" "$prefix.zip"
+          codesign --verify --strict "$prefix.dmg"
+          xcrun stapler validate "$prefix.dmg"
+  windows:
+    if: (github.event_name == 'workflow_dispatch' && inputs.platform != 'mac') || contains(join(github.event.release.assets.*.name, ','), '-win-x64-Setup.exe')
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify the publisher, install, compare the portable build and uninstall
+        shell: pwsh
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if ($env:TAG -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw "Expected vMAJOR.MINOR.PATCH" }
+          $base = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG"
+          $prefix = "AstraDesk-$($env:TAG.Substring(1))-win-x64"
+          $dest = $env:RUNNER_TEMP
+          $sums = (Invoke-RestMethod "$base/SHA256SUMS") -split "\r?\n"
+          function Get-VerifiedDownload([string]$name) {
+            $file = Join-Path $dest $name
+            Invoke-WebRequest "$base/$name" -OutFile $file
+            $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash
+            if ("$hash  $name" -notin $sums) { throw "SHA-256 mismatch for $name" }
+            return $file
+          }
+          function Assert-Publisher([string]$path) {
+            $sig = Get-AuthenticodeSignature -LiteralPath $path
+            if ($sig.Status -ne "Valid" -or !$sig.TimeStamperCertificate -or
+                $sig.SignerCertificate.GetNameInfo("SimpleName", $false) -ne "Monstar Lab Pte Ltd") {
+              throw "Unexpected signature on $path. $($sig.StatusMessage)"
+            }
+            Write-Host "Verified $path and timestamp from $($sig.TimeStamperCertificate.Subject)"
+          }
+          function Invoke-Installer([string]$path) {
+            Assert-Publisher $path
+            $proc = Start-Process -FilePath $path -ArgumentList "/S" -Wait -PassThru
+            if ($proc.ExitCode -ne 0) { throw "$path exited with $($proc.ExitCode)" }
+          }
+          $setup = Get-VerifiedDownload "$prefix-Setup.exe"
+          $zip = Get-VerifiedDownload "$prefix.zip"
+          $portable = Join-Path $dest 'portable'
+          Expand-Archive -LiteralPath $zip -DestinationPath $portable
+          Assert-Publisher "$portable\AstraDesk.exe"
+          Invoke-Installer $setup
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter AstraDesk.exe -File
+          if (@($exe).Count -ne 1) { throw "Expected one per-user installation" }
+          $root = $exe.DirectoryName
+          Assert-Publisher $exe.FullName
+          foreach ($file in Get-ChildItem $portable -Recurse -File) {
+            $relative = [IO.Path]::GetRelativePath($portable, $file.FullName)
+            if ((Get-FileHash $file.FullName).Hash -ne (Get-FileHash (Join-Path $root $relative)).Hash) {
+              throw "Installed file differs from ZIP at $relative"
+            }
+          }
+          Invoke-Installer "$root\Uninstall AstraDesk.exe"
+          if (Test-Path $exe.FullName) { throw "Uninstall left AstraDesk.exe behind" }

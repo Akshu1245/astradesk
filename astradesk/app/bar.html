@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; media-src 'self' blob:; style-src 'self' 'unsafe-inline'"
+    />
+    <title>AstraDesk</title>
+    <link rel="stylesheet" href="glassy.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <!-- Primary presence: the robot head + the pill, and NOTHING else.
+           The pill IS the conversation surface, Skydive-style: one line
+           only (Listening / Thinking / the current utterance or reply,
+           truncated with an ellipsis). Click the pill to expand it to the
+           full text; click again to collapse. Click the head to type —
+           the pill itself becomes the text field. There is no box, card
+           or second row below the pill: no conversation card, no privacy
+           banner, no identity line. Privacy shows as a lock in the pill,
+           and in full in the expanded pill. History lives in Settings. -->
+      <section id="orbView" aria-label="AstraDesk">
+        <button
+          id="orb"
+          type="button"
+          class="lg-glass-surface"
+          data-lg-preset="subtle"
+          title="AstraDesk — click to talk, click again to stop"
+          aria-label="AstraDesk — click to talk, click again to stop"
+        >
+          <!-- The robot head mounts here (bar.js). One character only. -->
+          <span id="robotHead"></span>
+        </button>
+        <div id="pillRow">
+          <div
+            id="taskPill"
+            role="button"
+            tabindex="0"
+            class="lg-glass-surface"
+            data-lg-preset="pill"
+            data-lg-interactive="true"
+            aria-label="Current task — click to see the full text, or type a command"
+          >
+            <span id="pillText" role="status">Listening</span>
+            <input
+              id="prompt"
+              dir="auto"
+              placeholder="Ask AstraDesk to do something"
+              autocomplete="off"
+              aria-label="Command"
+              hidden
+            />
+            <span
+              id="pillLock"
+              hidden
+              title="Privacy mode: local only"
+              aria-label="Privacy mode: local only"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="5" y="10" width="14" height="10" rx="2" />
+                <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+              </svg>
+            </span>
+            <button
+              id="pillStop"
+              type="button"
+              class="pill-stop lg-glass-surface"
+              data-lg-preset="control"
+              hidden
+              title="Stop"
+              aria-label="Stop"
+            >
+              <svg viewBox="0 0 12 12" aria-hidden="true">
+                <rect x="2.5" y="2.5" width="7" height="7" rx="1.5" />
+              </svg>
+            </button>
+            <!-- The pill expanded: the SAME pill opened up, not a second
+                 box below it. Full conversation text lives here, inside
+                 the pill, plus the Confirm buttons when a safety/teach
+                 check is waiting. Collapsed, the window is head + pill
+                 and nothing else. -->
+            <div id="pillFullText" hidden></div>
+            <div class="confirm-row">
+              <button id="confirmSafety" type="button" hidden>Confirm</button>
+              <button id="confirmTeach" type="button" hidden>Confirm</button>
+            </div>
+          </div>
+          <!-- Settings stays, but small and quiet: a 24px muted glyph
+               beside the pill, not a loud round button. The bar is
+               head + pill + stop, nothing else. -->
+          <button
+            id="pillGear"
+            type="button"
+            class="lg-glass-surface"
+            data-lg-preset="subtle"
+            title="Settings"
+            aria-label="Settings"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h7m4 0h5M4 17h3m4 0h9" />
+              <circle cx="13" cy="7" r="2.5" />
+              <circle cx="9" cy="17" r="2.5" />
+            </svg>
+          </button>
+        </div>
+        <!-- The pill expanded: the SAME pill opened up, not a second card.
+             Full conversation text lives here, plus the Confirm buttons
+             when a safety/teach check is waiting. Collapsed, the window
+             is head + pill and nothing else. -->
+      </section>
+      <form id="settings" hidden>
+        <header>
+          <img src="../assets/icon.svg" width="36" alt="" />
+          <div>
+            <strong id="title">Welcome to AstraDesk</strong
+            ><small id="subtitle">Set up your desktop assistant</small>
+          </div>
+          <button type="button" id="back" aria-label="Close settings">×</button>
+        </header>
+        <nav id="settingsTabs">
+          <button type="button" id="tabConnection">Connection</button
+          ><button type="button" id="tabPermissions">Permissions</button
+          ><button type="button" id="tabOptions">Preferences</button>
+        </nav>
+        <!-- Scrollable body: the footer below is a normal flex child,
+             NOT sticky and NOT inside this scroll area, so no content row
+             can ever slide under it. The body scrolls; the footer stays. -->
+        <div id="settingsBody">
+          <section id="guidePage" hidden aria-labelledby="guideTitle">
+            <button type="button" id="guideBack">‹ Back</button>
+            <h2 id="guideTitle" tabindex="-1">What would you like to use?</h2>
+            <div id="guideChoices">
+              <button type="button" data-route="live">
+                <strong>Live screen sharing</strong>
+                <span>Gemini Live with a Google or OpenRouter key</span>
+              </button>
+              <button type="button" data-route="chat">
+                <strong>Quick commands with my ChatGPT plan</strong>
+                <span>Local Whisper for speech, ChatGPT for visual tasks</span>
+              </button>
+              <button type="button" data-route="local">
+                <strong>Keep speech and screenshots on this computer</strong>
+                <span>Ollama or MonstarX Studio with local Whisper</span>
+              </button>
+              <p>You can review everything before saving.</p>
+            </div>
+            <div id="guideResult" hidden>
+              <label for="guideProvider">Connection</label>
+              <select id="guideProvider"></select>
+              <div id="guideSummary" role="status">
+                <strong id="guideModel"></strong>
+                <p id="guideStatus"></p>
+                <p id="guideInstall" hidden>
+                  <code>ollama pull qwen3-vl:2b-instruct</code>
+                </p>
+              </div>
+              <p id="guidePrivacy"></p>
+              <p id="guideSpeed"></p>
+              <div class="row">
+                <button type="button" id="guideDocs">
+                  Local setup guide ↗
+                </button>
+                <button type="button" id="guideRefresh">Refresh</button>
+              </div>
+              <button type="button" class="primary" id="useSetup">
+                Review setup
+              </button>
+            </div>
+          </section>
+          <section id="connectionPage">
+            <div class="row providerHeading">
+              <label for="provider">Provider</label>
+              <button type="button" id="chooseSetup">Help me choose</button>
+            </div>
+            <select id="provider">
+              <option value="chatgpt">ChatGPT subscription · Codex</option>
+              <option value="gemini">Gemini Live · Google AI Studio</option>
+              <option value="routerlive">Gemini Live · OpenRouter</option>
+              <option value="api">OpenAI API · Realtime</option>
+              <option value="openrouter">OpenRouter API</option>
+              <option value="vercel">Vercel AI Gateway</option>
+              <option value="custom">OpenAI-compatible API</option>
+              <optgroup label="On this computer">
+                <option value="studio">MonstarX Studio</option>
+                <option value="ollama">Ollama</option>
+                <option value="minicpm">MiniCPM Live · Experimental</option>
+              </optgroup>
+            </select>
+            <div id="plan" class="row">
+              <span id="account" role="status"></span
+              ><button id="login" type="button" hidden>Sign in ↗</button>
+            </div>
+            <div id="chatVoice" hidden>
+              <label class="row"
+                >Use local Whisper for voice<input
+                  type="checkbox"
+                  id="localVoice"
+                  aria-describedby="chatVoiceDetail"
+              /></label>
+              <p id="chatVoiceDetail">
+                Run simple commands like “scroll down” on this computer. Other
+                requests send text and a screenshot to ChatGPT. Requires a local
+                Whisper server.
+              </p>
+            </div>
+            <div id="localPanel" hidden>
+              <div class="row">
+                <span id="localState" role="status"></span>
+                <button id="rescan" type="button">Refresh</button>
+              </div>
+              <button type="button" id="localGuide">Local setup guide ↗</button>
+            </div>
+            <div id="customBase" hidden>
+              <label for="baseUrl">Base URL</label>
+              <input
+                id="baseUrl"
+                aria-describedby="baseHint"
+                inputmode="url"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="https://gateway.example.com/v1"
+              />
+              <p id="baseHint" role="status"></p>
+            </div>
+            <div id="api" hidden>
+              <div class="row">
+                <label for="key" id="keyLabel">OpenAI API key</label>
+                <button type="button" id="getKey" hidden>Get a key ↗</button>
+              </div>
+              <div class="row">
+                <input
+                  id="key"
+                  type="password"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="sk-…"
+                /><button type="button" id="remove">Remove</button>
+              </div>
+            </div>
+            <div class="row modelLabel">
+              <label id="modelLabel" for="modelList">Model</label
+              ><span id="capability"></span>
+            </div>
+            <select id="modelList" aria-label="Model"></select>
+            <input
+              id="model"
+              hidden
+              aria-label="Custom model ID"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <div class="languagePicker">
+              <label for="language">Language</label>
+              <select id="language" aria-describedby="languageHint"></select>
+            </div>
+            <p id="languageHint" aria-live="polite"></p>
+            <p id="languageExamples" hidden></p>
+            <div id="speedOptions" hidden>
+              <label for="speed">Processing speed</label>
+              <select id="speed"></select>
+              <p>
+                Faster tiers use more of your ChatGPT allowance. They also
+                shorten the pause for direct voice input to ChatGPT.
+              </p>
+            </div>
+            <p id="notice"></p>
+            <p id="fallback" hidden></p>
+          </section>
+          <section id="permissionPage" hidden>
+            <p id="intro">
+              Check access on this device. These tests keep the screen and
+              microphone samples on your computer.
+            </p>
+            <div class="permission">
+              <div>
+                <b id="inputName">Desktop control</b>
+                <p id="inputDetail"></p>
+              </div>
+              <button type="button" id="inputPerm"></button>
+            </div>
+            <div class="permission">
+              <div>
+                <b>Screen capture</b>
+                <p id="screenDetail">
+                  Read the active screen to find controls.
+                </p>
+              </div>
+              <button type="button" id="screenPerm"></button>
+            </div>
+            <div class="permission" id="micRow">
+              <div>
+                <b>Microphone</b>
+                <p id="micDetail">Listen for spoken commands.</p>
+              </div>
+              <button type="button" id="micPerm"></button>
+            </div>
+            <button type="button" id="checkAll">Check all permissions</button>
+            <div id="voiceOptions">
+              <label class="row"
+                >Listen automatically on launch<input
+                  type="checkbox"
+                  id="autoListen"
+              /></label>
+              <p id="voiceNote"></p>
+            </div>
+          </section>
+          <section id="optionsPage" hidden>
+            <div class="row">
+              <label>Show AstraDesk</label><kbd id="shortcut"></kbd>
+            </div>
+            <label class="row" for="pointerMode">
+              Pointer tolerance
+              <select id="pointerMode" aria-describedby="pointerHint">
+                <option value="sensitive">Sensitive · 5 px</option>
+                <option value="standard">Standard · 10 px</option>
+                <option value="controller">Controller · 16 px</option>
+              </select>
+            </label>
+            <p id="pointerHint">
+              Choose Controller for stick drift. Larger movements still pause
+              AstraDesk. Changes apply immediately.
+            </p>
+            <div class="permission">
+              <div>
+                <strong id="appVersion">AstraDesk</strong>
+                <p id="updateStatus" aria-live="polite">Updates from GitHub</p>
+              </div>
+              <button type="button" id="checkUpdates">Check for Updates</button>
+            </div>
+            <label class="row" id="updateRow"
+              >Check GitHub daily for updates<input
+                type="checkbox"
+                id="automaticUpdates"
+            /></label>
+            <label for="preferences">Custom instructions</label>
+            <textarea
+              id="preferences"
+              dir="auto"
+              maxlength="3000"
+              placeholder="How should AstraDesk work with you?"
+              rows="3"
+            ></textarea>
+            <label class="row"
+              >Mouse speed
+              <select id="mouseSpeed" aria-describedby="mouseSpeedHint">
+                <option value="slow">Slow · careful</option>
+                <option value="normal">Normal</option>
+                <option value="fast">Fast</option>
+              </select>
+            </label>
+            <p id="mouseSpeedHint">
+              Slow animates moves in 16 steps, Normal in 4, Fast in 1. Your
+              mouse or keyboard always interrupts immediately.
+            </p>
+            <label class="row"
+              >Teach mode
+              <input type="checkbox" id="teachMode" />
+            </label>
+            <p>
+              When on, every click is circled on screen and explained before it
+              happens. Confirm in the bar to let it click.
+            </p>
+            <label class="row" for="streamFps"
+              >Live screen stream
+              <input type="number" id="streamFps" min="1" max="10" step="1" />
+              fps</label
+            >
+            <label class="row"
+              >Frontier model
+              <select id="routingFrontier">
+                <option value="auto">Auto · strongest configured</option>
+                <option value="chatgpt">ChatGPT · GPT-6 family</option>
+                <option value="gemini">Gemini Live</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="vercel">Vercel AI Gateway</option>
+                <option value="ollama">Ollama · local</option>
+              </select>
+            </label>
+            <p>
+              Hard tasks go to the frontier model above; simple commands stay
+              local and named controls go through grounding first.
+            </p>
+            <p>
+              The model watches a continuous frame feed instead of one
+              screenshot per round. Only changed frames are sent.
+            </p>
+            <label class="row"
+              >Privacy mode <input type="checkbox" id="privacyMode"
+            /></label>
+            <p>
+              When on, cloud providers are blocked. Only built-in commands and
+              local models (Ollama, Studio, MiniCPM) work.
+            </p>
+            <p id="fallbackNote"></p>
+            <label class="row" for="dailyCap"
+              >Daily cloud call cap
+              <input type="number" id="dailyCap" min="0" max="10000" step="1"
+            /></label>
+            <p id="callsToday"></p>
+            <details id="macrosBox">
+              <summary>Macros</summary>
+              <div id="macroList"></div>
+              <label for="macroName">Name</label>
+              <input
+                id="macroName"
+                maxlength="60"
+                placeholder="Morning setup"
+                autocomplete="off"
+              />
+              <label for="macroLines">Steps, one per line</label>
+              <textarea
+                id="macroLines"
+                rows="3"
+                placeholder="open calculator&#10;press primary+t"
+              ></textarea>
+              <button type="button" id="saveMacro">Save macro</button>
+              <p id="macroError" role="alert"></p>
+            </details>
+            <details id="historyBox">
+              <summary>Session history</summary>
+              <div id="historyList"></div>
+            </details>
+            <details id="speedBox">
+              <summary>Speed — measured on this computer</summary>
+              <div id="speedList">No samples yet. Run a task to measure.</div>
+            </details>
+            <details id="selfCheckBox">
+              <summary>System check</summary>
+              <div id="selfCheckList">Not run yet.</div>
+              <button type="button" id="runSelfCheck">Run check</button>
+            </details>
+            <p>
+              While working, AstraDesk moves to the tray. Use the shortcut to
+              bring it back, or choose Stop from the tray.
+            </p>
+            <details>
+              <summary>Local commands & shortcuts</summary>
+              <p>
+                Try “open calculator”, “scroll down”, “press primary+a”, “type
+                Hello”, “label Look here”, “screenshot” or “record 3”. Drag the
+                logo to move the bar. Press Esc twice to stop and hide.
+              </p>
+            </details>
+          </section>
+          <p role="alert" hidden id="setupError"></p>
+        </div>
+        <footer id="settingsActions">
+          <button type="button" id="secondary">Skip for now</button
+          ><button class="primary" id="save">Continue</button>
+        </footer>
+      </form>
+    </main>
+    <script src="i18n.js"></script>
+    <script src="errors.js"></script>
+    <script src="robot-head-engine.js"></script>
+    <script src="robot-head.js"></script>
+    <script src="bar.js"></script>
+    <script src="gateway-url.js"></script>
+    <script src="setup.js"></script>
+    <script src="setup-guide.js"></script>
+  </body>
+</html>

@@ -1,0 +1,48 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    name: Desktop · ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Check dependency tree, advisories and registry signatures
+        # Windows locks the shared npm cache when several versions of a
+        # package fetch their signatures at once. Isolate the audit cache.
+        env:
+          npm_config_cache: ${{ runner.temp }}/npm-audit
+          npm_config_maxsockets: ${{ runner.os == 'Windows' && '1' || '15' }}
+        run: npm run audit:deps
+      - run: npm run check
+      - name: Exercise Electron on a virtual X11 desktop
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run smoke
+      - name: Exercise Electron on the native desktop
+        if: runner.os != 'Linux'
+        run: npm run smoke
+      - name: Package and inspect application
+        run: npm run pack -- --publish never

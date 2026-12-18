@@ -1,0 +1,843 @@
+/* AstraDesk premium UI.
+   Palette (measured WCAG 2.2 AA, computed from these exact hex values):
+   - ink on surface: 15.4:1 light (#16202e on #f7f8fa), 15.4:1 dark
+     (#e9edf5 on #141926)
+   - muted on surface: 6.9:1 light (#47586c on #f7f8fa), 10.8:1 dark
+     (#c0ccdd on #141926)
+   - accent text: 6.1:1 light (#2456c8 on #f7f8fa), 8.5:1 dark
+     (#8fb4ff on #141926)
+   - white on accent solid #2456c8: 6.5:1; on hover #1d46a6: 8.5:1
+   - white on danger #9a3412: 7.3:1; on hover #7c2d12: 9.4:1
+   - white on teach navy #0f2a5c: 13.9:1
+   One solid accent, no gradients, no glow. Motion is transform /
+   opacity only, at most 150ms, and off under prefers-reduced-motion.
+   Text contrast meets WCAG 2.2 AA on both themes. Surfaces are
+   translucent (0.55): they sit on the GlassyUI frost of the settings
+   panel or the pill, never on the bare desktop — text contrast
+   through the double composite is measured in test/glassy.test.js. */
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: light dark;
+  --ink: light-dark(#16202e, #e9edf5);
+  --muted: light-dark(#47586c, #c0ccdd);
+  --line: light-dark(#1b2a441f, #ffffff29);
+  --line-strong: light-dark(#1b2a4440, #ffffff40);
+  --surface: light-dark(#f7f8fa8c, #1419268c);
+  --surface-2: light-dark(#e9edf38c, #1d25368c);
+  --accent: light-dark(#2456c8, #8fb4ff);
+  --accent-solid: #2456c8;
+  --accent-hover: #1d46a6;
+  --accent-soft: light-dark(#e7eefc, #1c2a47);
+  --danger: #9a3412;
+  --danger-hover: #7c2d12;
+  --ok: light-dark(#0f7a4d, #5fd3a0);
+  --radius: 12px;
+  --shadow: 0 8px 24px #111f3926, 0 1px 3px #142f451c;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  font:
+    14px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  color: var(--ink);
+  user-select: none;
+}
+[hidden] {
+  display: none !important;
+}
+main {
+  margin: 12px 16px 20px;
+  /* Floating, Skydive-style: the bar window is transparent and the
+     only visible things are the head + pill. NO big dark shell around
+     them — the pill carries its own background and shadow, and the
+     app underneath stays visible around it. The shell returns only
+     when Settings is open (body.settings-open), because the settings
+     panel is a real panel, not a floating pill. */
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 24px;
+  overflow: hidden;
+}
+body.settings-open main {
+  /* Glass panel now (setup.js adds .lg-glass-surface + the panel
+     preset to main when settings opens): the frost carries the tint,
+     the rim and the shadow, so the host stays transparent with no
+     border — a solid background here would sit under the frost and
+     kill the blur. */
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+.row,
+header,
+footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+img {
+  -webkit-user-drag: none;
+  margin-right: 2px;
+}
+button,
+input,
+textarea,
+summary,
+select {
+  -webkit-app-region: no-drag;
+  font: inherit;
+  color: inherit;
+}
+/* One control system: every input, select and textarea shares height,
+   radius, border and focus ring. Placeholder is full-opacity muted text,
+   never the browser's dimmed default. */
+input,
+textarea,
+select {
+  min-width: 0;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 9px 12px;
+  outline: none;
+  width: 100%;
+  height: 40px;
+}
+textarea {
+  height: auto;
+  min-height: 88px;
+  line-height: 1.5;
+}
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+/* Checkboxes: the native box is ~13px and reads as a speck (Teach mode,
+   Privacy mode). 20px with the accent colour, and the whole label row
+   is at least 36px tall so the hit area is a finger, not the box. */
+input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  flex: none;
+  accent-color: var(--accent-solid);
+  cursor: pointer;
+  padding: 0;
+}
+label.row {
+  min-height: 36px;
+}
+#prompt {
+  border: none;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 600;
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  color: #16202e;
+  height: 36px;
+}
+#prompt:focus-visible {
+  outline: none;
+}
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+button {
+  border: none;
+  cursor: pointer;
+  background: none;
+  padding: 8px 12px;
+  min-height: 36px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-weight: 550;
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out,
+    transform 150ms ease-out,
+    opacity 150ms ease-out;
+}
+button:hover,
+summary:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+button:focus-visible,
+summary:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+button:active {
+  transform: translateY(1px);
+}
+svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.primary {
+  background: var(--accent-solid);
+  color: #fff;
+  /* Subtle flat shadow only — the old blue glow is gone. */
+  box-shadow: 0 1px 2px #10182840;
+}
+.primary:hover {
+  background: var(--accent-hover);
+  color: #fff;
+}
+#stop {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+/* Session history and macros read as the same chat: past commands are
+   grey user bubbles, one per row. */
+#historyList p,
+#macroList p {
+  background: var(--surface-2);
+  color: var(--ink);
+  border-radius: 12px 12px 12px 4px;
+  padding: 8px 12px;
+  margin: 6px 0;
+  font-size: 13px;
+}
+#settings {
+  /* Fixed height, flex column, NO sticky footer and NO overflow on this
+     element. #settingsBody (below) is the only scroller; the footer is a
+     normal flex child after it, so content can never slide under it.
+     Window height follows from this: 590 + main margins = 622, under the
+     670px cap in main.js. */
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  margin: 0 14px;
+  padding: 0;
+  height: 590px;
+  overflow: hidden;
+}
+#settings[hidden] {
+  display: none;
+}
+/* The one scroll area. Bottom padding lets the last row sit fully above
+   the footer when scrolled to the end; scroll-padding keeps
+   scrollIntoView targets clear of the edges. Scroll snap (proximity,
+   not mandatory) settles mid-scroll stops on whole rows: before this,
+   a row could sit half-cut at the scrollport's bottom edge — the
+   "Live screen stream" input and the tray paragraph were both caught
+   sliced in half mid-scroll. */
+#settingsBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 10px 24px;
+  scroll-padding-top: 8px;
+  scroll-padding-bottom: 24px;
+  scrollbar-gutter: stable;
+  scroll-snap-type: y proximity;
+  /* No scrollbar-width/scrollbar-color here: on Linux Chromium the
+     standard thin-scrollbar path draws arrow buttons at the track ends
+     that no -webkit rule can remove. The -webkit rules below own the
+     scrollbar instead, and a custom -webkit scrollbar has no buttons
+     unless one is styled in. */
+}
+/* Every direct row inside the settings pages is a snap point. */
+#settingsBody section > *,
+#settingsBody > * {
+  scroll-snap-align: start;
+}
+/* Premium scrollbar: rounded quiet thumb, no arrow buttons, transparent
+   track, same on every scroll area. */
+#settingsBody::-webkit-scrollbar {
+  width: 10px;
+}
+#settingsBody::-webkit-scrollbar-button,
+#settingsBody::-webkit-scrollbar-button:vertical:start:decrement,
+#settingsBody::-webkit-scrollbar-button:vertical:end:increment {
+  display: none;
+  width: 0;
+  height: 0;
+  background: transparent;
+  border: 0;
+}
+#settingsBody::-webkit-scrollbar-track {
+  background: transparent;
+}
+#settingsBody::-webkit-scrollbar-thumb {
+  background: light-dark(#1b2a4440, #ffffff33);
+  border-radius: 5px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+#settingsBody::-webkit-scrollbar-thumb:hover {
+  background: light-dark(#1b2a4466, #ffffff55);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+header,
+footer,
+.row {
+  justify-content: space-between;
+}
+header {
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.6px;
+  padding: 20px 10px 0;
+}
+kbd {
+  font: 12px system-ui;
+  letter-spacing: 0;
+  /* A shortcut hint, not a button: ink text, no pointer cursor. */
+  color: var(--ink);
+  font-weight: 600;
+  border: 1px solid var(--line-strong);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  cursor: default;
+  white-space: nowrap;
+}
+label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 18px 0 8px;
+}
+p,
+details,
+#permissions {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+p {
+  margin: 6px 0;
+}
+textarea {
+  resize: none;
+}
+#teachMode,
+#privacyMode,
+#automaticUpdates,
+#localVoice,
+#autoListen {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent-solid);
+  flex: none;
+}
+#dailyCap,
+#streamFps {
+  width: 110px;
+  flex: none;
+}
+#mouseSpeed {
+  width: 170px;
+  flex: none;
+}
+#confirmSafety,
+#confirmTeach {
+  flex: none;
+  color: #fff;
+  background: var(--danger);
+  border-radius: 8px;
+  padding: 6px 12px;
+  min-height: 32px;
+}
+#confirmSafety:hover,
+#confirmTeach:hover {
+  background: var(--danger-hover);
+  color: #fff;
+}
+#speedList p {
+  margin: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+#permissions button {
+  color: var(--accent);
+  padding: 6px 4px;
+}
+details {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 4px 14px 10px;
+  margin: 12px 0;
+  background: var(--surface);
+}
+details summary {
+  font-weight: 650;
+  color: var(--ink);
+  font-size: 13.5px;
+}
+summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
+footer {
+  margin-top: 16px;
+}
+#provider {
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  width: 100%;
+}
+#plan .row {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--accent);
+}
+#getKey {
+  color: var(--accent);
+  margin-top: 10px;
+  padding: 0;
+  font-size: 12px;
+}
+#login {
+  color: var(--accent);
+  flex-shrink: 0;
+  padding: 4px;
+}
+header {
+  -webkit-app-region: drag;
+  gap: 6px;
+}
+header div {
+  flex: 1;
+}
+header small {
+  display: block;
+  font: 12px/1.4 system-ui;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+#back {
+  font-size: 20px;
+  line-height: 1;
+}
+nav {
+  display: flex;
+  padding: 3px;
+  margin: 18px 10px 0;
+  background: var(--surface-2);
+  border-radius: 12px;
+}
+nav button {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  min-height: 32px;
+  color: var(--muted);
+}
+nav [aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 4px #121b351a;
+}
+#modelList,
+#guideProvider,
+#language,
+#pointerMode,
+#speed {
+  font: inherit;
+  background: var(--surface);
+  color: inherit;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px;
+}
+#pointerMode {
+  width: auto;
+  padding: 9px 12px;
+  font-weight: 500;
+}
+.languagePicker {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+}
+.languagePicker label {
+  margin: 0;
+}
+#language {
+  min-width: 0;
+  flex: 1;
+}
+#languageExamples {
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+#model {
+  margin-top: 6px;
+}
+#capability {
+  font-size: 12px;
+  color: var(--accent);
+  margin-top: 10px;
+}
+#notice,
+#intro,
+#fallback,
+#setupError {
+  margin-top: 12px;
+  line-height: 1.55;
+}
+#setupError,
+#fallback {
+  background: light-dark(#fff4dc, #44311b);
+  color: light-dark(#7a4a08, #ffdb90);
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+#localPanel button {
+  font: inherit;
+  color: var(--accent);
+  padding: 4px 0;
+  flex-shrink: 0;
+}
+#localPanel .row {
+  gap: 12px;
+}
+#localPanel,
+#plan {
+  font-size: 12px;
+  color: var(--accent);
+  margin-top: 7px;
+}
+.permission {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+  color: var(--ink);
+}
+.permission p {
+  margin: 2px 0;
+  font-size: 12px;
+}
+.permission button {
+  white-space: nowrap;
+  color: var(--accent);
+  background: var(--surface-2);
+  font-size: 12px;
+}
+.permission button:disabled {
+  color: var(--ok);
+  background: transparent;
+}
+button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+#checkAll {
+  padding-left: 0;
+  color: var(--accent);
+  font-size: 13px;
+}
+footer {
+  /* Static flex child after #settingsBody — never sticky, never overlaying
+     content, so the translucent surface is safe: nothing scrolls under
+     it. The panel frost is behind it. */
+  flex: none;
+  margin: 0;
+  padding: 14px 10px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+footer button {
+  padding: 9px 14px;
+}
+.providerHeading label {
+  margin: 0;
+}
+.providerHeading {
+  margin-bottom: 6px;
+}
+#chooseSetup,
+#guideBack,
+#guideDocs,
+#guideRefresh {
+  color: var(--accent);
+  font-size: 13px;
+  padding: 6px 0;
+}
+#guideBack {
+  margin-top: 10px;
+}
+#guideTitle {
+  font-size: 17px;
+  outline: none;
+  margin: 6px 0 12px;
+}
+#guideChoices button {
+  width: 100%;
+  min-height: 44px;
+  position: relative;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 13px 28px 13px 14px;
+  border: 1px solid var(--line);
+  margin-bottom: 9px;
+  color: var(--ink);
+}
+#guideChoices button::after {
+  content: "›";
+  position: absolute;
+  right: 12px;
+  top: calc(50% - 13px);
+  color: var(--accent);
+  font-size: 21px;
+}
+#guideChoices button:hover,
+#guideChoices button:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+#guideChoices span {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: normal;
+  margin-top: 4px;
+}
+#guideSummary {
+  background: var(--accent-soft);
+  padding: 12px 14px;
+  margin: 12px 0;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+#guideSummary strong {
+  color: var(--accent);
+}
+#guideSummary p {
+  margin-bottom: 0;
+  color: var(--ink);
+}
+#guideSpeed {
+  color: var(--ink);
+  font-weight: 500;
+}
+#useSetup {
+  width: 100%;
+  padding: 10px;
+  margin-top: 10px;
+}
+/* ---- Robot head + pill: the primary presence ----
+   The robot head (robot-heads, square, AstraDesk blue) is the
+   character, over a pale blue pill — not a big dark settings box.
+   The head animates itself on its canvas (blinks, glances, hops);
+   this CSS only sizes its mount. Motion is transform/opacity only,
+   off under prefers-reduced-motion (the engine also draws a still
+   pose then). The round-3 flower orb is retired: one character only. */
+#orbView {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Attached, Skydive-style: the head overlaps the pill's top edge,
+     no gap between them — head + pill read as one unit. The overlap
+     is the negative margin on #orb below, not a gap here. */
+  gap: 0;
+  padding: 14px 16px 4px;
+  -webkit-app-region: drag;
+}
+#orbView button {
+  -webkit-app-region: no-drag;
+}
+#orb {
+  width: 112px;
+  height: 112px;
+  min-height: 112px;
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+  line-height: 0;
+  /* Attached to the pill: the head's bottom 16px sits over the pill's
+     top edge, centred, like Skydive's orb. z-index keeps the head
+     above the pill; the pill's extra top padding keeps its text clear
+     of the overlap. */
+  position: relative;
+  z-index: 2;
+  margin-bottom: -16px;
+}
+/* The head's canvas overflows its 112px box on hops and glow, like a
+   box-shadow: the button must not clip it. */
+#orb {
+  overflow: visible;
+}
+#robotHead {
+  display: block;
+  width: 112px;
+  height: 112px;
+}
+#pillRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  /* Below the head: the head overlaps this row's top edge. */
+  position: relative;
+  z-index: 1;
+  /* Balances the 24px gear + 8px gap on the right, so the pill —
+     and the head centred above it — sit centred on the window
+     instead of 16px left of centre. */
+  padding-left: 32px;
+}
+#taskPill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  cursor: pointer;
+  padding: 10px 10px 10px 18px;
+  border-radius: 999px;
+  border: 1px solid #9fd4e88c;
+  /* Pale blue pill, dark text — the target. Always light, so it reads
+     the same in both themes, like the conversation card. The tint is
+     the GlassyUI frost now (glassy.css, preset "pill"), not a solid
+     fill: rgba(191,233,245,0.72) over the blurred desktop. */
+  color: #16202e;
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+#pillText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+#pillLock {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: #16202e;
+}
+#pillLock svg {
+  width: 16px;
+  height: 16px;
+}
+.pill-stop {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  /* Glass stop dot (glassy.css, preset "control"): translucent black
+     over the blurred desktop, white square on top. */
+  color: #fff;
+  padding: 0;
+  min-height: 30px;
+  border: 0;
+}
+.pill-stop svg {
+  width: 16px;
+  height: 16px;
+  fill: #fff;
+  stroke: none;
+}
+/* Settings button beside the pill: small and quiet, not a loud round
+   button. 24px, no background, no border, muted at 45% opacity, full
+   opacity on hover/focus. It must never compete with the pill. */
+#pillGear {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 3px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  opacity: 0.45;
+}
+#pillGear:hover {
+  background: transparent;
+  opacity: 1;
+}
+#pillGear:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+/* The expanded pill: the full text lives INSIDE the pill, on its own
+   wrapped line — the pill grows taller, it is not a second box below.
+   Hidden unless the pill is expanded; the one-line text is hidden
+   at the same time, so no utterance ever shows twice. */
+#taskPill #pillFullText {
+  flex: 1 1 100%;
+  white-space: pre-wrap;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  padding-top: 2px;
+}
+.confirm-row {
+  display: flex;
+  flex: 1 1 100%;
+  gap: 8px;
+  margin-top: 4px;
+}
+.confirm-row:not(:has(button:not([hidden]))) {
+  display: none;
+}
+/* Typing mode: the pill text swaps for the input in place — same
+   pill, same row, nothing appears below it. */
+body.typing #pillText {
+  display: none;
+}
+/* Agent cursor styles live in label.css: the overlay page loads that
+   file, not this one. */
+#selfCheckList p {
+  margin: 4px 0;
+}
+#selfCheckList .ok {
+  color: var(--ok);
+}
+#selfCheckList .missing {
+  color: var(--danger);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
