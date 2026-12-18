@@ -12,6 +12,7 @@ pub mod consent;
 pub mod control;
 pub mod crash;
 pub mod desktop;
+pub mod doctor;
 pub mod fakes;
 pub mod gate;
 pub mod launch;

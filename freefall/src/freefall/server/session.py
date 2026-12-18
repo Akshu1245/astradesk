@@ -33,10 +33,13 @@ from ..providers import get_provider
 from ..redact import redact
 from ..tasks import TaskStore
 from ..tasks.routines import Recording
-from ..elements import ElementStore
+from ..elements import ACTIONABLE, ElementStore
 from ..types import Frame
 from .dispatch import DryRunOnly, MissingKey, SessionBrain, WireGate, WireSink, scripted
 from . import routines
+
+# Patch 23: fewer controls than this and observe sends the picture too.
+ELEMENTS_USABLE_MIN = 3
 
 HEADER = struct.Struct(">BdI")
 ACTION_TIMES_KEPT = 200
@@ -1216,10 +1219,33 @@ class Session:
                     await self.warming
             await self.stop(False)
 
+    def element_report(self, frame) -> dict:
+        """Patch 23: the element list for `frame` as compact text lines, cut
+        to the element budget (about 4 characters a token). `usable` says
+        whether it has enough controls to act on without the picture."""
+        if not self.target_app or self.local:
+            return dict(lines=[], usable=False, reason="no element list: bind the client to one app (--private NAME)")
+        table = self.elements.for_frame(frame.width, frame.height)
+        if table is None:
+            return dict(lines=[], usable=False, reason="no element list for this frame yet")
+        budget = (getattr(self.cfg, "element_budget", 0) or 600) * 4
+        lines, dropped, dropped_actionable = table.lines_within(budget)
+        actionable = sum(
+            1 for el in table.elements.values() if el.get("role") in ACTIONABLE and el.get("enabled") is not False
+        )
+        return dict(
+            table=table.table,
+            frame_seq=table.frame_seq,
+            lines=lines,
+            dropped=dropped,
+            usable=actionable >= ELEMENTS_USABLE_MIN and dropped_actionable == 0 and not table.truncated,
+            tokens=sum(len(line) + 1 for line in lines) // 4,
+        )
+
     async def call(self, op, **args):
         if self.local and op == "run_task":
             self.validate_mode(args.get("mode") or self.mode)
-        if self.local and op in ("observe", "run_task", "act", "decide") and not self.capture:
+        if self.local and op in ("observe", "elements", "run_task", "act", "decide") and not self.capture:
             from ..capture.backends import make_backend
             from ..capture.capturer import Capturer
             from ..capture.displays import pick_display
@@ -1242,13 +1268,26 @@ class Session:
                 if not await self.ring.wait_first():
                     raise ValueError("no screen frame")
                 f = self.ring.newest()
-                return dict(
-                    jpeg=f.b64(),
+                # Patch 23: UIA first. With a usable element list the screen
+                # goes as text; the JPEG only when asked or when no list helps.
+                listed = self.element_report(f)
+                image = args.get("image")
+                if image is None:
+                    image = listed.get("usable") is not True
+                out = dict(
                     seq=f.seq,
                     label=self.status,
                     mode=self.mode,
                     tasks=await self.call("tasks"),
+                    elements=listed,
                 )
+                if image:
+                    out["jpeg"] = f.b64()
+                return out
+            case "elements":
+                if not await self.ring.wait_first():
+                    raise ValueError("no screen frame")
+                return self.element_report(self.ring.newest())
             case "tasks":
                 return [self.describe(t) for t in self.tasks.list()]
             case "task_status":

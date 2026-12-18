@@ -132,14 +132,23 @@ def build(bridge=None, host="127.0.0.1", port=8766, *, http=False):
     )
 
     @m.tool()
-    async def freefall_observe():
-        """Return the latest JPEG, frame sequence, mode, label and task states."""
-        data = await bridge.call("observe")
-        jpeg = data.pop("jpeg")
-        return [
-            TextContent(type="text", text=json.dumps(data)),
-            ImageContent(type="image", data=jpeg, mimeType="image/jpeg"),
-        ]
+    async def freefall_observe(image: bool | None = None):
+        """Return the screen's element list as text lines (`#n role "name" @x,y`), the frame
+        sequence, mode, label and task states. UIA first: the JPEG comes too only when the list
+        has too few usable controls, or when `image` is true; `image` false never sends it."""
+        data = await bridge.call("observe", image=image)
+        jpeg = data.pop("jpeg", None)
+        out = [TextContent(type="text", text=json.dumps(data))]
+        if jpeg is not None:
+            out.append(ImageContent(type="image", data=jpeg, mimeType="image/jpeg"))
+        return out
+
+    @m.tool()
+    async def freefall_elements() -> dict:
+        """The element list of the bound app as compact text lines, cut to the element budget,
+        with an estimated token count. No picture. Use `press #n` / `type #n "text"` in
+        freefall_act to act on an element; risky steps still wait for the user in the app."""
+        return await bridge.call("elements")
 
     @m.tool()
     async def freefall_run_task(

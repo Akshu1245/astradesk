@@ -68,6 +68,10 @@ pub struct Args {
     pub voice_kokoro: Option<String>,
     /// Patch 15: `--control-stdin`, steered by the bar (see [`crate::control`]).
     pub control_stdin: bool,
+    /// Patch 23: `--doctor`: print one JSON report and exit; touches nothing.
+    pub doctor: bool,
+    /// Patch 23: `--reads N`: element reads the doctor times (default 5).
+    pub reads: u32,
 }
 
 /// The speech detector for `--listen`: Silero from `--silero`, or from
@@ -138,6 +142,8 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
         stt_local: None,
         voice_kokoro: None,
         control_stdin: false,
+        doctor: false,
+        reads: crate::doctor::DEFAULT_READS,
     };
     let (args, brain_args) = match args.iter().position(|x| x == "--") {
         Some(i) => (&args[..i], args[i + 1..].to_vec()),
@@ -201,6 +207,14 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
             }
             "--no-ack" => a.no_ack = true,
             "--control-stdin" => a.control_stdin = true,
+            "--doctor" => a.doctor = true,
+            "--reads" => {
+                let n: u32 = value()?.parse().map_err(|_| "reads must be a number")?;
+                if !(1..=100).contains(&n) {
+                    return Err("reads is 1 to 100".into());
+                }
+                a.reads = n;
+            }
             "--help" | "-h" => return Err(USAGE.into()),
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
         }
@@ -211,6 +225,11 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     // released on Esc twice, takeover mid-batch, a cut-short SendInput, drive
     // points and keys refused outside the target in Private mode) are tested
     // with fakes here and by `e2e_windows` on a real desktop.
+    if a.doctor
+        && (a.text.is_some() || a.listen || a.reflex.is_some() || a.start_brain || a.juno || a.mode != Mode::DryRun)
+    {
+        return Err("--doctor only reads; use it alone or with --private NAME and --reads N".into());
+    }
     if a.text.as_ref().is_some_and(|text| text.trim().is_empty()) {
         return Err("--text needs a non-empty request".into());
     }
@@ -254,7 +273,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     Ok(a)
 }
 
-pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen | --reflex [PROVIDER] [--idle N]] [--mode dry-run|background|guide|drive] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--stt-local DIR|default] [--voice-kokoro DIR|default] [--end-ms N] [--no-ack] [--control-stdin] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
+pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen | --reflex [PROVIDER] [--idle N]] [--mode dry-run|background|guide|drive] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--stt-local DIR|default] [--voice-kokoro DIR|default] [--end-ms N] [--no-ack] [--control-stdin] [--doctor [--private NAME] [--reads N]] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
 
 /// Reflex mode closes after this long with nothing said and nothing done.
 pub const REFLEX_IDLE_S: u64 = 60;
@@ -301,6 +320,27 @@ pub fn ax_read_summary(reads: &[(usize, f64)]) -> Option<String> {
 /// The binaries' exit code for a run: 0 when the task finished (or there was
 /// no task, only a connection check), 1 with the reason on stderr otherwise.
 /// Lines already went to stdout, so a failed task still shows its results.
+/// Patch 23: `--doctor`. Prints one JSON line; exit 0 when nothing needs
+/// fixing, 1 otherwise. It reads the screen's element list and times one
+/// capture; it sends no input and starts no brain.
+pub fn run_doctor(client_name: &str, a: &Args, mut backends: Backends, target: Option<TargetBinding>) -> i32 {
+    let exe = std::env::current_exe().ok();
+    let exe_dir = exe.as_deref().and_then(std::path::Path::parent);
+    let input = crate::doctor::DoctorInput {
+        client: client_name,
+        app: a.private.as_deref().zip(target),
+        reads: a.reads,
+        exe_dir,
+        models_dir: crate::paths::models_dir().ok(),
+        relay_built: cfg!(feature = "relay"),
+        relay_listening: !crate::launch::port_free(crate::relay::DEFAULT_PORT),
+        brain_exe_env: std::env::var(crate::launch::BRAIN_EXE_ENV).ok(),
+    };
+    let report = crate::doctor::doctor(&mut backends, &input);
+    println!("{report}");
+    if report["ok"] == true { 0 } else { 1 }
+}
+
 pub fn exit_code(result: Result<(), String>) -> i32 {
     match result {
         Ok(()) => 0,
@@ -320,6 +360,10 @@ pub fn main(client_name: &str, real: fn() -> Result<Backends, String>) -> i32 {
             return 2;
         }
     };
+    if a.doctor && a.fake {
+        let target = a.private.as_ref().map(|_| FAKE_TARGET);
+        return run_doctor(client_name, &a, fakes::backends(target).0, target);
+    }
     let backends = if a.fake {
         fakes::backends(a.private.as_ref().map(|_| FAKE_TARGET)).0
     } else {
@@ -331,6 +375,10 @@ pub fn main(client_name: &str, real: fn() -> Result<Backends, String>) -> i32 {
             }
         }
     };
+    if a.doctor {
+        // This generic path cannot bind an app; the Windows binary can.
+        return run_doctor(client_name, &a, backends, None);
+    }
     exit_code(run_with_output(
         client_name,
         &a,
@@ -1133,5 +1181,19 @@ mod tests {
         assert!(parse_args(&s(&["--reflex", "--mode", "background"])).is_err());
         assert!(parse_args(&s(&["--reflex", "--juno"])).is_err());
         assert!(parse_args(&s(&["--reflex", "--idle", "0"])).is_err());
+    }
+
+    #[test]
+    fn doctor_reads_only_and_takes_its_own_flags() {
+        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let a = parse_args(&s(&["--doctor", "--private", "Telegram", "--reads", "10"])).unwrap();
+        assert!(a.doctor);
+        assert_eq!(a.reads, 10);
+        assert_eq!(parse_args(&s(&["--doctor"])).unwrap().reads, crate::doctor::DEFAULT_READS);
+        assert!(parse_args(&s(&["--doctor", "--text", "hi"])).is_err());
+        assert!(parse_args(&s(&["--doctor", "--mode", "drive"])).is_err());
+        assert!(parse_args(&s(&["--doctor", "--juno"])).is_err());
+        assert!(parse_args(&s(&["--doctor", "--reads", "0"])).is_err());
+        assert!(parse_args(&s(&["--doctor", "--reads", "500"])).is_err());
     }
 }

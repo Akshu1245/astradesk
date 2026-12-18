@@ -69,6 +69,14 @@ pub fn main() -> i32 {
         }
         return runner::exit_code(r);
     }
+    // Patch 23: a read-only report; no consent, brain or input needed.
+    if a.doctor {
+        if a.fake {
+            let target = a.private.as_ref().map(|_| FAKE_TARGET);
+            return runner::run_doctor(CLIENT_NAME, &a, fakes::backends(target).0, target);
+        }
+        return doctor_real(&a);
+    }
     // Drive moves the real mouse and keyboard: ask once, before anything starts.
     if let Err(e) = runner::drive_consent(&a) {
         return runner::exit_code(Err(e));
@@ -95,6 +103,28 @@ pub fn main() -> i32 {
         real(&a, print)
     };
     runner::exit_code(started.explain(result))
+}
+
+#[cfg(windows)]
+fn doctor_real(a: &Args) -> i32 {
+    let setup = || -> Result<_, String> {
+        win::init()?;
+        let target = a.private.as_deref().map(win::find_target).transpose()?;
+        Ok((win::backends(target, None)?, target))
+    };
+    match setup() {
+        Ok((backends, target)) => runner::run_doctor(CLIENT_NAME, a, backends, target),
+        Err(e) => {
+            println!("{}", serde_json::json!({"ok": false, "fixes": [e]}));
+            1
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn doctor_real(_: &Args) -> i32 {
+    println!("{}", serde_json::json!({"ok": false, "fixes": ["--doctor without --fake runs on Windows only"]}));
+    1
 }
 
 #[cfg(windows)]
