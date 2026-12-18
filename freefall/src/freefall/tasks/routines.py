@@ -12,6 +12,14 @@ from ..redact import redact
 from ..safety.gate import SENSITIVE_FIELD, SafetyGate, fast_name_ok
 
 MAX_STEPS = 40
+# Patch 24 (idea from OpenSky's workflows, no code copied): steps that check
+# the screen instead of acting. They name an element by role and name, like
+# every other step, and may name text or pictures as well as controls.
+CHECKS = ("wait_for", "expect")
+CHECK_ROLES = ACTIONABLE | {"text", "image", "AXStaticText", "AXHeading", "AXImage"}
+WAIT_DEFAULT_S = 5
+WAIT_MAX_S = 10
+MAX_FILL = 80
 
 
 def _public_line(value: Any, limit: int) -> bool:
@@ -48,12 +56,27 @@ def _valid_goal(request: str, target: str) -> bool:
     )
 
 
+def valid_fill(text: Any) -> bool:
+    """Patch 24: what `run NAME with WORDS` puts in the routine's blank. Plain
+    words only: it is typed as text, never read as a command, never saved,
+    and nothing that looks like a code, a number or a secret goes in."""
+    if not isinstance(text, str) or not _public_line(text, MAX_FILL) or "\n" in text:
+        return False
+    for w in text.split():
+        if not all(ch.isalnum() or ch in ".,-'&:!?()" for ch in w):
+            return False
+        if sum(ch.isdigit() for ch in w) > 3:
+            return False  # a code, a card or an account number never goes in
+    return not any(SENSITIVE_FIELD.search(r) for r in readings(text))
+
+
 @dataclass(frozen=True)
 class Step:
     action: str
     role: str = ""
     label: str = ""
     word: int | None = None
+    seconds: int | None = None
 
     def payload(self) -> dict:
         if self.action == "plan" and not self.role:
@@ -61,6 +84,8 @@ class Step:
         result: dict[str, Any] = dict(action=self.action, role=self.role, label=self.label)
         if self.word is not None:
             result["word"] = self.word
+        if self.seconds is not None:
+            result["seconds"] = self.seconds
         return result
 
     @classmethod
@@ -70,6 +95,16 @@ class Step:
         if not isinstance(data, dict):
             raise ValueError("invalid routine step")
         action, role, label = data.get("action"), data.get("role"), data.get("label")
+        if action in CHECKS:
+            if not isinstance(role, str) or role not in CHECK_ROLES or not _public_line(label, 200):
+                raise ValueError("invalid routine check")
+            seconds = data.get("seconds", WAIT_DEFAULT_S if action == "wait_for" else None)
+            if action == "wait_for" and (type(seconds) is not int or not 1 <= seconds <= WAIT_MAX_S):
+                raise ValueError("wait_for needs 1 to 10 seconds")
+            step = cls(action, role, label, None, seconds)
+            if (action == "expect" and "seconds" in data) or set(data) - {"action", "role", "label", "seconds"}:
+                raise ValueError("unexpected routine field")
+            return step
         if action not in ("press", "focus", "type", "plan") or not isinstance(role, str) or role not in ACTIONABLE:
             raise ValueError("invalid routine action or role")
         if not _public_line(label, 200):
@@ -85,9 +120,16 @@ class Step:
             raise ValueError("unexpected routine field")
         return step
 
-    def resolve(self, table: ElementTable, request: str) -> Command | None:
-        """Rebuild an element command for exactly one enabled target in this frame."""
-        if self.action == "plan" or table.truncated:
+    def present(self, table: ElementTable) -> bool:
+        """A check step: exactly one element with this role and name is shown."""
+        return (
+            sum(1 for el in table.elements.values() if el["role"] == self.role and element_name(el) == self.label) == 1
+        )
+
+    def resolve(self, table: ElementTable, request: str, fill: str | None = None) -> Command | None:
+        """Rebuild an element command for exactly one enabled target in this frame.
+        fill (patch 24) replaces the saved word in a type step."""
+        if self.action in ("plan", *CHECKS) or table.truncated:
             return None
         matches = [
             (n, el) for n, el in table.elements.items() if el["role"] == self.role and element_name(el) == self.label
@@ -101,7 +143,7 @@ class Step:
         if self.action == "type":
             if not _search_field(el):
                 return None
-            line += " " + quote(_word(request, self.word))
+            line += " " + quote(fill if fill is not None else _word(request, self.word))
         cmd = parse_line(line, width=table.width, height=table.height, elements=table)
         return cmd if isinstance(cmd, Command) else None
 
@@ -115,6 +157,19 @@ class Routine:
     def payload(self) -> dict:
         return dict(request=self.request, target=self.target, steps=[step.payload() for step in self.steps])
 
+    def has_blank(self) -> bool:
+        return any(s.action == "type" for s in self.steps)
+
+    def request_with(self, fill: str | None) -> str:
+        """The request as the user would say it with `fill` in the blank: the
+        saved word of each type step is swapped for fill (patch 24)."""
+        if fill is None:
+            return self.request
+        words = self.request.split()
+        for i in {s.word for s in self.steps if s.action == "type" and s.word}:
+            words[i - 1] = fill
+        return " ".join(words)
+
     @classmethod
     def read(cls, data: dict) -> Routine:
         if not isinstance(data, dict) or set(data) != {"request", "target", "steps"}:
@@ -122,7 +177,10 @@ class Routine:
         request, target, steps = data["request"], data["target"], data["steps"]
         if not _valid_goal(request, target) or not isinstance(steps, list) or not 1 <= len(steps) <= MAX_STEPS:
             raise ValueError("invalid routine")
-        return cls(request, target, tuple(Step.read(step, request) for step in steps))
+        result = cls(request, target, tuple(Step.read(step, request) for step in steps))
+        if all(s.action in CHECKS for s in result.steps):
+            raise ValueError("a routine needs at least one action step")
+        return result
 
 
 @dataclass

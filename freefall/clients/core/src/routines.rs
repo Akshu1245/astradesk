@@ -74,6 +74,43 @@ pub fn steps(plan: &Value) -> usize {
     plan["steps"].as_array().map_or(0, Vec::len)
 }
 
+/// Patch 24: remove one routine by name (case and spaces ignored). Saving
+/// and removing happen only from typed flags, never from speech.
+pub fn forget(path: &Path, name: &str) -> Result<usize, String> {
+    let mut rows = load(path)?;
+    let before = rows.len();
+    rows.retain(|r| r["name"].as_str().map(key) != Some(key(name)));
+    if rows.len() == before {
+        return Err(format!("routines: no routine named {name:?}"));
+    }
+    let tmp = path.with_extension("json.tmp");
+    let text = serde_json::to_string_pretty(&rows).map_err(|e| e.to_string())?;
+    std::fs::write(&tmp, text).map_err(|e| format!("routines: {e}"))?;
+    std::fs::rename(&tmp, path).map_err(|e| format!("routines: {e}"))?;
+    Ok(rows.len())
+}
+
+/// Patch 24: one line per saved routine, for `--list-routines`.
+pub fn describe(rows: &[Value]) -> Vec<String> {
+    if rows.is_empty() {
+        return vec!["routines: none saved on this laptop".into()];
+    }
+    let mut lines = vec![format!("routines: {} saved on this laptop", rows.len())];
+    for r in rows {
+        let all = r["plan"]["steps"].as_array().cloned().unwrap_or_default();
+        let is = |s: &Value, a: &[&str]| s["action"].as_str().is_some_and(|x| a.contains(&x));
+        let checks = all.iter().filter(|s| is(s, &["wait_for", "expect"])).count();
+        let blank = all.iter().any(|s| is(s, &["type"]));
+        let name = r["name"].as_str().unwrap_or("?");
+        lines.push(format!(
+            "  {name:?}: {} steps, {checks} checks{}",
+            all.len() - checks,
+            if blank { format!(", say \"run {name} with WORDS\" to type other words") } else { String::new() }
+        ));
+    }
+    lines
+}
+
 /// The brain's replay summary among a finished task's notes, if any.
 pub fn replay_line(notes: &[String]) -> Option<&str> {
     notes
@@ -130,6 +167,22 @@ mod tests {
         }
         assert!(save(&p, "one more", &json!({"steps": []})).is_err());
         assert!(save(&p, "r3", &json!({"steps": []})).is_ok()); // replacing is fine
+    }
+
+    #[test]
+    fn forget_removes_one_and_lists_the_rest() {
+        let p = tmp("forget");
+        let typed = json!({"steps": [{"action": "type"}, {"action": "press"}, {"action": "expect"}]});
+        save(&p, "Find Text", &typed).unwrap();
+        save(&p, "send", &json!({"steps": [{"action": "press"}]})).unwrap();
+        let lines = describe(&load(&p).unwrap());
+        assert_eq!(lines[0], "routines: 2 saved on this laptop");
+        assert!(lines[1].contains("\"Find Text\": 2 steps, 1 checks, say \"run Find Text with WORDS\""), "{lines:?}");
+        assert!(lines[2].ends_with("1 steps, 0 checks"), "{lines:?}");
+        assert_eq!(forget(&p, " find  text ").unwrap(), 1);
+        assert!(forget(&p, "find text").is_err());
+        assert_eq!(describe(&load(&p).unwrap()).len(), 2);
+        assert_eq!(describe(&[])[0], "routines: none saved on this laptop");
     }
 
     #[test]

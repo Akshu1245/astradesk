@@ -72,6 +72,10 @@ pub struct Args {
     pub routines: Option<String>,
     /// `--teach NAME`: save the finished task as a routine under NAME.
     pub teach: Option<String>,
+    /// Patch 24: `--list-routines` prints the saved routines and exits.
+    pub list_routines: bool,
+    /// Patch 24: `--forget-routine NAME` removes one and exits.
+    pub forget_routine: Option<String>,
 }
 
 /// The speech detector for `--listen`: Silero from `--silero`, or from
@@ -144,6 +148,8 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
         control_stdin: false,
         routines: None,
         teach: None,
+        list_routines: false,
+        forget_routine: None,
     };
     let (args, brain_args) = match args.iter().position(|x| x == "--") {
         Some(i) => (&args[..i], args[i + 1..].to_vec()),
@@ -221,6 +227,8 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
                 }
                 a.teach = Some(v);
             }
+            "--list-routines" => a.list_routines = true,
+            "--forget-routine" => a.forget_routine = Some(value()?),
             "--control-stdin" => a.control_stdin = true,
             "--help" | "-h" => return Err(USAGE.into()),
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
@@ -247,7 +255,19 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     if a.stt_local.is_some() && !a.listen {
         return Err("--stt-local is for --listen".into());
     }
-    if (a.routines.is_some() || a.teach.is_some()) && a.private.is_none() {
+    let admin = a.list_routines || a.forget_routine.is_some();
+    if admin {
+        if a.routines.is_none() {
+            return Err("--list-routines and --forget-routine need --routines FILE|default".into());
+        }
+        if a.list_routines && a.forget_routine.is_some() {
+            return Err("pick one of --list-routines and --forget-routine".into());
+        }
+        if a.teach.is_some() || a.text.is_some() || a.listen || a.reflex.is_some() || a.start_brain || a.juno {
+            return Err("--list-routines and --forget-routine only edit the file; they run no task".into());
+        }
+    }
+    if !admin && (a.routines.is_some() || a.teach.is_some()) && a.private.is_none() {
         return Err("--routines and --teach need --private APP (routines name the app's elements)".into());
     }
     if a.teach.is_some() && (a.routines.is_none() || (a.text.is_none() && !a.listen)) {
@@ -281,7 +301,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     Ok(a)
 }
 
-pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen | --reflex [PROVIDER] [--idle N]] [--mode dry-run|background|guide|drive] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--stt-local DIR|default] [--voice-kokoro DIR|default] [--end-ms N] [--no-ack] [--control-stdin] [--routines FILE|default [--teach NAME]] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
+pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen | --reflex [PROVIDER] [--idle N]] [--mode dry-run|background|guide|drive] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--stt-local DIR|default] [--voice-kokoro DIR|default] [--end-ms N] [--no-ack] [--control-stdin] [--routines FILE|default [--teach NAME | --list-routines | --forget-routine NAME]] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
 
 /// Reflex mode closes after this long with nothing said and nothing done.
 pub const REFLEX_IDLE_S: u64 = 60;
@@ -338,6 +358,31 @@ pub fn exit_code(result: Result<(), String>) -> i32 {
     }
 }
 
+/// Patch 24: `--list-routines` and `--forget-routine` work on the file
+/// alone and connect to nothing. None: this run is not one of them.
+pub fn routine_admin(a: &Args) -> Option<Result<Vec<String>, String>> {
+    let file = std::path::PathBuf::from(a.routines.as_ref()?);
+    if a.list_routines {
+        return Some(crate::routines::load(&file).map(|rows| crate::routines::describe(&rows)));
+    }
+    let name = a.forget_routine.as_ref()?;
+    Some(crate::routines::forget(&file, name).map(|left| vec![format!("routine removed: {name:?} ({left} left)")]))
+}
+
+/// Print a [`routine_admin`] result; the exit code.
+pub fn print_admin(r: Result<Vec<String>, String>) -> i32 {
+    match r {
+        Ok(lines) => {
+            lines.iter().for_each(|l| println!("{l}"));
+            0
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            1
+        }
+    }
+}
+
 pub fn main(client_name: &str, real: fn() -> Result<Backends, String>) -> i32 {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let a = match parse_args(&args) {
@@ -347,6 +392,9 @@ pub fn main(client_name: &str, real: fn() -> Result<Backends, String>) -> i32 {
             return 2;
         }
     };
+    if let Some(r) = routine_admin(&a) {
+        return print_admin(r);
+    }
     let backends = if a.fake {
         fakes::backends(a.private.as_ref().map(|_| FAKE_TARGET)).0
     } else {
@@ -867,6 +915,23 @@ mod routine_line_tests {
         assert!(lines[0].contains("2 of 2 steps replayed"));
         assert!(lines[1].starts_with("routine not saved"));
         assert!(!file.exists());
+    }
+
+    #[test]
+    fn list_and_forget_edit_the_file_and_run_nothing() {
+        let v = |s: &[&str]| parse_args(&s.iter().map(|x| x.to_string()).collect::<Vec<_>>());
+        let file = std::env::temp_dir().join(format!("ff-admin-{}.json", std::process::id()));
+        let f = file.display().to_string();
+        assert!(v(&["--list-routines"]).is_err());
+        assert!(v(&["--routines", &f, "--list-routines", "--text", "x"]).is_err());
+        assert!(v(&["--routines", &f, "--list-routines", "--forget-routine", "a"]).is_err());
+        let a = v(&["--routines", &f, "--list-routines"]).unwrap();
+        assert_eq!(routine_admin(&a).unwrap().unwrap()[0], "routines: none saved on this laptop");
+        crate::routines::save(&file, "a", &json!({"steps": [{"action": "press"}]})).unwrap();
+        let a = v(&["--routines", &f, "--forget-routine", "A"]).unwrap();
+        assert_eq!(routine_admin(&a).unwrap().unwrap()[0], "routine removed: \"A\" (0 left)");
+        assert!(routine_admin(&v(&["--fake", "--text", "x"]).unwrap()).is_none());
+        let _ = std::fs::remove_file(&file);
     }
 
     #[test]

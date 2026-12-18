@@ -177,18 +177,21 @@
       "examples": [{"text": "show me a dry run"}, {"text": "show me a dry run", "replay": true}, {"text": "run weekly report", "routine_only": true}]
     },
     "RoutineStep": {
-      "description": "Resolve a role and label in the live table. A type step uses a one-based word in the original request, never an arbitrary command or a field value. A plan step hands off to the normal planner.",
+      "description": "Resolve a role and label in the live table. A type step uses a one-based word in the original request, never an arbitrary command or a field value. A plan step hands off to the normal planner. Patch 24: wait_for (up to seconds, 1 to 10, default 5) and expect check that exactly one element with this role and label is shown, and stop the routine when it is not.",
       "type": "object", "required": ["action"], "additionalProperties": false,
       "properties": {
-        "action": {"enum": ["press", "focus", "type", "plan"]},
+        "action": {"enum": ["press", "focus", "type", "plan", "wait_for", "expect"]},
         "role": {"type": "string", "minLength": 1, "maxLength": 64},
         "label": {"type": "string", "minLength": 1, "maxLength": 200},
-        "word": {"type": "integer", "minimum": 1, "maximum": 512}
+        "word": {"type": "integer", "minimum": 1, "maximum": 512},
+        "seconds": {"type": "integer", "minimum": 1, "maximum": 10}
       },
       "oneOf": [
         {"properties": {"action": {"const": "plan"}}, "maxProperties": 1},
         {"properties": {"action": {"enum": ["press", "focus", "plan"]}}, "required": ["role", "label"], "maxProperties": 3},
-        {"properties": {"action": {"const": "type"}}, "required": ["role", "label", "word"]}
+        {"properties": {"action": {"const": "type"}}, "required": ["role", "label", "word"], "not": {"required": ["seconds"]}},
+        {"properties": {"action": {"const": "wait_for"}}, "required": ["role", "label"], "not": {"required": ["word"]}},
+        {"properties": {"action": {"const": "expect"}}, "required": ["role", "label"], "maxProperties": 3}
       ]
     },
     "RoutinePlan": {
@@ -209,7 +212,7 @@
           "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 80}, "plan": {"$ref": "#/$defs/RoutinePlan"}}
         }}
       },
-      "examples": [{"routines": []}, {"routines": [{"name": "weekly report", "plan": {"request": "Export this week", "target": "FixtureApp", "steps": [{"action": "press", "role": "AXButton", "label": "Export"}]}}]}]
+      "examples": [{"routines": []}, {"routines": [{"name": "weekly report", "plan": {"request": "Export this week", "target": "FixtureApp", "steps": [{"action": "press", "role": "AXButton", "label": "Export"}]}}]}, {"routines": [{"name": "send note", "plan": {"request": "Send the note", "target": "FixtureApp", "steps": [{"action": "press", "role": "AXButton", "label": "Send"}, {"action": "wait_for", "role": "text", "label": "Sent", "seconds": 5}, {"action": "expect", "role": "AXButton", "label": "New"}]}}]}]
     },
     "MemorySet": {
       "x-events": ["memory.set"], "x-direction": "client-to-brain",

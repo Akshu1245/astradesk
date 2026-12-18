@@ -19,6 +19,8 @@ Laptop = run on Akshay's laptop and reported (reports read as claims, numbers ch
 | Token budget for element text, token report | 13 | Cloud only |
 | Speech models fetched on first run (get-models.ps1) | 13 | Untested: script never run |
 | Idle-skip count printed | 14 | Cloud only |
+| Teach a task once, replay it with no brain call | 17 | Cloud only. Held for the laptop gate |
+| Saved workflows: "run NAME with WORDS", wait and check steps, list and remove from the exe | 24 | Cloud only. Held for the laptop gate |
 | Relay feature compiling on Windows | 5 | Untested: the cloud can't build ring for Windows |
 | AstraDesk bar as the only UI (Tauri 2) | 15 plan | Not built |
 | Local memory layer | plan | Not built |

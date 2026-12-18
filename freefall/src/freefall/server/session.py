@@ -836,9 +836,9 @@ class Session:
         if not text.strip():
             raise ValueError("empty task")
         self.validate_mode(mode or self.mode)
-        routine = None
+        routine = fill = None
         if user and key is None and provider is None:
-            routine = routines.match(self.routines, text)
+            routine, fill = routines.match_fill(self.routines, text) or (None, None)
             if routine and (
                 not self.private_capture or routine.target != self.target_app or (mode or self.mode) == "guide"
             ):
@@ -871,7 +871,7 @@ class Session:
         self.current = t.id
         if not routine and user and self.private_capture and "routines" in self.capabilities and not b.cfg.guide:
             b.recording = Recording(t.title, self.target_app)
-        self.job = asyncio.create_task(self.plan(b, t, routine))
+        self.job = asyncio.create_task(self.plan(b, t, routine, fill))
         return self.describe(t)
 
     async def fresh(self):
@@ -880,7 +880,7 @@ class Session:
                 raise ValueError("waiting for a fresh frame")
             self.fresh_after = None
 
-    async def plan(self, b, t, routine=None):
+    async def plan(self, b, t, routine=None, fill=None):
         candidate = None
         try:
             await self.publish_tasks()
@@ -904,13 +904,13 @@ class Session:
                             fb = self.planning = self.brain(planning=True)
                             fb.cfg = dataclasses.replace(fb.cfg, max_turns=2)
                             try:
-                                r = await fb.run(routines.step_task(routine, step))
+                                r = await fb.run(routines.step_task(routine, step, fill))
                             finally:
                                 self.planning = replayer
                             tokens.extend(r.turn_tokens)
                             return r.status == "done"
 
-                        result = await routines.replay(b, routine, one_step, stats)
+                        result = await routines.replay(b, routine, one_step, stats, fill)
                         line = routines.saved_line(stats, len(routine.steps), tokens)
                         log(line)
                         self.tasks.note(line, t.id)
@@ -921,7 +921,7 @@ class Session:
                             b = self.planning = self.brain(planning=True)
                             b.hints.append(hint)
                             b.private_hints.append(hint)
-                            result = await b.run(routine.request)
+                            result = await b.run(routine.request_with(fill))
                 finally:
                     self.planning = None
             if b.cfg.guide:

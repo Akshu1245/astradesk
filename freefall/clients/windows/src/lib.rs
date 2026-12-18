@@ -62,6 +62,9 @@ pub fn main() -> i32 {
             return 2;
         }
     };
+    if let Some(r) = runner::routine_admin(&a) {
+        return runner::print_admin(r);
+    }
     if a.forget_consent {
         let r = freefall_client_core::paths::config_dir().and_then(|d| freefall_client_core::consent::forget(&d));
         if r.is_ok() {
