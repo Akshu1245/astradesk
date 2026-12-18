@@ -1,4 +1,4 @@
-# freefall-desk
+# astradesk
 
 Screen control and system control for the desktop, in one repo. Two apps live side by side here; they are not blended into one codebase.
 
