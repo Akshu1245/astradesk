@@ -112,9 +112,14 @@ above are fully tested on macOS.
 ## Packaging
 
 `packaging/build-msi.ps1` builds `Freefall-<version>-x64.msi` (WiX 5, pinned):
-the release client in `bin\` (added to PATH), a standalone CPython in
-`brain\python\` checked against the SHA-256 you pass, the brain installed into
-it from this checkout with its exactly pinned dependencies (wheels only), and
+the release client in `bin\` (added to PATH), CPython in `brain\python\`
+checked against the SHA-256 you pass (by default python.org's embeddable
+package, about 11 MB zipped; `-PythonKind standalone` for a
+python-build-standalone `install_only` archive), the brain installed into it
+from this checkout with only the packages in `packaging/brain-windows.txt`
+and no unused Pillow codecs, about 8 MB against 43 MB for every pinned
+dependency (`-FullBrain` adds the rest, which `freefall mcp` and signed
+in-place updates need; without them both say so and stop), and
 `freefall-brain.cmd` to start it on loopback. No path of the build machine
 ships: the client is built with `--remap-path-prefix` for the checkout and
 the cargo home, pip installs with `--no-compile`, `direct_url.json` and the
@@ -126,5 +131,6 @@ not sign, upload or publish. The `windows-msi` CI job runs it when the
 `FREEFALL_PY_URL` and `FREEFALL_PY_SHA256` repository variables are set.
 
 ```
-pwsh clients/windows/packaging/build-msi.ps1 -PythonUrl <install_only archive URL> -PythonSha256 <hex>
+pwsh clients/windows/packaging/build-msi.ps1 -PythonUrl <python-3.13.x-embed-amd64.zip URL> -PythonSha256 <hex from python.org>
+pwsh clients/windows/packaging/build-msi.ps1 -PythonKind standalone -PythonUrl <install_only archive URL> -PythonSha256 <hex> -FullBrain
 ```

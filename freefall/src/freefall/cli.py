@@ -1640,7 +1640,10 @@ def cmd_speech_model(args):
 
 
 def cmd_mcp(args):
-    from .mcp import run
+    try:
+        from .mcp import run
+    except ImportError as e:
+        raise SystemExit(f"freefall mcp needs the full brain install (missing: {e.name}); the trimmed Windows brain leaves it out")
 
     run(args.http)
 

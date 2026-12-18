@@ -277,8 +277,12 @@ def load_keys(path: Path | None = None) -> list[bytes]:
 
 
 def verify_signature(manifest: bytes, signature_b64: bytes, keys: list[bytes]) -> None:
-    from cryptography.exceptions import InvalidSignature
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    try:
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    except ImportError:
+        # The trimmed Windows brain ships without it; refuse rather than skip the check.
+        raise UpdateError("This brain was installed without the signature checker, so no update can be verified.") from None
 
     if not keys:
         raise UpdateError("This build has no update key, so no update can be verified.")

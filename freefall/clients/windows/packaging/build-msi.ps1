@@ -6,24 +6,34 @@
   1. cargo build --locked --release of freefall-windows. With -SileroModel
      (patch 7) it is built with Silero voice detection, and sherpa-onnx's DLLs
      and silero_vad.onnx (checked against its SHA-256) go into bin\.
-  2. A standalone CPython (python-build-standalone "install_only" archive for
-     x86_64-pc-windows-msvc), checked against the SHA-256 you pass.
-  3. The brain installed into it from this checkout with its exactly pinned
-     dependencies, wheels only (pip --only-binary=:all:).
+  2. Python, checked against the SHA-256 you pass. Default (patch 15,
+     -PythonKind embed): python.org's Windows embeddable package for x64, the
+     smallest CPython (about 11 MB zipped). -PythonKind standalone keeps the
+     python-build-standalone "install_only" archive of patches 1 to 14.
+  3. The brain from this checkout with its pinned packages, wheels only.
+     Default: only the 12 packages the brain runs on (brain-windows.txt) and
+     no unused Pillow codecs (AVIF, WebP, fonts, colour profiles, Tk): about
+     8 MB instead of 43 MB. -FullBrain installs every pinned dependency,
+     which `freefall mcp` and signed in-place updates need.
   4. WiX Toolset 5 (pinned) builds out\Freefall-<version>-x64.msi.
 
   It builds a file. It does not sign, upload or publish anything.
   Patch 7: first run on a real machine is the laptop test in the batch prompt.
 
 .EXAMPLE
-  pwsh clients/windows/packaging/build-msi.ps1 -PythonUrl <archive URL> -PythonSha256 <hex>
+  pwsh clients/windows/packaging/build-msi.ps1 -PythonUrl <python-3.13.x-embed-amd64.zip URL> -PythonSha256 <hex from python.org>
+  pwsh clients/windows/packaging/build-msi.ps1 -PythonKind standalone -PythonUrl <archive URL> -PythonSha256 <hex> -FullBrain
 #>
 param(
   [Parameter(Mandatory = $true)] [string] $PythonUrl,
   [Parameter(Mandatory = $true)] [ValidatePattern('^[0-9a-fA-F]{64}$')] [string] $PythonSha256,
   [string] $Version = "0.2.1",
   [string] $SileroModel = "",
-  [string] $WixVersion = "5.0.2"
+  [string] $WixVersion = "5.0.2",
+  [ValidateSet("embed", "standalone")] [string] $PythonKind = "embed",
+  [switch] $FullBrain,
+  # embed only: a Python on this build machine runs pip for the brain.
+  [string] $HostPython = "py"
 )
 
 $ErrorActionPreference = "Stop"
@@ -73,20 +83,73 @@ if ($WithSilero) {
   Copy-Item -LiteralPath $SileroModel -Destination (Join-Path $Bin "silero_vad.onnx")
 }
 
-Write-Host "2/4 standalone Python, checked"
-$Archive = Join-Path $Out "python.tar.gz"
-Invoke-WebRequest -Uri $PythonUrl -OutFile $Archive -UseBasicParsing
-$Actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $Archive).Hash
-if ($Actual -ne $PythonSha256.ToUpperInvariant()) { throw "Python archive SHA-256 is $Actual, expected $PythonSha256" }
-tar -xzf $Archive -C (Join-Path $Stage "brain")
-if ($LASTEXITCODE -ne 0) { throw "cannot extract the Python archive" }
-$Python = Join-Path $Stage "brain\python\python.exe"
-if (-not (Test-Path -LiteralPath $Python)) { throw "the archive has no python\python.exe (use an install_only build)" }
-
-Write-Host "3/4 brain and its pinned dependencies (wheels only)"
 $PyDir = Join-Path $Stage "brain\python"
-& $Python -I -m pip install --disable-pip-version-check --no-cache-dir --no-compile --no-warn-script-location --only-binary=:all: $Root
-if ($LASTEXITCODE -ne 0) { throw "pip install of the brain failed" }
+$Trimmed = Join-Path $Here "brain-windows.txt"
+if ($PythonKind -eq "embed") {
+  Write-Host "2/4 embeddable Python, checked"
+  $Archive = Join-Path $Out "python-embed.zip"
+  Invoke-WebRequest -Uri $PythonUrl -OutFile $Archive -UseBasicParsing
+  $Actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $Archive).Hash
+  if ($Actual -ne $PythonSha256.ToUpperInvariant()) { throw "Python zip SHA-256 is $Actual, expected $PythonSha256" }
+  Expand-Archive -LiteralPath $Archive -DestinationPath $PyDir
+  $Python = Join-Path $PyDir "python.exe"
+  $Pth = @(Get-ChildItem -LiteralPath $PyDir -Filter "python3*._pth")
+  if ($Pth.Count -ne 1) { throw "the zip has no single python3XX._pth (use the embeddable package)" }
+  $PyVer = $Pth[0].BaseName -replace '^python3', '3.'
+  $Site = Join-Path $PyDir "Lib\site-packages"
+  New-Item -ItemType Directory -Path $Site -Force | Out-Null
+  # The ._pth file is the whole search path: add site-packages, keep site off
+  # (no .pth files, no user site), so only what this build installs loads.
+  Add-Content -LiteralPath $Pth[0].FullName -Value "Lib\site-packages" -Encoding ascii
+
+  Write-Host "3/4 brain and its pinned packages (wheels only)"
+  $Wheels = Join-Path $Out "wheels"
+  & $HostPython -m pip wheel --disable-pip-version-check --no-cache-dir --no-deps -w $Wheels $Root
+  if ($LASTEXITCODE -ne 0) { throw "cannot build the brain wheel (needs pip on $HostPython)" }
+  $BrainWheel = @(Get-ChildItem -LiteralPath $Wheels -Filter "freefall-*.whl")
+  if ($BrainWheel.Count -ne 1) { throw "expected one freefall wheel in $Wheels" }
+  $Target = @("--disable-pip-version-check", "--no-cache-dir", "--no-compile", "--target", $Site,
+    "--platform", "win_amd64", "--python-version", $PyVer, "--implementation", "cp",
+    "--abi", ("cp" + ($PyVer -replace '\.', '')), "--only-binary=:all:")
+  if ($FullBrain) {
+    & $HostPython -m pip install @Target $BrainWheel[0].FullName
+  } else {
+    & $HostPython -m pip install @Target -r $Trimmed
+    if ($LASTEXITCODE -ne 0) { throw "pip install of the brain's packages failed" }
+    & $HostPython -m pip install @Target --no-deps $BrainWheel[0].FullName
+  }
+  if ($LASTEXITCODE -ne 0) { throw "pip install of the brain failed" }
+  $Bin = Join-Path $Site "bin"
+  if (Test-Path -LiteralPath $Bin) { Remove-Item -LiteralPath $Bin -Recurse -Force }
+} else {
+  Write-Host "2/4 standalone Python, checked"
+  $Archive = Join-Path $Out "python.tar.gz"
+  Invoke-WebRequest -Uri $PythonUrl -OutFile $Archive -UseBasicParsing
+  $Actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $Archive).Hash
+  if ($Actual -ne $PythonSha256.ToUpperInvariant()) { throw "Python archive SHA-256 is $Actual, expected $PythonSha256" }
+  tar -xzf $Archive -C (Join-Path $Stage "brain")
+  if ($LASTEXITCODE -ne 0) { throw "cannot extract the Python archive" }
+  $Python = Join-Path $PyDir "python.exe"
+  if (-not (Test-Path -LiteralPath $Python)) { throw "the archive has no python\python.exe (use an install_only build)" }
+
+  Write-Host "3/4 brain and its pinned packages (wheels only)"
+  if ($FullBrain) {
+    & $Python -I -m pip install --disable-pip-version-check --no-cache-dir --no-compile --no-warn-script-location --only-binary=:all: $Root
+  } else {
+    & $Python -I -m pip install --disable-pip-version-check --no-cache-dir --no-compile --no-warn-script-location --only-binary=:all: -r $Trimmed
+    if ($LASTEXITCODE -ne 0) { throw "pip install of the brain's packages failed" }
+    & $Python -I -m pip install --disable-pip-version-check --no-cache-dir --no-compile --no-warn-script-location --no-deps $Root
+  }
+  if ($LASTEXITCODE -ne 0) { throw "pip install of the brain failed" }
+  $Site = Join-Path $PyDir "Lib\site-packages"
+}
+if (-not $FullBrain) {
+  # Pillow codecs the brain never uses (it reads and writes JPEG and PNG
+  # only; tests pass with these removed). About 10.9 MB on Windows.
+  foreach ($m in "_avif", "_webp", "_imagingtk", "_imagingcms", "_imagingft") {
+    Get-ChildItem -LiteralPath (Join-Path $Site "PIL") -Filter "$m.*.pyd" | Remove-Item -Force
+  }
+}
 # Strip this machine's paths, as the macOS DMG build does:
 # - direct_url.json records the checkout this was installed from (file:///...);
 # - console-script launchers in Scripts\ embed the build-time python.exe path
