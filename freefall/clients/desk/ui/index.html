@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+    />
+    <title>AstraDesk</title>
+    <link rel="stylesheet" href="glassy.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <!-- Primary presence: the robot head + the pill, and NOTHING else.
+           The pill IS the conversation surface, Skydive-style: one line
+           only (Listening / Thinking / the current utterance or reply,
+           truncated with an ellipsis). Click the pill to expand it to the
+           full text; click again to collapse. Click the head to type —
+           the pill itself becomes the text field. There is no box, card
+           or second row below the pill: no conversation card, no privacy
+           banner, no identity line. Privacy shows as a lock in the pill,
+           and in full in the expanded pill. History lives in Settings. -->
+      <section id="orbView" aria-label="AstraDesk">
+        <button
+          id="orb"
+          type="button"
+          class="lg-glass-surface"
+          data-lg-preset="subtle"
+          title="AstraDesk — click to talk, click again to stop"
+          aria-label="AstraDesk — click to talk, click again to stop"
+        >
+          <!-- The robot head mounts here (bar.js). One character only. -->
+          <span id="robotHead"></span>
+        </button>
+        <div id="pillRow">
+          <div
+            id="taskPill"
+            role="button"
+            tabindex="0"
+            class="lg-glass-surface"
+            data-lg-preset="pill"
+            data-lg-interactive="true"
+            aria-label="Current task — click to see the full text, or type a command"
+          >
+            <span id="pillText" role="status">Listening</span>
+            <input
+              id="prompt"
+              dir="auto"
+              placeholder="Ask AstraDesk to do something"
+              autocomplete="off"
+              aria-label="Command"
+              hidden
+            />
+            <span
+              id="pillLock"
+              hidden
+              title="Privacy mode: local only"
+              aria-label="Privacy mode: local only"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="5" y="10" width="14" height="10" rx="2" />
+                <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+              </svg>
+            </span>
+            <button
+              id="pillStop"
+              type="button"
+              class="pill-stop lg-glass-surface"
+              data-lg-preset="control"
+              hidden
+              title="Stop"
+              aria-label="Stop"
+            >
+              <svg viewBox="0 0 12 12" aria-hidden="true">
+                <rect x="2.5" y="2.5" width="7" height="7" rx="1.5" />
+              </svg>
+            </button>
+            <!-- The pill expanded: the SAME pill opened up, not a second
+                 box below it. Full conversation text lives here, inside
+                 the pill, plus the Confirm buttons when a safety/teach
+                 check is waiting. Collapsed, the window is head + pill
+                 and nothing else. -->
+            <div id="pillFullText" hidden></div>
+            <div class="confirm-row">
+              <button id="confirmSafety" type="button" hidden>Confirm</button>
+              <button id="confirmTeach" type="button" hidden>Confirm</button>
+            </div>
+          </div>
+          <!-- Settings stays, but small and quiet: a 24px muted glyph
+               beside the pill, not a loud round button. The bar is
+               head + pill + stop, nothing else. -->
+          <button
+            id="pillGear"
+            type="button"
+            class="lg-glass-surface"
+            data-lg-preset="subtle"
+            title="Settings"
+            aria-label="Settings"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h7m4 0h5M4 17h3m4 0h9" />
+              <circle cx="13" cy="7" r="2.5" />
+              <circle cx="9" cy="17" r="2.5" />
+            </svg>
+          </button>
+        </div>
+        <!-- The pill expanded: the SAME pill opened up, not a second card.
+             Full conversation text lives here, plus the Confirm buttons
+             when a safety/teach check is waiting. Collapsed, the window
+             is head + pill and nothing else. -->
+      </section>
+      <!-- Settings for the Freefall engine only: the old AstraDesk setup
+           (providers, keys, OCR, permissions) is gone, because the engine
+           does the screen, the clicks and the voice. -->
+      <form id="settings" hidden>
+        <header>
+          <div>
+            <strong id="title">AstraDesk settings</strong
+            ><small id="subtitle">The Freefall engine runs underneath.</small>
+          </div>
+          <button type="button" id="back" aria-label="Close settings">×</button>
+        </header>
+        <div id="settingsBody">
+          <section>
+            <label
+              >Mode
+              <select id="deskMode">
+                <option value="dry-run">Dry run: plan only, nothing is clicked</option>
+                <option value="drive">Drive: clicks and types for real</option>
+              </select>
+            </label>
+            <label
+              >Brain
+              <select id="deskBrain">
+                <option value="juno">Juno, through the local relay</option>
+                <option value="local">Local brain on this laptop</option>
+              </select>
+            </label>
+            <label
+              ><input type="checkbox" id="deskSpeak" /> Speak replies aloud</label
+            >
+            <label
+              >End of speech (ms)
+              <input id="deskEndMs" type="number" min="150" max="2000" step="50"
+            /></label>
+            <p id="deskNote"></p>
+          </section>
+          <section>
+            <div id="selfCheckList">Not run yet.</div>
+            <button type="button" id="runSelfCheck">Run check</button>
+            <p id="updateStatus" aria-live="polite"></p>
+            <button type="button" id="checkUpdates" hidden>Check for Updates</button>
+          </section>
+        </div>
+        <footer>
+          <button type="button" id="deskSave">Save</button>
+        </footer>
+      </form>
+    </main>
+    <script src="desk.js"></script>
+    <script src="i18n.js"></script>
+    <script src="errors.js"></script>
+    <script src="robot-head-engine.js"></script>
+    <script src="robot-head.js"></script>
+    <script src="bar.js"></script>
+    <script src="desk-settings.js"></script>
+  </body>
+</html>

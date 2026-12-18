@@ -1,0 +1,247 @@
+/* GlassyUI licence (https://github.com/alexburlis/glassyui):
+
+MIT License
+
+Copyright (c) 2026 Glassy UI contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+/* GlassyUI glass, vendored as plain CSS (no React, no Tailwind).
+   Source: https://glassyui.com/docs — GlassyUI, MIT License.
+   The registry ships React components + a Tailwind-4 stylesheet
+   (liquid.css, ~160KB); this file is a hand port of the material only:
+   the frost layer (.lg-glass-surface::before — translucent tint + top
+   sheen + backdrop-filter blur/brightness/contrast/saturate), the
+   specular ring (::after — 1px mask-composite ring), the
+   [data-lg-theme] tokens, and the presets. NOT vendored: the React
+   components, the SVG refraction lens, the GlassScene context, the
+   noise layer, the @property-registered light-direction math — the
+   rim here is a fixed top-lit bevel instead of the distance-aware one.
+   AstraDesk adaptations (measured, see test/glassy.test.js): accent
+   #2456c8 (GlassyUI's own blue replaced — one accent only), pill tint
+   rgb(191 233 245) at 0.72, panel tint at 0.86, no coloured gradients
+   (the sheen/highlight/ring are white-only). The host never sets
+   overflow: hidden, unlike upstream — #orb's hop/glow canvas must
+   overflow its box, and the frost carries its own rounded shape. */
+:root {
+  /* Dark is the default, as upstream: [data-lg-theme='light']
+     overrides below. */
+  --lg-glass-blur: 20px;
+  --lg-glass-sat: 1.8;
+  --lg-glass-contrast: 0.9;
+  --lg-glass-brightness: 1;
+  --lg-foreground: #e9edf5;
+  --lg-muted-foreground: #c0ccdd;
+  --lg-border: rgb(245 245 247 / 0.22);
+  --lg-opaque-surface: #2c2c2e;
+  --lg-accent: #8fb4ff;
+  --lg-focus-ring: #b8b8be;
+  --lg-sheen-alpha: 0.05;
+  --lg-highlight-strength: 0.1;
+  --lg-specular-peak: 0.45;
+  --lg-specular-counter: 0.22;
+  --lg-specular-floor: 0.07;
+  --lg-glow-alpha: 0.06;
+  --lg-shadow: 0 1px 2px rgb(0 0 0 / 0.18), 0 8px 24px -4px rgb(0 0 0 / 0.28);
+  --lg-shadow-raised:
+    0 2px 6px rgb(0 0 0 / 0.2), 0 30px 60px -18px rgb(0 0 0 / 0.55);
+  --lg-motion-duration: 150ms;
+  --lg-surface-tint: 255 255 255;
+  --lg-surface-alpha: 0.08;
+  --lg-surface-blur: var(--lg-glass-blur);
+  --lg-surface-radius: 24px;
+}
+[data-lg-theme="light"] {
+  color-scheme: light;
+  --lg-glass-blur: 16px;
+  --lg-glass-sat: 1.6;
+  --lg-glass-contrast: 1;
+  --lg-glass-brightness: 1.06;
+  --lg-foreground: #16202e;
+  --lg-muted-foreground: #47586c;
+  --lg-border: rgb(0 0 0 / 0.14);
+  --lg-opaque-surface: #ffffff;
+  --lg-accent: #2456c8;
+  --lg-focus-ring: #66666a;
+  --lg-sheen-alpha: 0.08;
+  --lg-specular-peak: 0.7;
+  --lg-specular-counter: 0.55;
+  --lg-specular-floor: 0.35;
+  --lg-glow-alpha: 0.14;
+  --lg-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px -6px rgb(0 0 0 / 0.14);
+  --lg-shadow-raised:
+    0 2px 6px rgb(0 0 0 / 0.06), 0 28px 56px -18px rgb(0 0 0 / 0.26);
+  --lg-surface-alpha: 0.15;
+}
+[data-lg-theme="dark"] {
+  color-scheme: dark;
+}
+.lg-glass-surface {
+  position: relative;
+  isolation: isolate;
+  contain: style;
+  border-radius: var(--lg-surface-radius);
+  color: var(--lg-foreground);
+  box-shadow: var(--lg-shadow);
+}
+/* Content sits above the frost: the frost layer is z-index -1 inside
+   the surface's own stacking context, so it paints below every
+   descendant — including raw text nodes, which no child selector can
+   lift. (Upstream puts it at z-index 0 and lifts element children;
+   that dims unwrapped text: the teach chip read as dark slate on
+   navy until this changed.) The LED face is canvas-drawn and sits
+   above the frost untouched. */
+/* Frost, bevel and sheen. Keep blend modes, masks, filters and
+   opacity off every ancestor of this layer: in Chromium each of them
+   isolates the backdrop and silently turns the blur into a no-op. */
+.lg-glass-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background-color: rgb(
+    var(--lg-surface-tint) /
+      calc(var(--lg-surface-alpha) + var(--lg-surface-lift, 0))
+  );
+  background-image:
+    radial-gradient(
+      circle at 50% 30%,
+      rgb(255 255 255 / calc(var(--lg-highlight-strength) * 0.12)),
+      transparent 65%
+    ),
+    linear-gradient(
+      180deg,
+      rgb(255 255 255 / var(--lg-sheen-alpha)),
+      transparent 45%
+    );
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / calc(var(--lg-specular-peak) * 0.6)),
+    inset 0 -1px 0 0 rgb(255 255 255 / var(--lg-specular-floor)),
+    inset 0 0 12px -4px rgb(255 255 255 / var(--lg-glow-alpha));
+  -webkit-backdrop-filter: blur(var(--lg-surface-blur))
+    brightness(var(--lg-glass-brightness)) contrast(var(--lg-glass-contrast))
+    saturate(var(--lg-glass-sat));
+  backdrop-filter: blur(var(--lg-surface-blur))
+    brightness(var(--lg-glass-brightness)) contrast(var(--lg-glass-contrast))
+    saturate(var(--lg-glass-sat));
+}
+/* Specular ring. The mask lives on this sibling of the frost layer,
+   never on an ancestor, so it cannot flatten the blur. */
+.lg-glass-surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / var(--lg-specular-peak)),
+    rgb(255 255 255 / var(--lg-specular-floor)) 45%,
+    rgb(255 255 255 / var(--lg-specular-floor)) 60%,
+    rgb(255 255 255 / var(--lg-specular-counter))
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+/* An interactive surface brightens a touch on hover. The lift eases
+   in and out; other frost changes with a theme switch at once. */
+.lg-glass-surface[data-lg-interactive="true"]:hover {
+  --lg-surface-lift: 0.04;
+}
+.lg-glass-surface[data-lg-interactive="true"]::before {
+  transition: background-color var(--lg-motion-duration) ease;
+}
+/* Presets. Tints and alphas are AstraDesk's measured values: the pill
+   keeps its 13.6:1 / 6.5:1 ink contrast, the panel its 4.98:1 worst
+   case, the stop its white square at 7.6:1, the teach chip white at
+   8.0:1, the cursor label white at 5.0:1. See test/glassy.test.js. */
+.lg-glass-surface[data-lg-preset="subtle"] {
+  --lg-surface-blur: 10px;
+  --lg-surface-alpha: 0.12;
+}
+.lg-glass-surface[data-lg-preset="pill"] {
+  --lg-surface-blur: 14px;
+  --lg-surface-tint: 191 233 245;
+  --lg-surface-alpha: 0.72;
+  --lg-surface-radius: 999px;
+}
+.lg-glass-surface[data-lg-preset="panel"] {
+  --lg-surface-blur: 20px;
+  --lg-surface-tint: 247 248 250;
+  --lg-surface-alpha: 0.86;
+  --lg-surface-radius: 24px;
+}
+[data-lg-theme="dark"] .lg-glass-surface[data-lg-preset="panel"] {
+  --lg-surface-tint: 20 25 38;
+}
+.lg-glass-surface[data-lg-preset="control"] {
+  --lg-surface-blur: 10px;
+  --lg-surface-tint: 17 17 17;
+  --lg-surface-alpha: 0.72;
+  --lg-surface-radius: 50%;
+}
+.lg-glass-surface[data-lg-preset="teach"] {
+  --lg-surface-blur: 14px;
+  --lg-surface-tint: 15 42 92;
+  --lg-surface-alpha: 0.82;
+  --lg-surface-radius: 14px;
+}
+.lg-glass-surface[data-lg-preset="cursor"] {
+  --lg-surface-blur: 10px;
+  --lg-surface-tint: 36 86 200;
+  --lg-surface-alpha: 0.88;
+  --lg-surface-radius: 10px;
+}
+/* Reduced transparency: no blur, denser tint. The ring stays. */
+[data-lg-reduce-transparency="1"] .lg-glass-surface::before {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background-color: rgb(var(--lg-surface-tint) / 0.92);
+}
+/* Forced colours: opaque surface, 1px outline replaces the ring. */
+@media (forced-colors: active) {
+  .lg-glass-surface {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+  .lg-glass-surface::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--lg-opaque-surface);
+    box-shadow: none;
+  }
+  .lg-glass-surface::after {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-glass-surface[data-lg-interactive="true"]::before {
+    transition: none;
+  }
+}

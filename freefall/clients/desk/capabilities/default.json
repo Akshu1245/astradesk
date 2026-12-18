@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The bar page may listen to engine events and call the bar's own commands.",
+  "windows": ["bar"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}
