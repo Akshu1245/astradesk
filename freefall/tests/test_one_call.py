@@ -124,7 +124,13 @@ def test_token_report_gives_median_and_worst(tmp_path):
     rows = [
         {"type": "turn"},
         {"type": "run_done", "model_calls": 1, "images_sent": 0, "prompt_chars": 4000, "turn_tokens": [1000]},
-        {"type": "run_done", "model_calls": 3, "images_sent": 2, "prompt_chars": 12000, "turn_tokens": [900, 1000, 1100]},
+        {
+            "type": "run_done",
+            "model_calls": 3,
+            "images_sent": 2,
+            "prompt_chars": 12000,
+            "turn_tokens": [900, 1000, 1100],
+        },
     ]
     log.write_text("\n".join(json.dumps(r) for r in rows))
     text = tr.report(tr.runs([str(tmp_path)]))
