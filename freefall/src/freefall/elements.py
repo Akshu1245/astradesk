@@ -50,6 +50,20 @@ ACTIONABLE = {
     "AXSlider",
     "AXIncrementor",
     "AXColorWell",
+    # The Windows client's role names (clients/windows/src/uia.rs `role`):
+    # without them every Windows element ranked as not actionable, so the
+    # element budget could cut buttons and teach-and-replay saved no step.
+    "button",
+    "field",
+    "link",
+    "tab",
+    "menuitem",
+    "cell",
+    "row",
+    "checkbox",
+    "radio",
+    "combobox",
+    "slider",
 }
 
 

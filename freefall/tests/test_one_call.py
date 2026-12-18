@@ -81,6 +81,19 @@ def test_budget_cuts_unnamed_groups_first_and_keeps_table_order():
     assert sum(len(x) + 1 for x in lines) <= 400
 
 
+def test_windows_role_names_count_as_actionable():
+    """The Windows client sends "button" and "field", not AXButton: its
+    unnamed buttons must outrank named static text under a tight budget."""
+    from freefall.elements import parse_table
+
+    rows = [dict(n=i, role="button", x=10 + 20 * i, y=100, w=18, h=16) for i in range(1, 11)]
+    rows += [dict(n=10 + j, role="text", title=f"label {j}", x=10 + 20 * j, y=300, w=18, h=16) for j in range(1, 31)]
+    t = parse_table(dict(table="t1", frame_seq=1, frame=[W, H], elements=rows))
+    lines, cut, cut_actionable = t.lines_within(10 * 30)
+    assert cut_actionable == 0
+    assert sum(" button" in line for line in lines) == 10
+
+
 def test_budget_too_small_for_the_buttons_brings_the_screenshot_back():
     brain, provider = brain_with_table('el_click 1\ndone "ok"\n', n_elements=40, text_first=True, element_budget=200)
     result = asyncio.run(brain.run("press a button"))
