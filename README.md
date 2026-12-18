@@ -28,4 +28,4 @@ Both upstream histories are kept. `git log -- freefall/` shows Freefall's commit
 
 ## Licences
 
-The upstream code here is MIT. Each part keeps its own upstream licence file: `freefall/LICENSE` (Freefall contributors), `astradesk/LICENSE` (Saad Kamal and Opensky contributors), `framepipe/LICENSE-FREEFALL`. Third-party code vendored inside astradesk is credited in its file headers: `astradesk/app/robot-head-engine.js` (robot-heads, Fayaz Ahmed, MIT) and `astradesk/app/glassy.css` (GlassyUI, MIT). `finetune/`, `docs/` and this README have no licence file yet. See `NOTICE.md`.
+Everything here is MIT. Each part keeps its own upstream licence file: `freefall/LICENSE` (Freefall contributors), `astradesk/LICENSE` (Saad Kamal and Opensky contributors), `framepipe/LICENSE-FREEFALL`. Third-party code vendored inside astradesk is credited in its file headers: `astradesk/app/robot-head-engine.js` (robot-heads, Fayaz Ahmed, MIT) and `astradesk/app/glassy.css` (GlassyUI, MIT). Everything else (`finetune/`, `docs/`, this README) is MIT under the top-level `LICENSE`. See `NOTICE.md`.
