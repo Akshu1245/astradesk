@@ -279,6 +279,25 @@ pub const FAKE_TARGET: TargetBinding = TargetBinding {
 };
 const TASK_TIMEOUT: &str = "timed out before the task ended";
 
+/// One line on the element reads of a run: the first read (cold), and the
+/// median and worst of the rest, so a laptop test can compare them.
+pub fn ax_read_summary(reads: &[(usize, f64)]) -> Option<String> {
+    let (first, rest) = reads.split_first()?;
+    let mut line = format!("element reads: {} | first {} elements in {:.0} ms", reads.len(), first.0, first.1);
+    if !rest.is_empty() {
+        let mut ms: Vec<f64> = rest.iter().map(|r| r.1).collect();
+        ms.sort_by(f64::total_cmp);
+        let max_elems = rest.iter().map(|r| r.0).max().unwrap_or(0);
+        line.push_str(&format!(
+            " | later median {:.0} ms, worst {:.0} ms, up to {} elements",
+            ms[ms.len() / 2],
+            ms[ms.len() - 1],
+            max_elems
+        ));
+    }
+    Some(line)
+}
+
 /// The binaries' exit code for a run: 0 when the task finished (or there was
 /// no task, only a connection check), 1 with the reason on stderr otherwise.
 /// Lines already went to stdout, so a failed task still shows its results.
@@ -530,6 +549,9 @@ pub fn run_with_output(
     for line in reflex_timing(&c.reflex) {
         output(line);
     }
+    if let Some(line) = ax_read_summary(c.ax_reads()) {
+        output(line);
+    }
     if c.ax_reads_skipped() > 0 {
         output(format!(
             "element reads skipped on idle frames: {}",
@@ -728,6 +750,24 @@ fn wait_for_task_ack<T: Transport>(
         }
     }
     Err(TASK_TIMEOUT.into())
+}
+
+#[cfg(test)]
+mod ax_summary_tests {
+    use super::ax_read_summary;
+
+    #[test]
+    fn summary_line() {
+        assert_eq!(ax_read_summary(&[]), None);
+        assert_eq!(
+            ax_read_summary(&[(208, 373.4)]).unwrap(),
+            "element reads: 1 | first 208 elements in 373 ms"
+        );
+        assert_eq!(
+            ax_read_summary(&[(340, 1045.0), (300, 90.0), (310, 120.0), (305, 60.0)]).unwrap(),
+            "element reads: 4 | first 340 elements in 1045 ms | later median 90 ms, worst 120 ms, up to 310 elements"
+        );
+    }
 }
 
 #[cfg(test)]

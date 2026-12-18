@@ -104,6 +104,8 @@ pub struct Client<T: Transport> {
     last_frame_at: Option<f64>,
     /// Accessibility reads skipped on idle frames (patch 12).
     ax_reads_skipped: u64,
+    /// Each element read: (elements kept, wall ms), for the run summary.
+    ax_reads: Vec<(usize, f64)>,
     arbiter: InputArbiter,
     /// Commands not finished yet, the running one first.
     queue: VecDeque<WireCommand>,
@@ -143,6 +145,7 @@ impl<T: Transport> Client<T> {
             table_serial: 0,
             last_frame_at: None,
             ax_reads_skipped: 0,
+            ax_reads: Vec::new(),
             arbiter: InputArbiter::new(),
             queue: VecDeque::new(),
             wake: None,
@@ -410,6 +413,11 @@ impl<T: Transport> Client<T> {
         Ok(true)
     }
 
+    /// Every element read this run: (elements kept, wall ms).
+    pub fn ax_reads(&self) -> &[(usize, f64)] {
+        &self.ax_reads
+    }
+
     /// Accessibility reads skipped because the screen had not changed.
     pub fn ax_reads_skipped(&self) -> u64 {
         self.ax_reads_skipped
@@ -437,8 +445,10 @@ impl<T: Transport> Client<T> {
     }
 
     fn send_table(&mut self, target: TargetBinding, seq: u32, region: [f64; 4], size: [u32; 2]) -> Result<(), String> {
+        let started = std::time::Instant::now();
         let tree = self.b.ax.tree(target, region, size)?;
         let (elements, truncated) = privacy::element_table(&tree, target, size);
+        self.ax_reads.push((elements.len(), started.elapsed().as_secs_f64() * 1000.0));
         if self.last_table.as_ref() == Some(&(elements.clone(), size))
             && let Some((table, _)) = self.tables.back()
         {
