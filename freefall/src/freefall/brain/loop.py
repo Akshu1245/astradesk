@@ -45,6 +45,7 @@ from ..tasks import TaskStore
 from ..telemetry import Telemetry
 from ..types import Frame
 from ..platforms import resolve_platform
+from . import action_check
 from .prompt import TEXT_ONLY_NOTE, build_context, system_prompt
 
 DEICTIC = re.compile(r"\b(this|that|these|those|here|there|it)\b", re.I)
@@ -124,6 +125,10 @@ class BrainConfig:
     text_first: bool = False
     text_first_min_elements: int = 8
     element_budget: int = 0  # most characters of element text per turn; 0 = no cap
+    # Patch 16: check each action on the screen (action_check.py), retry a
+    # no-change click, key or open once, and never end done on a failed check.
+    check_actions: bool = False
+    check_timeout_s: float = 1.0
 
 
 # Shortcuts the system handles, not the app in front, per platform. Key names
@@ -183,6 +188,9 @@ class RunResult:
     prompt_chars: int = 0  # system prompt + context characters sent (about 4 per token)
     turn_tokens: list[int] = field(default_factory=list)  # about, per model call
     elements_cut: int = 0  # element lines left out by the element budget
+    checks_passed: int = 0  # patch 16: actions the screen confirmed
+    checks_failed: int = 0  # still failed after the one retry
+    checks_retried: int = 0
 
 
 class Printer:
@@ -312,6 +320,10 @@ class Brain:
         self.prompt_chars = 0
         self.turn_tokens: list[int] = []
         self.elements_cut = 0
+        # Patch 16: per-action checks this run, and the last check still failing.
+        self.checks_passed = self.checks_failed = self.checks_retried = 0
+        self.check_ms: list[float] = []
+        self._failed_check: str | None = None
         # text_first: False once a turn failed, so the next turns see the screen.
         self._text_ok = True
         self._opened: str | None = None  # name of the last `open "..."` that ran
@@ -875,7 +887,80 @@ class Brain:
                 self.draw_budget.release(cmd)  # not on screen: its kept slot is free
             self.feedback.append(f"{cmd.as_written} failed: {res.error}")
             self._stop_on_refused(cmd, f"{cmd.verb} failed: {res.error}")
+        elif (
+            self.cfg.check_actions
+            and not self.cfg.dry_run
+            and verdict.action in ("allow", "confirm")
+            and action_check.kind(cmd) is not None
+        ):
+            await self._check_action(cmd, frame, timing, changes0, res, retry=verdict.action == "allow")
         self._finish_timing(timing)
+
+    async def _retry_execute(self, cmd: Command, frame: Frame) -> ExecResult:
+        """Run a command a second time (patch 16). The server's brain gives it a new id."""
+        return await self.executor.execute(cmd, frame)
+
+    async def _look_after(self, cmd: Command, dispatched_t: float, client_t, changes0) -> action_check.Check:
+        f = await self.ring.wait_change_after(dispatched_t, self.cfg.check_timeout_s, client_t=client_t)
+        changes = getattr(self.ring, "changes", None)
+        changed = f is not None or (changes0 is not None and changes is not None and changes > changes0)
+        front = None
+        if action_check.kind(cmd) == action_check.APP and self.frontmost_app() is not None:
+            # The client's app report can trail the frame: give it the rest of the wait.
+            end = time.monotonic() + self.cfg.check_timeout_s
+            while True:
+                front = self.frontmost_app()
+                if not front or same_app(cmd.args.get("text", ""), front) or time.monotonic() >= end:
+                    break
+                await asyncio.sleep(0.05)
+        table = None
+        if action_check.kind(cmd) == action_check.TEXT and self.elements is not None:
+            newest = f or self.ring.newest()
+            if newest is not None:
+                table = await self.elements.wait_for(newest.seq, newest.width, newest.height, 0.3)
+                if table is not None and f is not None and table.frame_seq < f.seq:
+                    table = None
+        return action_check.judge(cmd, changed=changed, front=front, table=table, same_app=same_app)
+
+    async def _check_action(self, cmd, frame, timing, changes0, res, *, retry: bool) -> None:
+        t0 = time.monotonic()
+        check = await self._look_after(cmd, timing.dispatched_t, res.posted_client_t, changes0)
+        retried = False
+        if not check.ok and check.why == "nothing changed on screen" and retry and action_check.retry_safe(cmd):
+            if self.killswitch.stopped or self.interrupted.is_set():
+                pass
+            else:
+                retried = True
+                self.checks_retried += 1
+                self.print(f"  check {cmd.as_written}: nothing changed, trying once more")
+                changes1 = getattr(self.ring, "changes", None)
+                res2 = await self._retry_execute(cmd, frame)
+                if res2.error is None:
+                    t2 = res2.posted_t if res2.posted_t is not None else self.clock.now()
+                    check = await self._look_after(cmd, t2, res2.posted_client_t, changes1)
+                else:
+                    check = action_check.Check(False, f"the second try failed: {res2.error}")
+        ms = (time.monotonic() - t0) * 1000
+        self.check_ms.append(ms)
+        timing.extra["check"] = "pass" if check.ok else "fail"
+        mark = "pass" if check.ok else "FAIL"
+        self.print(f"  check {cmd.as_written}: {mark}, {check.why} ({ms:.0f} ms{', retried' if retried else ''})")
+        self._log("action_check", line=cmd.raw, ok=check.ok, why=check.why, ms=round(ms, 1), retried=retried)
+        if check.ok:
+            self.checks_passed += 1
+            self._failed_check = None
+            if retried:
+                # The repeat is the action that took: the settle must judge it.
+                self._last_mutating_cmd = cmd
+        else:
+            self.checks_failed += 1
+            self._failed_check = f"{cmd.as_written}: {check.why}"
+            self._text_ok = False  # the planner sees the screen next turn
+            self.feedback.append(
+                f"Check failed after {cmd.as_written}: {check.why}"
+                + (" (tried twice)." if retried else ".")
+                + " Do not say done until the screen shows it; try another way or say what went wrong."
+            )
 
     def _stop_on_refused(self, cmd: Command, why: str) -> None:
         # A release counts too: a declined `release mouse` lets go where the
@@ -1582,7 +1667,7 @@ class Brain:
                     turn_task.cancel()
                     await asyncio.gather(turn_task, return_exceptions=True)
                     raise
-                if p is not None and p >= self.cfg.early_done_threshold:
+                if p is not None and p >= self.cfg.early_done_threshold and not self._failed_check:
                     turn_task.cancel()
                     await asyncio.gather(turn_task, return_exceptions=True)
                     self._hold = None
@@ -1618,6 +1703,21 @@ class Brain:
                 # answers with a new request.
                 result.status, result.summary = "asked", self.said[-1]
                 self._log("asked", turn=turn, said=self.said[-1])
+                break
+            if self._done_summary is not None and self._failed_check and not self.cfg.dry_run:
+                # Patch 16: a check that failed and never passed since means
+                # the screen does not show the claimed effect.
+                why = self._failed_check
+                self.print(f"done refused: a check failed ({why})")
+                self._log("done_check", ok=False, reason=f"action check failed: {why}")
+                if turn < self.cfg.max_turns:
+                    self._done_summary = None
+                    self.feedback.append(
+                        f"You wrote done, but this check failed: {why}. Fix it or say what went wrong."
+                    )
+                    continue
+                result.status, result.summary = "unverified", self._done_summary
+                result.error = f"model said done but an action check failed: {why}"
                 break
             if self._done_summary is not None:
                 summary = self._done_summary
@@ -1689,6 +1789,14 @@ class Brain:
         result.model_calls, result.images_sent = self.model_calls, self.images_sent
         result.prompt_chars = self.prompt_chars
         result.turn_tokens, result.elements_cut = list(self.turn_tokens), self.elements_cut
+        result.checks_passed, result.checks_failed = self.checks_passed, self.checks_failed
+        result.checks_retried = self.checks_retried
+        if self.check_ms:
+            ms = sorted(self.check_ms)
+            self.print(
+                f"action checks: {self.checks_passed} passed, {self.checks_failed} failed, "
+                f"{self.checks_retried} retried, median {ms[len(ms) // 2]:.0f} ms, worst {ms[-1]:.0f} ms"
+            )
         self.print(
             f"model calls: {self.model_calls}, screenshots sent: {self.images_sent}, "
             f"about {self.prompt_chars // 4} prompt tokens"

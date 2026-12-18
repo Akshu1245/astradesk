@@ -47,6 +47,7 @@ def _config_from_args(args) -> Config:
         "pointer": getattr(args, "pointer", None),
         "whole_plan": getattr(args, "whole_plan", None) or None,
         "text_first": getattr(args, "text_first", None) or None,
+        "check_actions": getattr(args, "check_actions", None) or None,
         "element_budget": getattr(args, "element_budget", None),
     }
     cfg = load_config(getattr(args, "config", None), overrides)
@@ -1306,7 +1307,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--whole-plan", action="store_true", help="one planner call per request: plan to the end, retry only on failure"
     )
     serve.add_argument(
-        "--text-first", action="store_true", help="send the element list as text, a screenshot only when it is not enough"
+        "--text-first",
+        action="store_true",
+        help="send the element list as text, a screenshot only when it is not enough",
+    )
+    serve.add_argument(
+        "--check-actions",
+        action="store_true",
+        help="after each action, check that the screen changed as expected; retry once, never report done on a failed check",
     )
     serve.add_argument(
         "--element-budget",
@@ -1643,7 +1651,9 @@ def cmd_mcp(args):
     try:
         from .mcp import run
     except ImportError as e:
-        raise SystemExit(f"freefall mcp needs the full brain install (missing: {e.name}); the trimmed Windows brain leaves it out")
+        raise SystemExit(
+            f"freefall mcp needs the full brain install (missing: {e.name}); the trimmed Windows brain leaves it out"
+        ) from None
 
     run(args.http)
 

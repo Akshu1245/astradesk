@@ -339,6 +339,13 @@ class SessionBrain(Brain):
         name = self.executor.s.state.get("frontmost_app")
         return name if isinstance(name, str) else None
 
+    async def _retry_execute(self, cmd, frame):
+        # Patch 16: the second try is a new line for the client, with its own id.
+        s = self.executor.s
+        s.serial += 1
+        s.cmd_id = f"c_{s.serial:012d}"
+        return await self.executor.execute(cmd, frame)
+
     def notes_app(self):
         """The target app when the session has one (input goes only there),
         else the app the client reports in front."""

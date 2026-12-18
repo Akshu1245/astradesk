@@ -203,6 +203,8 @@ class Config:
     # Most characters of element text one planner turn may carry (about 4
     # per token); 0 = no cap. Elements nobody can act on are cut first.
     element_budget: int = 0
+    # Patch 16: check each action on the screen; done only after checks pass.
+    check_actions: bool = False
 
     # safety
     risk_threshold: float = 0.6  # normalized 0..1; at or above needs confirmation

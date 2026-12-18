@@ -752,6 +752,7 @@ class Session:
                 language=cfg.stt_language,
                 whole_plan=cfg.whole_plan and not guide,
                 text_first=cfg.text_first and not guide,
+                check_actions=cfg.check_actions and not guide,
                 element_budget=max(0, cfg.element_budget),
                 guide=guide,
                 platform=self.platform,
