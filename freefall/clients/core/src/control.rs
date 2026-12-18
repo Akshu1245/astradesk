@@ -4,15 +4,24 @@
 //! - `stop`: stop everything, exactly as Esc twice does (pending commands are
 //!   refused and every held key and button is let go by the same code path).
 //! - `done`: the spoken request is over, as Enter is in a terminal.
+//! - `confirm <cmd id>` / `deny <cmd id>` (patch 20): the person's answer to
+//!   a `confirm? <cmd id> <what>` line the engine printed. Only this pipe,
+//!   which only the bar holds, can confirm a send, delete, pay or post.
 //!
 //! Other lines are ignored. Closing stdin (the bar quit) counts as `stop`,
 //! so a run never outlives its bar.
 
 use std::io::BufRead;
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::time::{Duration, Instant};
 
 use crate::safety::{UserEvent, UserEventKind};
-use crate::session::UserMonitor;
+use crate::session::{Confirmer, UserMonitor};
+
+/// How long the bar's confirm waits for the person before it counts as no.
+pub const CONFIRM_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// The tag of an Esc the bar asked for: anything but the agent's own tag.
 const BAR_TAG: i64 = 0;
@@ -20,6 +29,8 @@ const BAR_TAG: i64 = 0;
 pub struct Control {
     stop: Receiver<()>,
     done: Receiver<()>,
+    answers: Receiver<(String, bool)>,
+    stopped: Arc<AtomicBool>,
 }
 
 impl Control {
@@ -27,31 +38,94 @@ impl Control {
     pub fn spawn(input: impl BufRead + Send + 'static) -> Control {
         let (stop_tx, stop) = channel();
         let (done_tx, done) = channel();
+        let (answer_tx, answers) = channel();
+        let stopped = Arc::new(AtomicBool::new(false));
+        let flag = stopped.clone();
         std::thread::spawn(move || {
             for line in input.lines() {
                 let Ok(line) = line else { break };
-                match line.trim() {
+                let line = line.trim();
+                match line {
                     "stop" => {
+                        flag.store(true, Ordering::SeqCst);
                         let _ = stop_tx.send(());
                     }
                     "done" => {
                         let _ = done_tx.send(());
                     }
-                    _ => {}
+                    _ => {
+                        let answer = line
+                            .strip_prefix("confirm ")
+                            .map(|id| (id, true))
+                            .or_else(|| line.strip_prefix("deny ").map(|id| (id, false)));
+                        if let Some((id, yes)) = answer {
+                            let _ = answer_tx.send((id.trim().to_string(), yes));
+                        }
+                    }
                 }
             }
             // End of input: the bar is gone.
+            flag.store(true, Ordering::SeqCst);
             let _ = stop_tx.send(());
         });
-        Control { stop, done }
+        Control {
+            stop,
+            done,
+            answers,
+            stopped,
+        }
+    }
+
+    /// Patch 20: a confirmer that asks through the bar. It prints
+    /// `confirm? <cmd id> <what>` through `ask` and waits for `confirm <cmd
+    /// id>`; `deny`, a stop, the bar closing or [`CONFIRM_TIMEOUT`] mean no.
+    pub fn confirmer(
+        answers: Receiver<(String, bool)>,
+        stopped: Arc<AtomicBool>,
+        timeout: Duration,
+        mut ask: impl FnMut(String) + 'static,
+    ) -> Confirmer {
+        Box::new(move |id: &str, what: &str| {
+            let what: String = what.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+            let id: String = id.chars().filter(|c| !c.is_whitespace()).collect();
+            while answers.try_recv().is_ok() {} // drop answers to earlier asks
+            ask(format!("confirm? {id} {what}"));
+            let end = Instant::now() + timeout;
+            loop {
+                if stopped.load(Ordering::SeqCst) {
+                    return false;
+                }
+                let left = end.saturating_duration_since(Instant::now());
+                if left.is_zero() {
+                    return false;
+                }
+                match answers.recv_timeout(left.min(Duration::from_millis(100))) {
+                    Ok((got, yes)) if got == id => return yes,
+                    Ok(_) | Err(RecvTimeoutError::Timeout) => {}
+                    Err(RecvTimeoutError::Disconnected) => return false,
+                }
+            }
+        })
     }
 
     /// Split into the user-event filter and the listener's "done" check.
     pub fn split(self) -> (StopEvents, Box<dyn FnMut() -> bool + Send>) {
+        let (stop, done, _) = self.split_all(|_| {});
+        (stop, done)
+    }
+
+    /// [`Control::split`] plus the bar's confirmer, which prints its asks
+    /// through `ask` (stdout in the binary).
+    pub fn split_all(
+        self,
+        ask: impl FnMut(String) + 'static,
+    ) -> (StopEvents, Box<dyn FnMut() -> bool + Send>, Confirmer) {
         let done = self.done;
+        let confirmer = Control::confirmer(self.answers, self.stopped, CONFIRM_TIMEOUT, ask);
         (
             StopEvents { stop: self.stop },
             Box::new(move || done.try_recv().is_ok()),
+            confirmer,
         )
     }
 }
@@ -116,5 +190,44 @@ mod tests {
         assert!(events().is_empty(), "done is not a stop");
         drop(w); // the bar quit
         wait(|| Some(events()).filter(|e| !e.is_empty()));
+    }
+
+    fn bar() -> (std::io::PipeWriter, Confirmer, std::rc::Rc<std::cell::RefCell<Vec<String>>>) {
+        let (r, w) = std::io::pipe().unwrap();
+        let c = Control::spawn(std::io::BufReader::new(r));
+        let asked = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let a = asked.clone();
+        let confirmer = Control::confirmer(c.answers, c.stopped, Duration::from_millis(400), move |l| {
+            a.borrow_mut().push(l)
+        });
+        (w, confirmer, asked)
+    }
+
+    #[test]
+    fn only_the_matching_confirm_from_the_bar_is_a_yes() {
+        use std::io::Write;
+        let (mut w, mut confirmer, asked) = bar();
+        // An answer for another step, then the right one.
+        let writer = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(50));
+            writeln!(w, "confirm c9").unwrap();
+            writeln!(w, "confirm c1").unwrap();
+            std::thread::sleep(Duration::from_millis(50));
+            writeln!(w, "deny c2").unwrap();
+            w
+        });
+        assert!(confirmer("c1", "pressing \"Send\"\n(send)"));
+        assert_eq!(asked.borrow()[0], "confirm? c1 pressing \"Send\" (send)");
+        assert!(!confirmer("c2", "pressing \"Delete\""));
+        let w = writer.join().unwrap();
+        // No answer in time is a no.
+        let t = Instant::now();
+        assert!(!confirmer("c3", "pressing \"Pay\""));
+        assert!(t.elapsed() >= Duration::from_millis(350));
+        // Stop, or the bar closing, is a no at once.
+        drop(w);
+        let t = Instant::now();
+        assert!(!confirmer("c4", "pressing \"Post\""));
+        assert!(t.elapsed() < Duration::from_millis(300));
     }
 }

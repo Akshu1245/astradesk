@@ -237,6 +237,7 @@ fn xvfb_end_to_end() {
             stt_local: None,
             voice_kokoro: None,
             control_stdin: false,
+            own_pids: Vec::new(),
         };
         assert!(real.monitor.is_some(), "the XInput2 monitor started");
         let monitor = freefall_linux::require_monitor(Mode::DryRun, real.monitor).unwrap();
@@ -244,6 +245,7 @@ fn xvfb_end_to_end() {
             target: real.target.unwrap_or(FAKE_TARGET),
             user_events: freefall_linux::user_monitor(monitor),
             listen: None,
+            confirmer: None,
         };
         let out = runner::run_with(freefall_linux::CLIENT_NAME, &args, real.backends, hooks).unwrap();
         drop(brain.stdin.take());

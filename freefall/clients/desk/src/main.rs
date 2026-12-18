@@ -25,6 +25,8 @@ struct Run {
 struct Desk {
     run: Arc<Mutex<Option<Run>>>,
     settings: Mutex<Settings>,
+    /// Patch 20: the step the engine is waiting for the person to confirm.
+    asking: Arc<Mutex<Option<String>>>,
 }
 
 #[derive(Clone, Serialize)]
@@ -66,6 +68,8 @@ fn start(app: &AppHandle, desk: &Desk, task: Task) -> Result<(), String> {
     let settings = desk.settings.lock().map_err(|_| "bar state is broken")?.clone();
     let mut cmd = Command::new(engine());
     cmd.args(engine::args(&settings, &task))
+        // The engine never acts on the bar's own window.
+        .args(["--own-pid".to_string(), std::process::id().to_string()])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -97,6 +101,7 @@ fn start(app: &AppHandle, desk: &Desk, task: Task) -> Result<(), String> {
         })
     });
     let run = desk.run.clone();
+    let asking = desk.asking.clone();
     let app = app.clone();
     std::thread::spawn(move || {
         let mut said = Vec::new();
@@ -106,6 +111,12 @@ fn start(app: &AppHandle, desk: &Desk, task: Task) -> Result<(), String> {
                 match engine::read_line(&line) {
                     Line::Say(s) => said.push(s),
                     Line::Failed(f) => failed = failed.or(Some(f)),
+                    Line::Confirm { id, what } => {
+                        if let Ok(mut a) = asking.lock() {
+                            *a = Some(id);
+                        }
+                        ui(&app, "safetyBlock", json!(format!("{what}. Confirm, or press Stop.")));
+                    }
                     Line::Other => {}
                 }
             }
@@ -115,6 +126,9 @@ fn start(app: &AppHandle, desk: &Desk, task: Task) -> Result<(), String> {
         let error = err.lines().rev().find(|l| !l.trim().is_empty());
         if let Ok(mut slot) = run.lock() {
             *slot = None;
+        }
+        if let Ok(mut a) = asking.lock() {
+            *a = None;
         }
         ui(&app, "busy", json!(false));
         ui(&app, "status", json!(engine::final_status(ok, &said, failed.as_deref(), error)));
@@ -160,6 +174,22 @@ fn voice(app: AppHandle, desk: State<'_, Desk>) -> Result<Value, String> {
         }
     }
     Ok(Value::Null)
+}
+
+/// Patch 20: the person's answer to the step the engine asked about. Only
+/// this button reaches the engine's confirm; the brain cannot press it.
+#[tauri::command]
+fn confirm_step(desk: State<'_, Desk>, yes: bool) -> Result<(), String> {
+    let id = desk.asking.lock().ok().and_then(|mut a| a.take());
+    let Some(id) = id else {
+        return Err("Nothing is waiting for a confirm".into());
+    };
+    let word = if yes { "confirm" } else { "deny" };
+    if tell_engine(&desk, &format!("{word} {id}")) {
+        Ok(())
+    } else {
+        Err("The engine is not running".into())
+    }
 }
 
 #[tauri::command]
@@ -246,6 +276,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             command,
             voice,
+            confirm_step,
             stop,
             hide,
             resize,

@@ -84,6 +84,9 @@ pub enum Decision {
 pub struct InputArbiter {
     pub kill: KillSwitch,
     moves: Vec<f64>,
+    /// Patch 20: mouse moves for [`InputArbiter::is_activity`], kept apart
+    /// from `moves` so the takeover rule is unchanged.
+    activity_moves: Vec<f64>,
 }
 
 impl InputArbiter {
@@ -91,6 +94,24 @@ impl InputArbiter {
         InputArbiter {
             kill: KillSwitch::new(),
             moves: Vec::new(),
+            activity_moves: Vec::new(),
+        }
+    }
+    /// Patch 20: is this the person using the machine (a key, a click, a
+    /// scroll, or the mouse moved three times in 250 ms)? The agent's own
+    /// tagged input never is; a single jitter of the mouse is not.
+    pub fn is_activity(&mut self, e: &UserEvent) -> bool {
+        if e.tag == EVENT_TAG {
+            return false;
+        }
+        match e.kind {
+            UserEventKind::KeyDown { .. } | UserEventKind::MouseDown | UserEventKind::Scroll => true,
+            UserEventKind::MouseMove => {
+                self.activity_moves.retain(|t| e.t - t <= 0.25);
+                self.activity_moves.push(e.t);
+                self.activity_moves.len() >= 3
+            }
+            UserEventKind::KeyUp | UserEventKind::MouseUp => false,
         }
     }
     pub fn observe(&mut self, e: UserEvent, agent_busy: bool) -> Decision {

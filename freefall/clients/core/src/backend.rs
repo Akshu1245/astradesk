@@ -38,6 +38,11 @@ pub trait Capture {
     fn tracks_changes(&self) -> bool {
         false
     }
+    /// True when `windows()` lists the topmost window first, so the session
+    /// can tell what is over a click point (patch 20). False: not checked.
+    fn windows_front_first(&self) -> bool {
+        false
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

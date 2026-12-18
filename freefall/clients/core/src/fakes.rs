@@ -25,6 +25,11 @@ pub struct FakeCapture {
     /// each grab reports the next entry as `Frame.changed` (`Some([])` once
     /// the script runs out: an idle screen).
     pub changes: Rc<RefCell<Option<VecDeque<Vec<i64>>>>>,
+    /// Patch 20: when set, `windows()` lists these instead (a window moved,
+    /// another one came on top).
+    pub windows_now: Rc<RefCell<Option<Vec<WindowInfo>>>>,
+    /// Patch 20: `windows()` lists the topmost window first.
+    pub front_first: Rc<RefCell<bool>>,
 }
 
 impl FakeCapture {
@@ -41,6 +46,8 @@ impl FakeCapture {
             owner: None,
             grabs: Rc::new(RefCell::new(0)),
             changes: Rc::new(RefCell::new(None)),
+            windows_now: Rc::new(RefCell::new(None)),
+            front_first: Rc::new(RefCell::new(false)),
         }
     }
 }
@@ -64,7 +71,10 @@ impl Capture for FakeCapture {
         ])
     }
     fn windows(&self) -> Vec<WindowInfo> {
-        self.windows.clone()
+        self.windows_now.borrow().clone().unwrap_or_else(|| self.windows.clone())
+    }
+    fn windows_front_first(&self) -> bool {
+        *self.front_first.borrow()
     }
     fn grab(&mut self, _display: u32, plan: &CapturePlan) -> Result<Frame, String> {
         *self.grabs.borrow_mut() += 1;
@@ -247,6 +257,8 @@ pub struct FakeHandles {
     pub opened: Rc<RefCell<Vec<crate::desktop::Place>>>,
     pub spoken: Rc<RefCell<Vec<String>>>,
     pub speech_stops: Rc<RefCell<u32>>,
+    pub windows_now: Rc<RefCell<Option<Vec<WindowInfo>>>>,
+    pub front_first: Rc<RefCell<bool>>,
 }
 
 /// Fake backends. `target` makes the fake capture report frames from that
@@ -280,6 +292,8 @@ pub fn backends(target: Option<TargetBinding>) -> (Backends, FakeHandles) {
         opened: desktop.opened.clone(),
         spoken: desktop.spoken.clone(),
         speech_stops: desktop.stops.clone(),
+        windows_now: capture.windows_now.clone(),
+        front_first: capture.front_first.clone(),
     };
     (
         Backends {

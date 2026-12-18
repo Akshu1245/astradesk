@@ -68,6 +68,8 @@ pub struct Args {
     pub voice_kokoro: Option<String>,
     /// Patch 15: `--control-stdin`, steered by the bar (see [`crate::control`]).
     pub control_stdin: bool,
+    /// Patch 20: processes AstraDesk never acts on (the bar passes its own).
+    pub own_pids: Vec<u32>,
 }
 
 /// The speech detector for `--listen`: Silero from `--silero`, or from
@@ -138,6 +140,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
         stt_local: None,
         voice_kokoro: None,
         control_stdin: false,
+        own_pids: Vec::new(),
     };
     let (args, brain_args) = match args.iter().position(|x| x == "--") {
         Some(i) => (&args[..i], args[i + 1..].to_vec()),
@@ -201,6 +204,10 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
             }
             "--no-ack" => a.no_ack = true,
             "--control-stdin" => a.control_stdin = true,
+            "--own-pid" => {
+                let v = value()?;
+                a.own_pids.push(v.parse().map_err(|_| format!("--own-pid: not a process id: {v}"))?);
+            }
             "--help" | "-h" => return Err(USAGE.into()),
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
         }
@@ -254,7 +261,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     Ok(a)
 }
 
-pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen | --reflex [PROVIDER] [--idle N]] [--mode dry-run|background|guide|drive] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--stt-local DIR|default] [--voice-kokoro DIR|default] [--end-ms N] [--no-ack] [--control-stdin] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
+pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen | --reflex [PROVIDER] [--idle N]] [--mode dry-run|background|guide|drive] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--stt-local DIR|default] [--voice-kokoro DIR|default] [--end-ms N] [--no-ack] [--control-stdin] [--own-pid PID] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
 
 /// Reflex mode closes after this long with nothing said and nothing done.
 pub const REFLEX_IDLE_S: u64 = 60;
@@ -347,8 +354,15 @@ pub fn with_control(a: &Args, mut hooks: RunHooks) -> RunHooks {
     if !a.control_stdin {
         return hooks;
     }
-    let (stop, done) = crate::control::Control::spawn(std::io::BufReader::new(std::io::stdin())).split();
+    let (stop, done, confirmer) = crate::control::Control::spawn(std::io::BufReader::new(std::io::stdin()))
+        .split_all(|line| {
+            use std::io::Write;
+            let mut out = std::io::stdout().lock();
+            let _ = writeln!(out, "{line}");
+            let _ = out.flush();
+        });
     hooks.user_events = stop.wrap(hooks.user_events);
+    hooks.confirmer = Some(confirmer);
     if let Some(l) = hooks.listen.as_mut() {
         l.done = done;
     }
@@ -366,6 +380,9 @@ pub struct RunHooks {
     pub user_events: UserMonitor,
     /// The microphone for `--listen`. None: voice is unavailable.
     pub listen: Option<Listener>,
+    /// Patch 20: the bar's confirm (`--control-stdin`). None: steps that
+    /// need the person's confirm are refused.
+    pub confirmer: Option<crate::session::Confirmer>,
 }
 
 impl RunHooks {
@@ -375,6 +392,7 @@ impl RunHooks {
             target: FAKE_TARGET,
             user_events: Box::new(Vec::new),
             listen: Some(fakes::listener()),
+            confirmer: None,
         }
     }
 }
@@ -409,6 +427,7 @@ pub fn run_with_output(
     let mut cfg = ClientConfig::new(client_name);
     cfg.mode = a.mode;
     cfg.speak = !a.quiet;
+    cfg.own_pids.extend(&a.own_pids);
     if let Some(name) = &a.private {
         // Select once. Capture still checks the bound instance on every frame.
         let display = if cfg.platform.as_deref() == Some("windows") {
@@ -430,6 +449,9 @@ pub fn run_with_output(
     let t = WsTransport::connect(&a.brain, Duration::from_secs(5))?;
     let mut c = Client::new(cfg, t, backends);
     c.set_user_monitor(hooks.user_events);
+    if let Some(confirmer) = hooks.confirmer.take() {
+        c.set_confirmer(confirmer);
+    }
     let created = c.start(Duration::from_secs(5))?;
     output(format!("session {} with {}", created.session, created.brain));
     c.capture_once()?;

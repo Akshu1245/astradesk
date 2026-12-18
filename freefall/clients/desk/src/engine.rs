@@ -93,12 +93,23 @@ pub enum Line {
     Say(String),
     /// A step that failed: shown if nothing better comes.
     Failed(String),
+    /// Patch 20: the engine asks the person to confirm one step.
+    Confirm { id: String, what: String },
     /// Anything else: kept out of the pill.
     Other,
 }
 
 pub fn read_line(line: &str) -> Line {
     let line = line.trim();
+    if let Some(rest) = line.strip_prefix("confirm? ") {
+        let (id, what) = rest.split_once(' ').unwrap_or((rest, ""));
+        if !id.is_empty() {
+            return Line::Confirm {
+                id: id.to_string(),
+                what: what.trim().chars().take(200).collect(),
+            };
+        }
+    }
     if let Some(s) = line.strip_prefix("say: ").or_else(|| line.strip_prefix("reply: ")) {
         return Line::Say(s.trim().to_string());
     }
@@ -204,6 +215,18 @@ mod tests {
         let s: Settings = serde_json::from_str(r#"{"mode":"drive"}"#).unwrap();
         assert_eq!(s.mode, "drive");
         assert_eq!(s.end_ms, 250);
+    }
+
+    #[test]
+    fn confirm_lines() {
+        assert_eq!(
+            read_line("confirm? c7 pressing \"Send\" (send)"),
+            Line::Confirm {
+                id: "c7".into(),
+                what: "pressing \"Send\" (send)".into()
+            }
+        );
+        assert_eq!(read_line("confirm? "), Line::Other);
     }
 
     #[test]

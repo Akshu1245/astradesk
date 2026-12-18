@@ -12,6 +12,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::backend::{AxAction, Backends};
+use crate::envelope;
 use crate::lines::{self, Line};
 use crate::media::{self, MediaKind};
 use crate::plan::{self, Mapping};
@@ -33,6 +34,11 @@ pub struct ClientConfig {
     pub platform: Option<String>,
     /// Speak the brain's `say` replies aloud (`--quiet` turns it off).
     pub speak: bool,
+    /// Patch 20: this engine and the bar that started it; never a target.
+    pub own_pids: Vec<u32>,
+    /// Patch 20: in drive mode, seconds to hold off after the person uses
+    /// the mouse or keyboard (0 turns the pause off).
+    pub pause_after_user_s: f64,
 }
 
 impl ClientConfig {
@@ -45,6 +51,8 @@ impl ClientConfig {
             confirm: ConfirmPolicy::Deny,
             platform: platform_of(client_name).map(str::to_string),
             speak: true,
+            own_pids: vec![std::process::id()],
+            pause_after_user_s: envelope::PAUSE_AFTER_USER_S,
         }
     }
 }
@@ -80,6 +88,11 @@ pub struct ReflexTrace {
 /// Drains the user's input since the last call (the OS monitor).
 pub type UserMonitor = Box<dyn FnMut() -> Vec<UserEvent>>;
 
+/// Patch 20: asks the person on this machine to confirm one step, given the
+/// command id and what it would do; true only when they confirmed. Set from
+/// the bar's own pipe (`--control-stdin`), never from the brain.
+pub type Confirmer = Box<dyn FnMut(&str, &str) -> bool>;
+
 const KEEP_FRAMES: usize = 16;
 const KEEP_TABLES: usize = 8;
 
@@ -96,6 +109,17 @@ pub struct Client<T: Transport> {
     pub session: Option<String>,
     seq: u32,
     frames: VecDeque<(u32, Mapping)>,
+    /// Patch 20: the target's window rects when each frame was captured.
+    seen: VecDeque<(u32, Vec<[f64; 4]>)>,
+    /// Patch 20: confirmations the person gave on this machine (bar pipe).
+    confirms: envelope::LocalConfirms,
+    /// Patch 20: asks the person on this machine (the bar) to confirm one
+    /// step; None (no bar) refuses every step that needs it.
+    confirmer: Option<Confirmer>,
+    /// Patch 20: when the person last used the mouse or keyboard (drive).
+    user_active_at: Option<f64>,
+    /// Patch 20: the last text box the agent typed into or focused.
+    last_field: Option<AxElement>,
     guard: FrameGuard,
     tables: VecDeque<(String, Vec<AxElement>)>,
     last_table: Option<(Vec<AxElement>, [u32; 2])>,
@@ -139,6 +163,11 @@ impl<T: Transport> Client<T> {
             session: None,
             seq: 0,
             frames: VecDeque::new(),
+            seen: VecDeque::new(),
+            confirms: envelope::LocalConfirms::default(),
+            confirmer: None,
+            user_active_at: None,
+            last_field: None,
             guard,
             tables: VecDeque::new(),
             last_table: None,
@@ -398,6 +427,12 @@ impl<T: Transport> Client<T> {
                 frame: size,
             },
         ));
+        if let Some(target) = self.binding() {
+            self.seen.push_back((seq, envelope::target_rects(&windows, target)));
+        }
+        while self.seen.len() > KEEP_FRAMES {
+            self.seen.pop_front();
+        }
         while self.frames.len() > KEEP_FRAMES {
             self.frames.pop_front();
         }
@@ -546,7 +581,15 @@ impl<T: Transport> Client<T> {
                 self.run_queue()?;
             }
             BrainEvent::ConfirmRequest(r) => {
-                let approved = self.cfg.confirm == ConfirmPolicy::Approve && !self.stopped;
+                // Patch 20: the person on this machine answers through the
+                // bar; their yes also covers that one command's local lock.
+                let local = !self.stopped
+                    && self.confirmer.is_some()
+                    && self.confirmer.as_mut().is_some_and(|ask| ask(r.cmd_id.as_deref().unwrap_or(&r.confirm_id), &r.summary));
+                if local && let Some(id) = &r.cmd_id {
+                    self.confirms.grant(id);
+                }
+                let approved = (local || self.cfg.confirm == ConfirmPolicy::Approve) && !self.stopped;
                 self.log.push(format!("confirm {:?}: {}", approved, r.summary));
                 self.send(
                     ev::CONFIRM_REPLY,
@@ -664,6 +707,20 @@ impl<T: Transport> Client<T> {
         // is how a task starts there. Guide and unconsented Drive still refuse.
         let bound = target.is_some() || matches!(line, Line::Open { .. });
         safety::check_mode(self.cfg.mode, c.mode, self.cfg.drive_consent, bound)?;
+        // Patch 20: never act on AstraDesk's own windows; in drive mode, hold
+        // off while the person is using the mouse or keyboard.
+        if let Some(t) = target {
+            envelope::check_not_own(t, &self.cfg.own_pids)?;
+        }
+        if self.cfg.mode == Mode::Drive
+            && let Some(at) = self.user_active_at
+            && self.now() - at < self.cfg.pause_after_user_s
+        {
+            return Err(format!(
+                "paused_by_user: you used the mouse or keyboard; AstraDesk waits {:.1} s before acting again",
+                self.cfg.pause_after_user_s
+            ));
+        }
         if line.is_element() {
             return self.run_element(c, &line);
         }
@@ -685,10 +742,31 @@ impl<T: Transport> Client<T> {
             .find(|(s, _)| *s == seq)
             .map(|(_, m)| *m)
             .ok_or("no_frame_mapping")?;
+        // Patch 20: a pixel action is aimed at the screen as it was in that
+        // frame; refuse it if the target's windows moved since.
+        if let Some(t) = target {
+            let then = self.seen.iter().find(|(s, _)| *s == seq).map(|(_, r)| r.clone());
+            if let Some(then) = then {
+                envelope::check_unmoved(&then, &envelope::target_rects(&self.b.capture.windows(), t))?;
+            }
+        }
         let events = plan::plan(&line, &mapping)?;
         if self.cfg.mode == Mode::DryRun {
             let planned: Vec<String> = events.iter().map(ToString::to_string).collect();
             return Ok(json!({ "via": "dry-run", "planned": planned }));
+        }
+        if self.cfg.mode == Mode::Drive
+            && let Some(t) = target
+            && self.b.capture.windows_front_first()
+        {
+            envelope::check_uncovered(&envelope::action_points(&events), &self.b.capture.windows(), t)?;
+        }
+        if envelope::is_enter(&line)
+            && let Some(f) = self.last_field.clone()
+            && envelope::is_message_field(&f)
+        {
+            let name = f.title.or(f.label).or(f.placeholder).unwrap_or_default();
+            self.need_local_confirm(&c.cmd_id, &format!("pressing Enter in \"{name}\" (send)"))?;
         }
         match self.b.input.post(&events, self.cfg.mode, target) {
             Ok(via) => Ok(json!({ "via": via })),
@@ -815,6 +893,23 @@ impl<T: Transport> Client<T> {
         if current.enabled == Some(false) && action != AxAction::Focus {
             return Err("element_disabled".into());
         }
+        // Patch 20: Send, Delete, Pay, Post and the like need the person's own
+        // confirmation on this machine, whatever brain asked for them.
+        match &action {
+            AxAction::Press => {
+                if let Some(why) = envelope::tier2_element(&current) {
+                    self.need_local_confirm(&c.cmd_id, &why)?;
+                }
+            }
+            AxAction::Insert(text) => {
+                if text.ends_with('\n') && envelope::is_message_field(&current) {
+                    let name = current.title.clone().or(current.label.clone()).unwrap_or_default();
+                    self.need_local_confirm(&c.cmd_id, &format!("typing and sending in \"{name}\""))?;
+                }
+                self.last_field = Some(current.clone());
+            }
+            AxAction::Focus => self.last_field = Some(current.clone()),
+        }
         let read_back = json!({ "role": current.role, "title": current.title, "label": current.label });
         if self.cfg.mode == Mode::DryRun {
             let verb = match action {
@@ -828,6 +923,32 @@ impl<T: Transport> Client<T> {
         Ok(json!({ "via": via, "element": read_back }))
     }
 
+    /// Patch 20: let the person on this machine confirm steps (the bar).
+    pub fn set_confirmer(&mut self, confirmer: Confirmer) {
+        self.confirmer = Some(confirmer);
+    }
+
+    /// Patch 20: Ok only when the person on this machine confirmed `cmd_id`,
+    /// earlier (a confirm the brain asked for) or now through the bar. With
+    /// no bar, refused. Nothing the brain sends can grant it.
+    fn need_local_confirm(&mut self, cmd_id: &str, what: &str) -> Result<(), String> {
+        if self.cfg.mode == Mode::DryRun || self.confirms.take(cmd_id) {
+            return Ok(());
+        }
+        let asked = match self.confirmer.as_mut() {
+            Some(ask) => ask(cmd_id, what),
+            None => false,
+        };
+        self.log.push(format!("local confirm {cmd_id}: {what}: {}", if asked { "yes" } else { "no" }));
+        if asked {
+            Ok(())
+        } else {
+            Err(format!(
+                "needs_local_confirm: {what} needs your confirmation on this laptop; nothing was done"
+            ))
+        }
+    }
+
     /// Feed one user input event from the OS monitor. Esc twice stops the
     /// session for good; other user input NACKs what is in flight.
     ///
@@ -836,6 +957,9 @@ impl<T: Transport> Client<T> {
     /// guide mode (the user keeps working elsewhere there). Esc twice applies
     /// in every mode. Both let go of whatever the agent holds.
     pub fn on_user_event(&mut self, e: UserEvent) -> Result<Decision, String> {
+        if self.cfg.mode == Mode::Drive && self.arbiter.is_activity(&e) {
+            self.user_active_at = Some(self.now());
+        }
         let interrupts = !matches!(self.cfg.mode, Mode::Background | Mode::Guide);
         let busy = interrupts && (!self.queue.is_empty() || !self.b.input.held().is_empty());
         let d = self.arbiter.observe(e, busy);

@@ -20,7 +20,8 @@ Laptop = run on Akshay's laptop and reported (reports read as claims, numbers ch
 | Speech models fetched on first run (get-models.ps1) | 13 | Untested: script never run |
 | Idle-skip count printed | 14 | Cloud only |
 | Relay feature compiling on Windows | 5 | Untested: the cloud can't build ring for Windows |
-| AstraDesk bar as the only UI (Tauri 2) | 15 plan | Not built |
+| AstraDesk bar as the only UI (Tauri 2) | 15 | Cloud only (built and tested on Linux; never run on Windows) |
+| Safety envelope: moved-window and covered-click refusals, never its own windows, pause after your input, bar-only confirm for send/delete/pay/post, bar hidden from capture | 20 | Cloud only (own branch, held until the laptop gate passes) |
 | Local memory layer | plan | Not built |
 | Gemini Live reflex brain | plan | Not built; waits on his free-tier decision |
 

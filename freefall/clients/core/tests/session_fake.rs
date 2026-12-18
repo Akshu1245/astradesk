@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use freefall_client_core::fakes::{self, FakeHandles};
 use freefall_client_core::media;
-use freefall_client_core::privacy::{AxNode, CaptureScope, TargetBinding};
+use freefall_client_core::privacy::{AxNode, CaptureScope, TargetBinding, WindowInfo};
 use freefall_client_core::protocol::*;
 use freefall_client_core::safety::{ConfirmPolicy, Decision, UserEvent, UserEventKind};
 use freefall_client_core::transport::{Incoming, MemTransport, Transport, mem_pair};
@@ -436,11 +436,16 @@ fn session_create_carries_the_platform() {
 }
 
 fn drive_session() -> (Client<MemTransport>, Brain, FakeHandles) {
+    drive_session_with(|_| {})
+}
+
+fn drive_session_with(set: impl FnOnce(&mut ClientConfig)) -> (Client<MemTransport>, Brain, FakeHandles) {
     let (client_end, brain_end) = mem_pair();
     let (backends, handles) = fakes::backends(None);
     let mut cfg = ClientConfig::new("freefall-test/0.1");
     cfg.mode = Mode::Drive;
     cfg.drive_consent = true;
+    set(&mut cfg);
     let mut brain = Brain(brain_end);
     brain.say("session.created", json!({"session": "s_1", "brain": "freefall/0.2"}));
     let mut c = Client::new(cfg, client_end, backends);
@@ -808,7 +813,8 @@ fn a_wait_holds_back_later_commands_and_the_session_stays_responsive() {
 #[test]
 fn stop_cuts_a_wait_short_and_drops_what_follows() {
     let batch = json!({"cmds": [cmd("c1", "hold shift"), cmd("c2", "wait 60"), cmd("c3", "press a")]});
-    let (mut c, mut brain, h) = drive_session();
+    // The pause after the person's click (patch 20) is tested on its own.
+    let (mut c, mut brain, h) = drive_session_with(|cfg| cfg.pause_after_user_s = 0.0);
     brain.say("computer.commands", batch.clone());
     c.pump(T).unwrap();
     brain.expect("computer.command.results");
@@ -898,4 +904,187 @@ fn an_idle_heartbeat_reuses_the_element_table_without_a_new_read() {
     brain.expect("media.frame.meta");
     brain.expect("ax.elements");
     assert_eq!(h.ax_reads.borrow().len(), 2);
+}
+
+// ---- Patch 20: the safety envelope -------------------------------------
+
+fn private_drive(set: impl FnOnce(&mut ClientConfig)) -> (Client<MemTransport>, Brain, FakeHandles) {
+    let (client_end, brain_end) = mem_pair();
+    let (backends, handles) = fakes::backends(Some(APP));
+    let mut cfg = ClientConfig::new("freefall-test/0.1");
+    cfg.mode = Mode::Drive;
+    cfg.drive_consent = true;
+    cfg.scope = CaptureScope::Private {
+        display: 1,
+        binding: APP,
+        name: "FixtureApp".into(),
+    };
+    set(&mut cfg);
+    let mut brain = Brain(brain_end);
+    brain.say("session.created", json!({"session": "s_1", "brain": "freefall/0.2"}));
+    let mut c = Client::new(cfg, client_end, backends);
+    c.start(Duration::from_secs(1)).unwrap();
+    brain.expect("session.create");
+    handles.tree.borrow_mut().extend([
+        button("Send", [600, 300, 80, 30], true),
+        AxNode {
+            role: "field".into(),
+            title: Some("Message".into()),
+            enabled: true,
+            owner: Some(APP),
+            rect: [200, 400, 300, 30],
+            ..Default::default()
+        },
+        button("Sort order", [100, 100, 80, 30], true),
+    ]);
+    assert!(c.capture_once().unwrap());
+    brain.expect("media");
+    brain.expect("media.frame.meta");
+    let table = brain.expect("ax.elements");
+    let n_of = |t: &str| {
+        table["elements"].as_array().unwrap().iter().position(|e| e["title"] == json!(t)).unwrap() + 1
+    };
+    assert_eq!((n_of("Sort order"), n_of("Send"), n_of("Message")), (1, 2, 3), "{table}");
+    (c, brain, handles)
+}
+
+fn drive_cmd(id: &str, line: &str) -> Value {
+    json!({"cmd_id": id, "line": line, "frame_seq": 1, "mode": "drive"})
+}
+
+fn el_cmd(id: &str, line: &str, n: u32) -> Value {
+    json!({"cmd_id": id, "line": line, "frame_seq": 1, "mode": "drive", "element": {"table": "t1", "n": n}})
+}
+
+fn err(r: &Value) -> String {
+    r["error"].as_str().unwrap_or("").to_string()
+}
+
+#[test]
+fn a_click_after_the_window_moved_is_refused() {
+    let (mut c, mut brain, h) = private_drive(|_| {});
+    let target = APP;
+    *h.windows_now.borrow_mut() = Some(vec![WindowInfo {
+        owner: target,
+        rect: [300.0, 100.0, 800.0, 500.0],
+        on_screen: true,
+    }]);
+    let r = command(&mut brain, &mut c, json!([drive_cmd("c1", "click 400 300")]));
+    assert!(err(&r[0]).starts_with("stale_frame"), "{r:?}");
+    assert!(h.posted.borrow().is_empty(), "nothing was clicked");
+}
+
+#[test]
+fn a_click_under_another_window_is_refused_and_an_open_one_goes_through() {
+    let (mut c, mut brain, h) = private_drive(|_| {});
+    *h.front_first.borrow_mut() = true;
+    let mine = WindowInfo {
+        owner: APP,
+        rect: [100.0, 100.0, 800.0, 500.0],
+        on_screen: true,
+    };
+    let popup = WindowInfo {
+        owner: TargetBinding { pid: 777, start_time: 3 },
+        rect: [0.0, 0.0, 4000.0, 4000.0],
+        on_screen: true,
+    };
+    *h.windows_now.borrow_mut() = Some(vec![popup, mine.clone()]);
+    let r = command(&mut brain, &mut c, json!([drive_cmd("c1", "click 400 300")]));
+    assert!(err(&r[0]).starts_with("covered"), "{r:?}");
+    assert!(h.posted.borrow().is_empty());
+    *h.windows_now.borrow_mut() = Some(vec![mine]);
+    let r = command(&mut brain, &mut c, json!([drive_cmd("c2", "click 400 300")]));
+    assert_eq!(r[0]["error"], Value::Null, "{r:?}");
+    assert!(!h.posted.borrow().is_empty());
+}
+
+#[test]
+fn astradesk_never_acts_on_its_own_windows() {
+    let (mut c, mut brain, h) = private_drive(|cfg| cfg.own_pids = vec![APP.pid]);
+    let r = command(
+        &mut brain,
+        &mut c,
+        json!([drive_cmd("c1", "click 400 300"), el_cmd("c2", "press #1", 1)]),
+    );
+    assert!(err(&r[0]).starts_with("own_window"), "{r:?}");
+    assert!(err(&r[1]).starts_with("own_window"), "{r:?}");
+    assert!(h.posted.borrow().is_empty() && h.acted.borrow().is_empty());
+}
+
+#[test]
+fn it_waits_while_you_use_the_mouse_and_goes_on_after() {
+    let (mut c, mut brain, h) = private_drive(|cfg| cfg.pause_after_user_s = 0.3);
+    c.on_user_event(CLICK).unwrap();
+    let r = command(&mut brain, &mut c, json!([drive_cmd("c1", "click 400 300")]));
+    assert!(err(&r[0]).starts_with("paused_by_user"), "{r:?}");
+    assert!(h.posted.borrow().is_empty());
+    std::thread::sleep(Duration::from_millis(350));
+    let r = command(&mut brain, &mut c, json!([drive_cmd("c2", "click 400 300")]));
+    assert_eq!(r[0]["error"], Value::Null, "{r:?}");
+    // The agent's own tagged input never counts as the person.
+    let mine = UserEvent { tag: freefall_client_core::safety::EVENT_TAG, ..CLICK };
+    c.on_user_event(mine).unwrap();
+    let r = command(&mut brain, &mut c, json!([drive_cmd("c3", "click 400 300")]));
+    assert_eq!(r[0]["error"], Value::Null, "{r:?}");
+}
+
+#[test]
+fn send_needs_your_confirm_on_this_laptop_and_the_brain_cannot_give_it() {
+    let (mut c, mut brain, h) = private_drive(|_| {});
+    // No bar to ask: refused, nothing pressed. "Sort order" is not risky.
+    let r = command(&mut brain, &mut c, json!([el_cmd("c1", "press #2", 2), el_cmd("c2", "press #1", 1)]));
+    assert!(err(&r[0]).starts_with("needs_local_confirm"), "{r:?}");
+    assert_eq!(r[1]["observed"]["via"], json!("ax-press"));
+    assert_eq!(h.acted.borrow().len(), 1);
+    // The brain asking for a confirm with no bar gets a no, and grants nothing.
+    brain.say(
+        "confirm.request",
+        json!({"confirm_id": "k1", "cmd_id": "c3", "summary": "press Send", "countdown_s": 5}),
+    );
+    c.pump(T).unwrap();
+    assert_eq!(brain.expect("confirm.reply")["approved"], json!(false));
+    let r = command(&mut brain, &mut c, json!([el_cmd("c3", "press #2", 2)]));
+    assert!(err(&r[0]).starts_with("needs_local_confirm"), "{r:?}");
+
+    // With the bar: it asks once per step; a no stops it, a yes lets it run.
+    let asked = std::rc::Rc::new(std::cell::RefCell::new(Vec::<(String, String)>::new()));
+    let answers = std::rc::Rc::new(std::cell::RefCell::new(vec![true, false]));
+    let (a, ans) = (asked.clone(), answers.clone());
+    c.set_confirmer(Box::new(move |id: &str, what: &str| {
+        a.borrow_mut().push((id.to_string(), what.to_string()));
+        ans.borrow_mut().pop().unwrap_or(false)
+    }));
+    let r = command(&mut brain, &mut c, json!([el_cmd("c4", "press #2", 2)]));
+    assert!(err(&r[0]).starts_with("needs_local_confirm"), "you said no: {r:?}");
+    let r = command(&mut brain, &mut c, json!([el_cmd("c5", "press #2", 2)]));
+    assert_eq!(r[0]["observed"]["via"], json!("ax-press"));
+    assert_eq!(asked.borrow().len(), 2);
+    assert!(asked.borrow()[1].1.contains("Send"), "{:?}", asked.borrow());
+
+    // A confirm the brain asked for, answered yes by you, covers that one step.
+    answers.borrow_mut().push(true);
+    brain.say(
+        "confirm.request",
+        json!({"confirm_id": "k2", "cmd_id": "c6", "summary": "press Send", "countdown_s": 5}),
+    );
+    c.pump(T).unwrap();
+    assert_eq!(brain.expect("confirm.reply")["approved"], json!(true));
+    let r = command(&mut brain, &mut c, json!([el_cmd("c6", "press #2", 2)]));
+    assert_eq!(r[0]["observed"]["via"], json!("ax-press"));
+    assert_eq!(asked.borrow().len(), 3, "not asked a second time");
+    let r = command(&mut brain, &mut c, json!([el_cmd("c6", "press #2", 2)]));
+    assert!(err(&r[0]).starts_with("needs_local_confirm"), "used once: {r:?}");
+}
+
+#[test]
+fn enter_in_a_message_box_needs_your_confirm() {
+    let (mut c, mut brain, h) = private_drive(|_| {});
+    let r = command(
+        &mut brain,
+        &mut c,
+        json!([el_cmd("c1", "type #3 \"see you at 3\"", 3), drive_cmd("c2", "press enter")]),
+    );
+    assert_eq!(r[0]["observed"]["via"], json!("ax-insert"), "{r:?}");
+    assert!(err(&r[1]).starts_with("needs_local_confirm"), "{r:?}");
+    assert!(h.posted.borrow().is_empty(), "Enter was not pressed");
 }

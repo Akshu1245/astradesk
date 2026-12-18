@@ -476,6 +476,10 @@ impl Capture for WinCapture {
         true
     }
 
+    fn windows_front_first(&self) -> bool {
+        true // EnumWindows order: probe::windows is topmost first
+    }
+
     fn grab(&mut self, display: u32, plan: &CapturePlan) -> Result<Frame, String> {
         let Some(keep) = &plan.keep else {
             // Full screen: the monitor, cropped to the plan's region.
