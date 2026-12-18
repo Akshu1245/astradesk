@@ -86,6 +86,15 @@ const KEEP_TABLES: usize = 8;
 /// With a change-tracking capture backend, an unchanged screen is still sent
 /// this often (seconds), like the macOS client's heartbeat.
 pub const HEARTBEAT_S: f64 = 1.0;
+/// Patch 22 (idea from DeskDive's fast-capture path): a window whose element
+/// read keeps returning fewer than this many usable controls is a canvas
+/// (game, video, remote desktop, a Qt app with no UIA). Walking its tree on
+/// every frame costs time and gives the brain nothing.
+pub const CANVAS_MIN: usize = 3;
+/// Reads in a row under CANVAS_MIN before the walks back off.
+pub const CANVAS_READS: u32 = 2;
+/// How long to skip walks on a canvas window before trying again.
+pub const CANVAS_BACKOFF_S: f64 = 5.0;
 
 pub struct Client<T: Transport> {
     pub cfg: ClientConfig,
@@ -104,6 +113,17 @@ pub struct Client<T: Transport> {
     last_frame_at: Option<f64>,
     /// Accessibility reads skipped on idle frames (patch 12).
     ax_reads_skipped: u64,
+    /// Patch 22: element reads in a row that found a canvas window.
+    canvas_reads: u32,
+    /// Patch 22: walks are skipped until this time (session clock).
+    canvas_until: Option<f64>,
+    /// Patch 22: back-off length, CANVAS_BACKOFF_S unless a test sets it.
+    canvas_backoff_s: f64,
+    /// Patch 22: walks skipped because the window is a canvas.
+    ax_reads_canvas_skipped: u64,
+    /// Patch 22: element reads that failed or timed out; each one sent an
+    /// empty table instead of stopping the run.
+    ax_read_errors: u64,
     /// Each element read: (elements kept, wall ms), for the run summary.
     ax_reads: Vec<(usize, f64)>,
     arbiter: InputArbiter,
@@ -145,6 +165,11 @@ impl<T: Transport> Client<T> {
             table_serial: 0,
             last_frame_at: None,
             ax_reads_skipped: 0,
+            canvas_reads: 0,
+            canvas_until: None,
+            canvas_backoff_s: CANVAS_BACKOFF_S,
+            ax_reads_canvas_skipped: 0,
+            ax_read_errors: 0,
             ax_reads: Vec::new(),
             arbiter: InputArbiter::new(),
             queue: VecDeque::new(),
@@ -404,8 +429,13 @@ impl<T: Transport> Client<T> {
         if let Some(target) = self.binding() {
             // Patch 12: an idle frame (the heartbeat) shows the same pixels,
             // so the last element table still holds: no new tree walk.
+            let canvas = self.canvas_until.is_some_and(|t| self.now() < t);
             if idle && self.resend_unchanged_table(seq, size)? {
                 self.ax_reads_skipped += 1;
+            } else if canvas && self.resend_unchanged_table(seq, size)? {
+                // Patch 22: a canvas window had no usable controls a moment
+                // ago; its pixels change but its control list does not.
+                self.ax_reads_canvas_skipped += 1;
             } else {
                 self.send_table(target, seq, plan.region, size)?;
             }
@@ -421,6 +451,40 @@ impl<T: Transport> Client<T> {
     /// Accessibility reads skipped because the screen had not changed.
     pub fn ax_reads_skipped(&self) -> u64 {
         self.ax_reads_skipped
+    }
+
+    /// Accessibility reads skipped because the window is a canvas (patch 22).
+    pub fn ax_reads_canvas_skipped(&self) -> u64 {
+        self.ax_reads_canvas_skipped
+    }
+
+    /// Shorten the canvas back-off (tests).
+    #[doc(hidden)]
+    pub fn set_canvas_backoff_s(&mut self, s: f64) {
+        self.canvas_backoff_s = s;
+    }
+
+    /// Accessibility reads that failed and sent an empty table (patch 22).
+    pub fn ax_read_errors(&self) -> u64 {
+        self.ax_read_errors
+    }
+
+    /// Count the controls a brain could use, and back off the walks after
+    /// CANVAS_READS reads in a row with fewer than CANVAS_MIN (patch 22).
+    fn note_canvas(&mut self, elements: &[AxElement]) {
+        let useful = elements
+            .iter()
+            .filter(|e| e.role != "document" && e.enabled != Some(false))
+            .count();
+        if useful >= CANVAS_MIN {
+            self.canvas_reads = 0;
+            self.canvas_until = None;
+            return;
+        }
+        self.canvas_reads += 1;
+        if self.canvas_reads >= CANVAS_READS {
+            self.canvas_until = Some(self.now() + self.canvas_backoff_s);
+        }
     }
 
     /// Send the last table again as `unchanged` for frame `seq`, if there is
@@ -446,8 +510,18 @@ impl<T: Transport> Client<T> {
 
     fn send_table(&mut self, target: TargetBinding, seq: u32, region: [f64; 4], size: [u32; 2]) -> Result<(), String> {
         let started = std::time::Instant::now();
-        let tree = self.b.ax.tree(target, region, size)?;
+        // Patch 22: a read that fails or hits the hang limit sends an empty
+        // table (the brain then looks at the frame) instead of ending the run.
+        let tree = match self.b.ax.tree(target, region, size) {
+            Ok(tree) => tree,
+            Err(e) => {
+                self.ax_read_errors += 1;
+                eprintln!("element read failed, sending none: {e}");
+                Vec::new()
+            }
+        };
         let (elements, truncated) = privacy::element_table(&tree, target, size);
+        self.note_canvas(&elements);
         self.ax_reads.push((elements.len(), started.elapsed().as_secs_f64() * 1000.0));
         if self.last_table.as_ref() == Some(&(elements.clone(), size))
             && let Some((table, _)) = self.tables.back()

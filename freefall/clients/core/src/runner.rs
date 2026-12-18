@@ -558,6 +558,15 @@ pub fn run_with_output(
             c.ax_reads_skipped()
         ));
     }
+    if c.ax_reads_canvas_skipped() > 0 {
+        output(format!(
+            "element reads skipped on canvas windows: {}",
+            c.ax_reads_canvas_skipped()
+        ));
+    }
+    if c.ax_read_errors() > 0 {
+        output(format!("element read errors: {}", c.ax_read_errors()));
+    }
     if c.stopped() {
         output("stopped: Esc pressed twice".into());
     }

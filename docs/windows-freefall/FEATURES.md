@@ -23,5 +23,6 @@ Laptop = run on Akshay's laptop and reported (reports read as claims, numbers ch
 | AstraDesk bar as the only UI (Tauri 2) | 15 plan | Not built |
 | Local memory layer | plan | Not built |
 | Gemini Live reflex brain | plan | Not built; waits on his free-tier decision |
+| Canvas windows: element reads back off 5 s after 2 empty reads; a failed read sends an empty table instead of stopping | 22 | Cloud only, held for the laptop gate |
 
 Nothing in this list is "working" until its laptop row says passed.

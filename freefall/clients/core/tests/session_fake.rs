@@ -899,3 +899,77 @@ fn an_idle_heartbeat_reuses_the_element_table_without_a_new_read() {
     brain.expect("ax.elements");
     assert_eq!(h.ax_reads.borrow().len(), 2);
 }
+
+/// Patch 22: frames that all changed, so no idle skip applies.
+fn busy(c: &mut Client<MemTransport>, brain: &mut Brain) -> serde_json::Value {
+    assert!(c.capture_once().unwrap());
+    brain.expect("media");
+    brain.expect("media.frame.meta");
+    brain.expect("ax.elements")
+}
+
+#[test]
+fn a_canvas_window_stops_walking_its_tree_then_tries_again() {
+    let (mut c, mut brain, h) = session(Mode::DryRun, true);
+    c.set_canvas_backoff_s(0.4);
+    // One control only: a game or video page with nothing to press.
+    *h.tree.borrow_mut() = vec![button("Menu", [10, 10, 80, 30], true)];
+    *h.changes.borrow_mut() = Some((0..12).map(|i| vec![i, 0, 10, 10]).collect());
+    busy(&mut c, &mut brain);
+    busy(&mut c, &mut brain);
+    assert_eq!(h.ax_reads.borrow().len(), 2, "two reads find the canvas");
+    for _ in 0..5 {
+        let t = busy(&mut c, &mut brain);
+        assert_eq!(t["unchanged"], json!(true));
+    }
+    assert_eq!(h.ax_reads.borrow().len(), 2, "no walks while backed off");
+    assert_eq!(c.ax_reads_canvas_skipped(), 5);
+    // After the back-off it reads again, and a real UI ends canvas mode.
+    std::thread::sleep(Duration::from_millis(450));
+    *h.tree.borrow_mut() = vec![
+        button("Save", [10, 10, 80, 30], true),
+        button("Open", [100, 10, 80, 30], true),
+        button("Close", [200, 10, 80, 30], true),
+    ];
+    let t = busy(&mut c, &mut brain);
+    assert!(t["elements"].is_array());
+    assert_eq!(h.ax_reads.borrow().len(), 3);
+    busy(&mut c, &mut brain);
+    assert_eq!(h.ax_reads.borrow().len(), 4, "a normal window reads every change");
+}
+
+#[test]
+fn a_normal_window_never_enters_canvas_mode() {
+    let (mut c, mut brain, h) = session(Mode::DryRun, true);
+    *h.tree.borrow_mut() = vec![
+        button("Save", [10, 10, 80, 30], true),
+        button("Open", [100, 10, 80, 30], true),
+        button("Close", [200, 10, 80, 30], true),
+    ];
+    *h.changes.borrow_mut() = Some((0..6).map(|i| vec![i, 0, 10, 10]).collect());
+    for _ in 0..6 {
+        busy(&mut c, &mut brain);
+    }
+    assert_eq!(h.ax_reads.borrow().len(), 6);
+    assert_eq!(c.ax_reads_canvas_skipped(), 0);
+}
+
+#[test]
+fn a_failed_element_read_sends_an_empty_table_and_keeps_running() {
+    let (mut c, mut brain, h) = session(Mode::DryRun, true);
+    *h.tree_error.borrow_mut() = Some("UIA read passed the 1 s limit".into());
+    *h.changes.borrow_mut() = Some((0..3).map(|i| vec![i, 0, 10, 10]).collect());
+    let t = busy(&mut c, &mut brain);
+    assert_eq!(t["elements"], json!([]));
+    assert_eq!(c.ax_read_errors(), 1);
+    // The tree comes back: the next read works.
+    *h.tree_error.borrow_mut() = None;
+    *h.tree.borrow_mut() = vec![
+        button("Save", [10, 10, 80, 30], true),
+        button("Open", [100, 10, 80, 30], true),
+        button("Close", [200, 10, 80, 30], true),
+    ];
+    let t = busy(&mut c, &mut brain);
+    assert_eq!(t["elements"].as_array().unwrap().len(), 3);
+    assert_eq!(c.ax_read_errors(), 1);
+}
