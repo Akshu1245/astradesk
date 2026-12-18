@@ -15,7 +15,7 @@ from io import BytesIO
 
 from PIL import Image
 
-from .. import draw, instant
+from .. import draw, instant, local_match
 from ..app_notes import AppNotes
 from ..audio.local_speech import LocalSpeechError, is_local
 from ..audio.stt import AudioTooLong, MissingSTTKey, make_stt, voice_stays_local
@@ -251,6 +251,7 @@ class Session:
         self.ax_windows = []  # target window rects from the last ax.result, frame px
         self.ax_frame = None  # [w, h] of the frame those rects belong to
         self.elements = ElementStore()  # accessibility element tables (ax.elements)
+        self.shown_numbers: local_match.Shown | None = None  # the last "show numbers" list
         # Acting modes: earlier tasks and how they ended, oldest first, so
         # "make it bigger" or "go back to the game" means something. Part of
         # the user's Memory: kept only while memory is on (memory.set with
@@ -849,6 +850,15 @@ class Session:
             intent = instant.match(text, last_scroll=self.last_scroll, now=self.clock.now(), platform=self.platform)
             if intent is not None:
                 return self.start_instant(text, intent, mode, decider, user=user)
+            # "click Save", "click 7", "type hi into Search": matched on the
+            # element table this client already sent (local_match.py).
+            table = self.element_table_now()
+            try:
+                el_intent = local_match.match(text, table, self.shown_numbers, time.monotonic())
+            except local_match.MatchRefused as exc:
+                el_intent = local_match.ElementIntent("el_refused", what=str(exc))
+            if el_intent is not None:
+                return self.start_instant(text, el_intent, mode, decider, user=user)
         self.require_key(provider or self.cfg.provider)
         # A scripted planner (fake:demo and friends) replays fixed clicks and
         # keys without looking at the screen: never let them reach a real app.
@@ -972,6 +982,29 @@ class Session:
         self.job = asyncio.create_task(self.run_instant(t, intent, decider))
         return self.describe(t)
 
+    def element_table_now(self):
+        """The element table for the newest frame, or None (no bound target
+        app, a local client, or no table for this frame size yet)."""
+        if not self.target_app or self.local:
+            return None
+        frame = self.ring.newest()
+        return self.elements.for_frame(frame.width, frame.height) if frame else None
+
+    def element_lines(self, intent, frame) -> list[str]:
+        """Lines for a local element match, checked against the table the
+        lines will be parsed with: a table that changed in between is refused
+        (the same element id may now be another control)."""
+        if intent.kind == "el_refused":
+            raise instant.InstantError(intent.what)
+        table = self.elements.for_frame(frame.width, frame.height) if self.target_app and not self.local else None
+        if table is None or table.table != intent.table:
+            raise instant.InstantError("The screen changed; say it again.")
+        if intent.kind == "el_show" and "draw" not in self.capabilities:
+            raise instant.InstantError(
+                "This screen can't show numbers yet. Say the control's name instead, like “click Save”."
+            )
+        return local_match.lines(intent)
+
     def pointer_px(self, frame):
         """The pointer sent with this request (push to talk), in `frame`
         pixels, or None: typed text carries none, so its scrolls land at the
@@ -988,12 +1021,20 @@ class Session:
                 frame = self.ring.newest() or await self.ring.wait_first()
                 if frame is None:
                     raise instant.InstantError("No screen frame yet: Freefall needs Screen Recording to act.")
-                lines = instant.plan(intent, frame.width, frame.height, self.pointer_px(frame))
+                if isinstance(intent, local_match.ElementIntent):
+                    lines = self.element_lines(intent, frame)
+                else:
+                    lines = instant.plan(intent, frame.width, frame.height, self.pointer_px(frame))
                 b = self.brain(decider=decider, model=NoModel())
                 await self.publish_tasks()
                 await b.raw(lines)
             failed = [m for m in b.timings if m.extra.get("error") or m.extra.get("verdict") == "deny"]
             self.tasks.note("instant: " + "; ".join(b.confirmed), t.id)
+            if isinstance(intent, local_match.ElementIntent):
+                ok = not failed and len(b.timings) >= len(lines)
+                if intent.kind == "el_show" and ok:
+                    self.shown_numbers = local_match.Shown(intent.table, time.monotonic(), dict(intent.numbers))
+                log(f"local match {intent.kind} {'ok' if ok else 'not run'}, 0 brain tokens")
             if failed or len(b.timings) < len(lines):
                 self.stopped.add(t.id)
                 why = (

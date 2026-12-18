@@ -21,6 +21,7 @@ Laptop = run on Akshay's laptop and reported (reports read as claims, numbers ch
 | Idle-skip count printed | 14 | Cloud only |
 | Relay feature compiling on Windows | 5 | Untested: the cloud can't build ring for Windows |
 | AstraDesk bar as the only UI (Tauri 2) | 15 plan | Not built |
+| Local matching: "click Save", "type x into Search", "show numbers" then "click 7" with no brain call (only when bound to one app with --private) | 21 | Cloud only (Python 2497 + Rust 193 pass); held until the laptop gate. Windows cannot show the numbers yet (no overlay), so on Windows say the name |
 | Local memory layer | plan | Not built |
 | Gemini Live reflex brain | plan | Not built; waits on his free-tier decision |
 
