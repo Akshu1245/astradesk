@@ -9,7 +9,7 @@ Stop at the first FAIL in Setup. In Part A, a FAIL is reported and the next step
 
 ## Setup (about 25 min, mostly the build)
 
-Use a fresh folder so the old C:\ff tree (patch 4 only) is untouched.
+Use a fresh folder so the old C:\ff tree (patch 4 only) is untouched. If the branch is already cloned, run `git pull` in it instead of `git clone`.
 
 ```powershell
 git clone --branch windows-speed-10-12 https://github.com/Akshu1245/astradesk C:\ad
@@ -19,17 +19,40 @@ $env:CARGO_TARGET_DIR = "C:\ft"
 py -3 -m venv .venv; .\.venv\Scripts\Activate.ps1
 pip install -e .
 cd clients
-cargo +stable-x86_64-pc-windows-msvc test --locked --workspace 2>&1 | Select-String "test result"
-cargo +stable-x86_64-pc-windows-msvc clippy --locked --workspace --all-targets -- -D warnings; echo "CLIPPY=$LASTEXITCODE"
-cargo +stable-x86_64-pc-windows-msvc test --locked -p freefall-client-core --features relay relay 2>&1 | Select-String "test result"
-cd ..; pytest -q tests\test_one_call.py
+```
+
+The first compile is the slow part: about 10 to 20 min on this laptop [guess], then each test run takes 1 to 3 min. If the remote shell stops long commands, start each step in the background and read its log, so no single call waits:
+
+```powershell
+function Bg($name, $cmd) {
+  Start-Process powershell -WindowStyle Hidden -ArgumentList "-NoProfile","-Command","cd C:\ad\freefall\clients; `$env:CARGO_TARGET_DIR='C:\ft'; $cmd *> C:\ad\$name.log; `"EXIT=`$LASTEXITCODE`" | Add-Content C:\ad\$name.log"
+}
+# 1. compile only (the long one)
+Bg build "cargo +stable-x86_64-pc-windows-msvc test --locked --workspace --no-run"
+# check every minute until the last line says EXIT=
+Get-Content C:\ad\build.log -Tail 3
+```
+
+Then run the tests in small parts, one at a time, each the same way:
+
+```powershell
+Bg t-core    "cargo +stable-x86_64-pc-windows-msvc test --locked -p freefall-client-core"
+Bg t-relay   "cargo +stable-x86_64-pc-windows-msvc test --locked -p freefall-client-core --features relay relay"
+Bg t-windows "cargo +stable-x86_64-pc-windows-msvc test --locked -p freefall-windows"
+Bg clippy    "cargo +stable-x86_64-pc-windows-msvc clippy --locked --workspace --all-targets -- -D warnings"
+Bg release   "cargo +stable-x86_64-pc-windows-msvc build --locked --release -p freefall-windows --bin freefall-windows --features 'local-voice relay'"
+Select-String "test result|EXIT=" C:\ad\t-*.log, C:\ad\clippy.log, C:\ad\release.log
+```
+
+Python and models (a few minutes each):
+
+```powershell
+cd C:\ad\freefall; pytest -q tests\test_one_call.py tests\test_action_check.py
 powershell -ExecutionPolicy Bypass -File clients\windows\packaging\get-models.ps1
-cd clients
-cargo +stable-x86_64-pc-windows-msvc build --locked --release -p freefall-windows --bin freefall-windows --features "local-voice relay"
 $ff = "C:\ft\release\freefall-windows.exe"; (Get-Item $ff).Length
 ```
 
-PASS: the last-commit line reads "docs: laptop gate steps for patches 5 to 15" (or a newer commit); every "test result" line says 0 failed; CLIPPY=0; pytest all pass; get-models ends with both models verified; the build finishes. Report: test counts, exe size in bytes, model download time.
+PASS: each log ends with EXIT=0; the last-commit line reads "docs: laptop gate steps for patches 5 to 15" (or a newer commit); every "test result" line says 0 failed; pytest all pass; get-models ends with both models verified; the build finishes. Report: test counts, exe size in bytes, model download time.
 
 Start the test brain in a second window (leave it running for Part A):
 
