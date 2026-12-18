@@ -1338,6 +1338,9 @@ def build_parser() -> argparse.ArgumentParser:
     from .update import add_parser as add_update_parser
 
     add_update_parser(sub)  # freefall update check|download (design: src/freefall/update.py)
+    from .bridge import add_parser as add_bridge_parser
+
+    add_bridge_parser(sub)  # freefall bridge --brain mock|juno|claude|dude|instinct
 
     notes = sub.add_parser("notes", help="per-app notes: instructions the model follows in one app only")
     notes.add_argument("--config", help="TOML config path")

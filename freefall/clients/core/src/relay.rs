@@ -7,10 +7,13 @@
 //!
 //! - only `POST /v1/chat/completions` with a JSON body, no `Origin` header
 //!   (a web page in a browser can't use it) and a loopback `Host`;
-//! - the upstream is `https://` only, and before every call its host must
-//!   resolve only to addresses in the allowlist and in the tailnet ranges
-//!   (100.64.0.0/10, fd7a:115c:a1e0::/48); the connection goes to that pinned
-//!   address with the certificate checked against the host name;
+//! - the upstream is `https://` on the tailnet, and before every call its
+//!   host must resolve only to addresses in the allowlist and in the tailnet
+//!   ranges (100.64.0.0/10, fd7a:115c:a1e0::/48); the connection goes to that
+//!   pinned address with the certificate checked against the host name;
+//! - or, for a bridge on this same machine, `http://127.0.0.1:PORT` (or
+//!   `localhost`, `[::1]`) with a loopback-only allowlist: plain HTTP never
+//!   leaves the machine, and nothing else may be plain HTTP;
 //! - the brain's own `Authorization` is dropped and the relay's token is
 //!   added; the token is never logged;
 //! - requests over 8 MB and replies over 256 KB are cut off;
@@ -63,21 +66,25 @@ pub struct Config {
     pub allow: Vec<IpAddr>,
 }
 
-/// An `https://host[:port]/path` URL, checked.
+/// An `https://host[:port]/path` URL, or `http://` to a loopback bridge, checked.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Upstream {
     pub host: String,
     pub port: u16,
+    /// `false` only for a loopback bridge (`http://127.0.0.1:PORT`).
+    pub tls: bool,
     /// Without a trailing slash; the relay appends `/chat/completions`.
     pub base_path: String,
 }
 
 impl Upstream {
     pub fn parse(url: &str) -> Result<Upstream, String> {
-        let rest = url
-            .trim()
-            .strip_prefix("https://")
-            .ok_or("the relay upstream must be an https:// URL")?;
+        let url = url.trim();
+        let (rest, tls) = match (url.strip_prefix("https://"), url.strip_prefix("http://")) {
+            (Some(r), _) => (r, true),
+            (None, Some(r)) => (r, false),
+            _ => return Err("the relay upstream must be an https:// URL (or http://127.0.0.1:PORT)".into()),
+        };
         if rest.contains(['?', '#', '@', '\\', ' ']) {
             return Err("the relay upstream must be a plain https://host/path URL".into());
         }
@@ -89,15 +96,21 @@ impl Upstream {
             Some((h, p)) if !h.contains(']') || h.ends_with(']') => {
                 (h, p.parse::<u16>().map_err(|_| "the relay upstream has a bad port")?)
             }
-            _ => (authority, 443),
+            _ if tls => (authority, 443),
+            _ => return Err("an http:// relay upstream needs a port: http://127.0.0.1:PORT".into()),
         };
         let host = host.trim_start_matches('[').trim_end_matches(']');
         if host.is_empty() || !host.chars().all(|c| c.is_ascii_alphanumeric() || ".-:".contains(c)) {
             return Err("the relay upstream has no valid host".into());
         }
+        let host = host.to_ascii_lowercase();
+        if !tls && !matches!(host.as_str(), "127.0.0.1" | "localhost" | "::1") {
+            return Err("plain http:// is only for a bridge on this machine (127.0.0.1, localhost or [::1])".into());
+        }
         Ok(Upstream {
-            host: host.to_ascii_lowercase(),
+            host,
             port,
+            tls,
             base_path: path.trim_end_matches('/').to_string(),
         })
     }
@@ -108,7 +121,8 @@ impl Upstream {
         } else {
             self.host.clone()
         };
-        format!("https://{host}:{}{}{PATH_TAIL}", self.port, self.base_path)
+        let scheme = if self.tls { "https" } else { "http" };
+        format!("{scheme}://{host}:{}{}{PATH_TAIL}", self.port, self.base_path)
     }
 }
 
@@ -141,8 +155,8 @@ impl Config {
                         let ip: IpAddr = unquote(item)?
                             .parse()
                             .map_err(|_| format!("relay.toml line {}: {item} is not an IP address", n + 1))?;
-                        if !in_tailnet(&ip) {
-                            return Err(format!("relay.toml: {ip} is not a tailnet address"));
+                        if !in_tailnet(&ip) && !ip.is_loopback() {
+                            return Err(format!("relay.toml: {ip} is not a tailnet or loopback address"));
                         }
                         ips.push(ip);
                     }
@@ -152,9 +166,18 @@ impl Config {
             }
         }
         let upstream = upstream.ok_or("relay.toml needs upstream = \"https://...\"")?;
-        let allow = allow
+        let allow: Vec<IpAddr> = allow
             .filter(|a| !a.is_empty())
             .ok_or("relay.toml needs allow = [\"100.x.y.z\"]")?;
+        // HTTPS goes to the tailnet only, plain HTTP to this machine only.
+        for ip in &allow {
+            if upstream.tls && !in_tailnet(ip) {
+                return Err(format!("relay.toml: an https:// upstream allows tailnet addresses only, not {ip}"));
+            }
+            if !upstream.tls && !ip.is_loopback() {
+                return Err(format!("relay.toml: an http:// upstream allows loopback addresses only, not {ip}"));
+            }
+        }
         Ok(Config { upstream, allow })
     }
 }
@@ -184,7 +207,7 @@ pub fn in_tailnet(ip: &IpAddr) -> bool {
 pub fn pin(resolved: &[SocketAddr], allow: &[IpAddr]) -> Result<SocketAddr, String> {
     let first = resolved.first().ok_or("the relay upstream did not resolve")?;
     for a in resolved {
-        if !allow.contains(&a.ip()) || !in_tailnet(&a.ip()) {
+        if !allow.contains(&a.ip()) || !(in_tailnet(&a.ip()) || a.ip().is_loopback()) {
             return Err(format!(
                 "the relay upstream resolved to {}, which is not on the allowlist",
                 a.ip()
@@ -563,7 +586,7 @@ impl HttpsForward {
         };
         let agent = ureq::AgentBuilder::new()
             .resolver(resolver)
-            .https_only(true)
+            .https_only(cfg.upstream.tls)
             .redirects(0)
             .timeout_connect(limits.connect)
             .timeout_read(limits.read)
@@ -870,8 +893,16 @@ mod tests {
         );
         assert_eq!(u.url(), "https://muse.tailexample.ts.net:443/v1/chat/completions");
         assert_eq!(Upstream::parse("https://100.64.0.1:8443").unwrap().port, 8443);
+        let local = Upstream::parse("http://127.0.0.1:8791/v1").unwrap();
+        assert!(!local.tls);
+        assert_eq!(local.url(), "http://127.0.0.1:8791/v1/chat/completions");
+        assert!(Upstream::parse("http://[::1]:8791/v1").is_ok());
+        assert!(u.tls);
         for bad in [
             "http://muse.ts.net/v1",
+            "http://100.64.0.1:8791/v1",
+            "http://127.0.0.1/v1",
+            "http://localhost.evil.example:8791/v1",
             "https://user:pw@muse.ts.net/v1",
             "https://muse.ts.net/v1?x=1",
             "https:///v1",
@@ -896,6 +927,19 @@ mod tests {
             "100.1 is not CGNAT"
         );
         assert!(Config::parse("upstream = \"https://a.ts.net\"\nallow = [\"100.64.0.1\"]\ntoken = \"x\"").is_err());
+    }
+
+    #[test]
+    fn plain_http_stays_on_this_machine() {
+        let c = Config::parse("upstream = \"http://127.0.0.1:8791/v1\"\nallow = [\"127.0.0.1\"]\n").unwrap();
+        assert!(!c.upstream.tls);
+        // http upstream with a tailnet address, or https with loopback: refused.
+        assert!(Config::parse("upstream = \"http://127.0.0.1:8791/v1\"\nallow = [\"100.64.0.1\"]").is_err());
+        assert!(Config::parse("upstream = \"https://a.ts.net\"\nallow = [\"127.0.0.1\"]").is_err());
+        let lo: SocketAddr = "127.0.0.1:8791".parse().unwrap();
+        let lan: SocketAddr = "192.168.1.5:8791".parse().unwrap();
+        assert_eq!(pin(&[lo], &c.allow).unwrap(), lo);
+        assert!(pin(&[lo, lan], &c.allow).is_err());
     }
 
     #[test]
