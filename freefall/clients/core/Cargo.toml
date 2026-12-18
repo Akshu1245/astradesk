@@ -13,6 +13,12 @@ serde_json.workspace = true
 tungstenite.workspace = true
 httparse.workspace = true
 ureq = { workspace = true, optional = true }
+# Smart Turn v3 end of speech (patch 18): ONNX Runtime loaded at run time from
+# the onnxruntime.dll that sherpa-onnx already puts beside the exe, so nothing
+# new ships. rc.10 asks for the 1.22 C API, which the 1.28 DLL still serves.
+ort = { version = "=2.0.0-rc.10", default-features = false, features = ["load-dynamic"], optional = true }
+rustfft = { version = "6", optional = true }
+libloading = { version = "0.8", optional = true }
 
 # Silero voice detection for --listen (off by default). sherpa-onnx is
 # Apache-2.0 (k2-fsa); its build script fetches prebuilt sherpa-onnx and
@@ -27,6 +33,8 @@ silero = ["dep:sherpa-onnx"]
 local-voice = ["dep:sherpa-onnx"]
 # The localhost model relay for --juno: HTTPS to one pinned tailnet address.
 relay = ["dep:ureq"]
+# Patch 18: Smart Turn v3 decides whether a pause ends the request (turn.rs).
+smart-turn = ["dep:ort", "dep:rustfft", "dep:libloading"]
 
 [target.'cfg(not(windows))'.dependencies]
 sherpa-onnx = { version = "=2.0.4", optional = true }
