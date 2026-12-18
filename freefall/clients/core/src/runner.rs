@@ -283,7 +283,12 @@ const TASK_TIMEOUT: &str = "timed out before the task ended";
 /// median and worst of the rest, so a laptop test can compare them.
 pub fn ax_read_summary(reads: &[(usize, f64)]) -> Option<String> {
     let (first, rest) = reads.split_first()?;
-    let mut line = format!("element reads: {} | first {} elements in {:.0} ms", reads.len(), first.0, first.1);
+    let mut line = format!(
+        "element reads: {} | first {} elements in {:.0} ms",
+        reads.len(),
+        first.0,
+        first.1
+    );
     if !rest.is_empty() {
         let mut ms: Vec<f64> = rest.iter().map(|r| r.1).collect();
         ms.sort_by(f64::total_cmp);
@@ -450,9 +455,14 @@ pub fn run_with_output(
             )
         }
         (Some(text), _) => {
+            let sent = c.now();
             c.send_text(text)?;
             let start = Instant::now();
-            wait_for_task(&mut c, budget, || start.elapsed())
+            let r = wait_for_task(&mut c, budget, || start.elapsed());
+            if let Some(line) = first_action_line(&c.results, sent, "the request was sent") {
+                output(line);
+            }
+            r
         }
         (None, true) => {
             let l = hooks.listen.as_mut().ok_or("no microphone")?;
@@ -481,6 +491,7 @@ pub fn run_with_output(
                         // Words worked out here: only the text goes to the brain.
                         Some(t) => {
                             let end = Instant::now();
+                            let spoken_end = c.now();
                             let text = t.finish();
                             output(format!(
                                 "local speech: final text {} ms after the end of speech, first words {} s in, \
@@ -503,6 +514,9 @@ pub fn run_with_output(
                                         "ack: \"{ACK_TEXT}\" spoken {} ms after the end of speech",
                                         (lead + at).as_millis()
                                     ));
+                                }
+                                if let Some(line) = first_action_line(&c.results, spoken_end, "the end of speech") {
+                                    output(line);
                                 }
                                 acked.map(|_| ())
                             }
@@ -681,6 +695,23 @@ pub const ACK_TEXT: &str = "On it.";
 /// How long after a voice request is sent the ack waits for the brain first.
 pub const ACK_AFTER: Duration = Duration::from_millis(250);
 
+/// "first action done N ms after <since>": when the first command of the
+/// request finished, on the session clock, measured from `since` (also on it).
+/// None when no command ran (a dry run that only planned, or a reply only).
+fn first_action_line(results: &[crate::protocol::CommandResult], since: f64, what: &str) -> Option<String> {
+    let first = results
+        .iter()
+        .map(|r| r.at)
+        .filter(|at| *at >= since)
+        .fold(None, |m: Option<f64>, at| Some(m.map_or(at, |m| m.min(at))))?;
+    let ok = results.iter().filter(|r| r.at >= since && r.ok).count();
+    let all = results.iter().filter(|r| r.at >= since).count();
+    Some(format!(
+        "first action done {} ms after {what}; {ok} of {all} commands ok",
+        ((first - since) * 1000.0).round() as i64
+    ))
+}
+
 fn wait_for_task<T: Transport>(
     c: &mut Client<T>,
     budget: Duration,
@@ -772,6 +803,25 @@ mod ax_summary_tests {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn first_action_line_measures_from_the_end_of_speech() {
+        use crate::protocol::CommandResult;
+        let r = |at: f64, ok: bool| CommandResult {
+            cmd_id: "c".into(),
+            ok,
+            at,
+            error: None,
+            observed: None,
+        };
+        assert_eq!(super::first_action_line(&[], 1.0, "x"), None);
+        // an older command from before this request does not count
+        let line = super::first_action_line(&[r(0.5, true), r(1.42, true), r(1.9, false)], 1.0, "the end of speech");
+        assert_eq!(
+            line.as_deref(),
+            Some("first action done 420 ms after the end of speech; 1 of 2 commands ok")
+        );
+    }
+
     use super::*;
 
     fn s(v: &[&str]) -> Vec<String> {
