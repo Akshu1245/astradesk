@@ -1,0 +1,13 @@
+[package]
+name = "framepipe"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Faster CPU frame path and change gate for a Windows screen agent (std only)"
+publish = false
+
+[dependencies]
+
+[profile.release]
+codegen-units = 1
+lto = true
