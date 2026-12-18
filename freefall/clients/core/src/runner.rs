@@ -495,6 +495,12 @@ pub fn run_with_output(
     for line in reflex_timing(&c.reflex) {
         output(line);
     }
+    if c.ax_reads_skipped() > 0 {
+        output(format!(
+            "element reads skipped on idle frames: {}",
+            c.ax_reads_skipped()
+        ));
+    }
     if c.stopped() {
         output("stopped: Esc pressed twice".into());
     }
