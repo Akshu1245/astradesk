@@ -191,6 +191,10 @@ class RunResult:
     checks_passed: int = 0  # patch 16: actions the screen confirmed
     checks_failed: int = 0  # still failed after the one retry
     checks_retried: int = 0
+    # Accuracy (no hallucinated actions, no false done): lines that named an
+    # element not in the table (refused, never run), and done claims refused.
+    missing_elements: int = 0
+    done_refused: int = 0
 
 
 class Printer:
@@ -324,6 +328,8 @@ class Brain:
         self.checks_passed = self.checks_failed = self.checks_retried = 0
         self.check_ms: list[float] = []
         self._failed_check: str | None = None
+        self.missing_elements = 0
+        self.done_refused = 0
         # text_first: False once a turn failed, so the next turns see the screen.
         self._text_ok = True
         self._opened: str | None = None  # name of the last `open "..."` that ran
@@ -1290,6 +1296,8 @@ class Brain:
                     self.print(f"rejected: {p.raw!r} ({p.reason})")
                     self.feedback.append(f"rejected {p.raw!r}: {p.reason}")
                     self._log("rejected", raw=p.raw, reason=p.reason)
+                    if p.reason.startswith("no element"):
+                        self.missing_elements += 1
                     continue
                 n_cmds += 1
                 t = ActionTiming(
@@ -1569,6 +1577,7 @@ class Brain:
         # The caller settled: the done turn may have acted, judge the frame that shows it.
         if why := self._app_check():
             self.print(f"done refused: {why}")
+            self.done_refused += 1
             self._log("done_check", ok=False, reason=why)
             self.feedback.append(f"You wrote done, but {why}. Check the screen and continue, or say what went wrong.")
             return 0.0
@@ -1709,6 +1718,7 @@ class Brain:
                 # the screen does not show the claimed effect.
                 why = self._failed_check
                 self.print(f"done refused: a check failed ({why})")
+                self.done_refused += 1
                 self._log("done_check", ok=False, reason=f"action check failed: {why}")
                 if turn < self.cfg.max_turns:
                     self._done_summary = None
@@ -1726,6 +1736,7 @@ class Brain:
                     # The done turn's own action changed nothing on screen
                     # (public #624): that is not done, whatever the summary says.
                     self.print("done refused: the last action changed nothing on screen")
+                    self.done_refused += 1
                     self._text_ok = False
                     self._log("done_check", ok=False, reason="no visible change after the last action")
                     self.feedback.append(
@@ -1755,6 +1766,7 @@ class Brain:
                         break
                     if not self.cfg.dry_run and turn < self.cfg.max_turns:
                         self.print(f"not done yet: step_done p={p:.2f} < {self.cfg.done_threshold}, continuing")
+                        self.done_refused += 1
                         self._text_ok = False
                         self.feedback.append(
                             f"Verifier thinks the task is not done yet (p={p:.2f}). Check the screen and continue."
@@ -1791,6 +1803,12 @@ class Brain:
         result.turn_tokens, result.elements_cut = list(self.turn_tokens), self.elements_cut
         result.checks_passed, result.checks_failed = self.checks_passed, self.checks_failed
         result.checks_retried = self.checks_retried
+        result.missing_elements, result.done_refused = self.missing_elements, self.done_refused
+        self.print(
+            f"accuracy: {self.missing_elements} lines named a missing element (refused, none run), "
+            f"{self.done_refused} done claims refused, ended {result.status}"
+            + (" (done with every check passed)" if result.status == "done" and not self.checks_failed else "")
+        )
         if self.check_ms:
             ms = sorted(self.check_ms)
             self.print(

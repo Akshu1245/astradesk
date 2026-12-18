@@ -70,3 +70,15 @@ def test_off_by_default():
     _screen_moves_after_each_action(brain)
     result = asyncio.run(brain.run("press the button"))
     assert result.checks_passed == result.checks_failed == 0
+
+
+def test_accuracy_counts_missing_elements_and_refused_done():
+    # A line naming an element that is not in the table is refused and never run;
+    # a done after an unchanged screen is refused; both are counted for the laptop report.
+    brain, provider, backend, out = _live(
+        ['press #7\nclick 10 10\ndone "ok"\n'], SURE, check_actions=True, check_timeout_s=0.05, max_turns=1
+    )
+    result = asyncio.run(brain.run("press the button"))
+    assert result.missing_elements == 1
+    assert result.done_refused >= 1 and result.status == "unverified"
+    assert _clicks(backend) == 2  # only the coordinate click and its one retry ran
