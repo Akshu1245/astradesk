@@ -262,8 +262,165 @@ pub fn plan_act(e: &UiaElement, action: &AxAction, current: Option<&str>) -> Res
     })
 }
 
+/// Limits of a bounded read: the fallback for apps whose whole tree is too big
+/// or too slow to cache in one call (Telegram's chat list, long Qt lists).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Bounds {
+    /// Most elements kept in all.
+    pub max_nodes: usize,
+    /// Most children kept under one element (the first ones in order: on
+    /// screen first when the reader filters off-screen elements out).
+    pub max_children: usize,
+    pub max_depth: usize,
+    /// Stop asking for more children after this; what was read is kept.
+    pub deadline_ms: u64,
+}
+
+impl Bounds {
+    pub const FALLBACK: Bounds = Bounds {
+        max_nodes: 600,
+        max_children: 80,
+        max_depth: 30,
+        deadline_ms: 700,
+    };
+}
+
+/// How a bounded read ended early, if it did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cut {
+    Nodes,
+    Deadline,
+}
+
+/// One level of a tree, fetched on demand (one UIA call per element on Windows).
+pub trait Levels {
+    type Node;
+    fn children(&mut self, n: &Self::Node) -> Result<Vec<Self::Node>, String>;
+    fn elapsed_ms(&self) -> u64;
+}
+
+/// Breadth-first read under `b`: every element of one level before any of the
+/// next, so a cut keeps the window's shape (toolbars, the search box, the
+/// first rows of a list) instead of one deep list. Returns the nodes in that
+/// order with each one's parent index (None for the root), plus how it was
+/// cut. A failed child fetch skips that element's children only.
+pub fn bounded<L: Levels>(l: &mut L, root: L::Node, b: Bounds) -> (Vec<(L::Node, Option<usize>)>, Option<Cut>) {
+    let mut out: Vec<(L::Node, Option<usize>)> = vec![(root, None)];
+    let mut depth = vec![0usize];
+    let mut next = 0;
+    while next < out.len() {
+        if out.len() >= b.max_nodes {
+            return (out, Some(Cut::Nodes));
+        }
+        if l.elapsed_ms() >= b.deadline_ms {
+            return (out, Some(Cut::Deadline));
+        }
+        let d = depth[next];
+        if d < b.max_depth
+            && let Ok(kids) = l.children(&out[next].0)
+        {
+            for k in kids.into_iter().take(b.max_children) {
+                if out.len() >= b.max_nodes {
+                    return (out, Some(Cut::Nodes));
+                }
+                out.push((k, Some(next)));
+                depth.push(d + 1);
+            }
+        }
+        next += 1;
+    }
+    (out, None)
+}
+
 #[cfg(test)]
 mod tests {
+    /// A fake tree: node n has `fan(n)` children numbered after it; each
+    /// fetch costs `cost` ms on a fake clock.
+    struct Fake {
+        fan: fn(u32) -> u32,
+        cost: u64,
+        clock: u64,
+        next: u32,
+        fail: Option<u32>,
+    }
+    impl Levels for Fake {
+        type Node = u32;
+        fn children(&mut self, n: &u32) -> Result<Vec<u32>, String> {
+            self.clock += self.cost;
+            if self.fail == Some(*n) {
+                return Err("timed out".into());
+            }
+            let k = (self.fan)(*n);
+            let first = self.next;
+            self.next += k;
+            Ok((first..first + k).collect())
+        }
+        fn elapsed_ms(&self) -> u64 {
+            self.clock
+        }
+    }
+    fn fake(fan: fn(u32) -> u32, cost: u64) -> Fake {
+        Fake { fan, cost, clock: 0, next: 1, fail: None }
+    }
+
+    #[test]
+    fn bounded_reads_a_small_tree_whole() {
+        // root 0 -> 1,2 ; 1 -> 3,4 ; nothing else
+        let mut f = fake(|n| if n < 2 { 2 } else { 0 }, 1);
+        let (nodes, cut) = bounded(&mut f, 0, Bounds::FALLBACK);
+        assert_eq!(cut, None);
+        let got: Vec<(u32, Option<usize>)> = nodes;
+        assert_eq!(got, vec![(0, None), (1, Some(0)), (2, Some(0)), (3, Some(1)), (4, Some(1))]);
+    }
+
+    #[test]
+    fn bounded_caps_a_huge_list_and_keeps_the_rest_of_the_window() {
+        // root -> [toolbar 1, chat list 2, search 3]; the chat list has 5,000 rows.
+        let mut f = fake(
+            |n| match n {
+                0 => 3,
+                2 => 5000,
+                _ => 0,
+            },
+            1,
+        );
+        let (nodes, cut) = bounded(&mut f, 0, Bounds::FALLBACK);
+        assert_eq!(cut, None);
+        assert!(nodes.iter().any(|(n, _)| *n == 3), "the search box survives");
+        let rows = nodes.iter().filter(|(_, p)| *p == Some(2)).count();
+        assert_eq!(rows, Bounds::FALLBACK.max_children);
+        assert!(nodes.len() <= Bounds::FALLBACK.max_nodes);
+    }
+
+    #[test]
+    fn bounded_stops_at_the_node_limit_breadth_first() {
+        let mut f = fake(|_| 10, 0); // endless
+        let (nodes, cut) = bounded(&mut f, 0, Bounds::FALLBACK);
+        assert_eq!(cut, Some(Cut::Nodes));
+        assert_eq!(nodes.len(), Bounds::FALLBACK.max_nodes);
+        // every node of depth 1 and 2 came before any of depth 3
+        assert!(nodes[..111].iter().all(|(n, _)| *n <= 110));
+    }
+
+    #[test]
+    fn bounded_keeps_what_it_read_when_time_runs_out() {
+        let mut f = fake(|_| 3, 200); // a slow app: 200 ms per level fetch
+        let (nodes, cut) = bounded(&mut f, 0, Bounds::FALLBACK);
+        assert_eq!(cut, Some(Cut::Deadline));
+        assert!(f.clock <= Bounds::FALLBACK.deadline_ms + 200, "at most one fetch past the deadline");
+        assert!(nodes.len() >= 4, "root and its children are kept");
+    }
+
+    #[test]
+    fn bounded_skips_only_the_children_of_an_element_that_fails() {
+        let mut f = fake(|n| if n < 3 { 2 } else { 0 }, 1);
+        f.fail = Some(1);
+        let (nodes, cut) = bounded(&mut f, 0, Bounds::FALLBACK);
+        assert_eq!(cut, None);
+        assert!(nodes.iter().all(|(_, p)| *p != Some(1)));
+        assert!(nodes.iter().any(|(_, p)| *p == Some(2)), "its sibling's children are read");
+    }
+
     use super::*;
     use freefall_client_core::privacy::element_table;
 
