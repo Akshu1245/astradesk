@@ -233,7 +233,15 @@ pub struct Reply {
 /// use scripted ones.
 pub trait Forward: Send + Sync {
     fn forward(&self, body: &[u8]) -> Result<Reply, String>;
+    /// Can the bridge be reached at all? Opens a connection and sends
+    /// nothing: no token, no model call. Used by `GET /health`.
+    fn probe(&self) -> Result<(), String> {
+        Ok(())
+    }
 }
+
+/// The path that answers whether the relay is up and the bridge reachable.
+pub const HEALTH_PATH: &str = "/health";
 
 /// One relay log line: no content, only sizes and times.
 #[derive(Debug, Clone, PartialEq)]
@@ -267,7 +275,21 @@ pub fn handle(conn: &mut (impl Read + Write), fwd: &dyn Forward, limits: &Limits
             log.status = status;
             let _ = write_error(conn, status, &msg);
         }
-        Ok(body) => {
+        Ok(Req::Health) => {
+            let t = Instant::now();
+            let probe = fwd.probe();
+            let ms = t.elapsed().as_millis();
+            let (status, body) = match probe {
+                Ok(()) => (200, serde_json::json!({ "relay": "up", "bridge": "up", "ms": ms })),
+                Err(e) => (
+                    503,
+                    serde_json::json!({ "relay": "up", "bridge": "down", "ms": ms, "error": e }),
+                ),
+            };
+            log.status = status;
+            let _ = write_json(conn, status, &body.to_string());
+        }
+        Ok(Req::Chat(body)) => {
             log.up = body.len();
             match fwd.forward(&body) {
                 Err(msg) => {
@@ -287,7 +309,12 @@ pub fn handle(conn: &mut (impl Read + Write), fwd: &dyn Forward, limits: &Limits
 
 type Refusal = (u16, String);
 
-fn read_request(conn: &mut impl Read, limits: &Limits) -> Result<Vec<u8>, Refusal> {
+enum Req {
+    Chat(Vec<u8>),
+    Health,
+}
+
+fn read_request(conn: &mut impl Read, limits: &Limits) -> Result<Req, Refusal> {
     // Read the header block byte by byte up to the blank line, so no body
     // bytes are swallowed into a buffer that would then be dropped.
     let mut head = Vec::with_capacity(1024);
@@ -308,26 +335,23 @@ fn read_request(conn: &mut impl Read, limits: &Limits) -> Result<Vec<u8>, Refusa
         Ok(httparse::Status::Complete(_)) => {}
         _ => return Err((400, "relay: malformed request".into())),
     }
-    if req.method != Some("POST") {
-        return Err((405, "relay: only POST".into()));
-    }
-    if req.path != Some(PATH) {
-        return Err((404, format!("relay: only {PATH}")));
-    }
     let header = |name: &str| {
         req.headers
             .iter()
             .find(|h| h.name.eq_ignore_ascii_case(name))
             .map(|h| String::from_utf8_lossy(h.value).trim().to_string())
     };
-    if header("origin").is_some() {
-        return Err((403, "relay: requests from a web page are refused".into()));
+    if req.method == Some("GET") && req.path == Some(HEALTH_PATH) {
+        check_local(&header)?;
+        return Ok(Req::Health);
     }
-    let host = header("host").unwrap_or_default();
-    let host_name = host.rsplit_once(':').map_or(host.as_str(), |(h, _)| h);
-    if !matches!(host_name, "127.0.0.1" | "localhost" | "[::1]") {
-        return Err((403, "relay: Host must be loopback".into()));
+    if req.method != Some("POST") {
+        return Err((405, "relay: only POST".into()));
     }
+    if req.path != Some(PATH) {
+        return Err((404, format!("relay: only {PATH} and GET {HEALTH_PATH}")));
+    }
+    check_local(&header)?;
     let ct = header("content-type").unwrap_or_default().to_ascii_lowercase();
     if !ct.starts_with("application/json") {
         return Err((415, "relay: Content-Type must be application/json".into()));
@@ -344,7 +368,20 @@ fn read_request(conn: &mut impl Read, limits: &Limits) -> Result<Vec<u8>, Refusa
     let mut body = vec![0u8; len];
     conn.read_exact(&mut body)
         .map_err(|e| (400, format!("relay: body cut short: {e}")))?;
-    Ok(body)
+    Ok(Req::Chat(body))
+}
+
+/// No web page, and a loopback `Host` (stops DNS rebinding).
+fn check_local(header: &impl Fn(&str) -> Option<String>) -> Result<(), Refusal> {
+    if header("origin").is_some() {
+        return Err((403, "relay: requests from a web page are refused".into()));
+    }
+    let host = header("host").unwrap_or_default();
+    let host_name = host.rsplit_once(':').map_or(host.as_str(), |(h, _)| h);
+    if !matches!(host_name, "127.0.0.1" | "localhost" | "[::1]") {
+        return Err((403, "relay: Host must be loopback".into()));
+    }
+    Ok(())
 }
 
 fn reason(status: u16) -> &'static str {
@@ -360,12 +397,17 @@ fn reason(status: u16) -> &'static str {
         415 => "Unsupported Media Type",
         431 => "Request Header Fields Too Large",
         502 => "Bad Gateway",
+        503 => "Service Unavailable",
         _ => "Status",
     }
 }
 
 fn write_error(conn: &mut impl Write, status: u16, msg: &str) -> io::Result<()> {
     let body = serde_json::json!({ "error": { "message": msg } }).to_string();
+    write_json(conn, status, &body)
+}
+
+fn write_json(conn: &mut impl Write, status: u16, body: &str) -> io::Result<()> {
     write!(
         conn,
         "HTTP/1.1 {status} {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n{body}",
@@ -496,6 +538,10 @@ pub struct HttpsForward {
     agent: ureq::Agent,
     url: String,
     token: String,
+    host: String,
+    port: u16,
+    allow: Vec<IpAddr>,
+    connect: Duration,
 }
 
 #[cfg(feature = "relay")]
@@ -528,6 +574,10 @@ impl HttpsForward {
             agent,
             url: cfg.upstream.url(),
             token,
+            host: cfg.upstream.host.clone(),
+            port: cfg.upstream.port,
+            allow: cfg.allow.clone(),
+            connect: limits.connect,
         })
     }
 }
@@ -554,6 +604,18 @@ impl Forward for HttpsForward {
             content_type: resp.content_type().to_string(),
             body: Box::new(resp.into_reader()),
         })
+    }
+
+    fn probe(&self) -> Result<(), String> {
+        use std::net::ToSocketAddrs;
+        let resolved: Vec<SocketAddr> = (self.host.as_str(), self.port)
+            .to_socket_addrs()
+            .map_err(|e| format!("Juno's bridge host {} did not resolve: {e} (is Tailscale on?)", self.host))?
+            .collect();
+        let addr = pin(&resolved, &self.allow).map_err(|e| format!("Juno's bridge address refused: {e}"))?;
+        TcpStream::connect_timeout(&SocketAddr::new(addr.ip(), self.port), self.connect)
+            .map(|_| ())
+            .map_err(|e| format!("nothing answers at Juno's bridge {}:{} ({e}); is the bridge running?", self.host, self.port))
     }
 }
 
@@ -599,6 +661,48 @@ mod tests {
         fn forward(&self, _: &[u8]) -> Result<Reply, String> {
             Err("relay: could not reach Juno's bridge: ConnectionFailed".into())
         }
+        fn probe(&self) -> Result<(), String> {
+            Err("nothing answers at Juno's bridge".into())
+        }
+    }
+
+    fn health(extra: &str) -> Vec<u8> {
+        format!("GET {HEALTH_PATH} HTTP/1.1\r\nHost: 127.0.0.1:8790\r\n{extra}\r\n").into_bytes()
+    }
+
+    #[test]
+    fn health_says_up_when_the_bridge_answers() {
+        let s = script();
+        let (log, out) = run(&s, health(""), &Limits::default());
+        assert!(out.starts_with("HTTP/1.1 200 OK\r\n"), "{out}");
+        assert!(out.contains("\"relay\":\"up\"") && out.contains("\"bridge\":\"up\""), "{out}");
+        assert_eq!(log.status, 200);
+        assert!(s.seen.lock().unwrap().is_empty(), "health must not call the model");
+    }
+
+    #[test]
+    fn health_says_which_part_is_down() {
+        let (log, out) = run(&Down, health(""), &Limits::default());
+        assert!(out.starts_with("HTTP/1.1 503 Service Unavailable\r\n"), "{out}");
+        assert!(out.contains("\"bridge\":\"down\""), "{out}");
+        assert!(out.contains("nothing answers at Juno's bridge"), "{out}");
+        assert_eq!(log.status, 503);
+    }
+
+    #[test]
+    fn health_refuses_web_pages_and_odd_hosts() {
+        let (log, _) = run(&script(), health("Origin: http://evil.example\r\n"), &Limits::default());
+        assert_eq!(log.status, 403);
+        let raw = format!("GET {HEALTH_PATH} HTTP/1.1\r\nHost: evil.example\r\n\r\n").into_bytes();
+        let (log, _) = run(&script(), raw, &Limits::default());
+        assert_eq!(log.status, 403);
+    }
+
+    #[test]
+    fn a_model_call_with_the_bridge_down_says_so() {
+        let (log, out) = run(&Down, request("", "{}"), &Limits::default());
+        assert_eq!(log.status, 502);
+        assert!(out.contains("could not reach Juno's bridge"), "{out}");
     }
 
     fn sse() -> Vec<u8> {

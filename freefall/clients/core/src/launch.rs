@@ -264,6 +264,17 @@ fn start_relay(
         relay::DEFAULT_PORT,
         cfg.upstream.host
     ));
+    // One look at the bridge now, so a dead bridge shows up at the start and
+    // not as a 502 in the middle of a task.
+    use relay::Forward as _;
+    match fwd.probe() {
+        Ok(()) => say("relay: Juno's bridge answers".into()),
+        Err(e) => say(format!(
+            "relay: WARNING {e}. Model calls will fail until it is up. Check any time: curl http://127.0.0.1:{}{}",
+            relay::DEFAULT_PORT,
+            relay::HEALTH_PATH
+        )),
+    }
     Ok(relay::RelayGuard::start(listener, Arc::new(fwd), limits, move |line| {
         if let Some(dir) = &logs {
             relay::append_log(dir, &line);
