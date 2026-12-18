@@ -52,7 +52,40 @@ powershell -ExecutionPolicy Bypass -File clients\windows\packaging\get-models.ps
 $ff = "C:\ft\release\freefall-windows.exe"; (Get-Item $ff).Length
 ```
 
-PASS: each log ends with EXIT=0; the last-commit line reads "docs: laptop gate steps for patches 5 to 15" (or a newer commit); every "test result" line says 0 failed; pytest all pass; get-models ends with both models verified; the build finishes. Report: test counts, exe size in bytes, model download time.
+PASS: each log ends with EXIT=0; the last-commit line reads "docs: live reflex plan replaces the game plan; expected test counts" (or a newer commit); every "test result" line says 0 failed; pytest all pass; get-models ends with both models verified; the build finishes. Report: test counts, exe size in bytes, model download time.
+
+### Check the count, not just "0 failed"
+
+A count of 52 is the Windows crate alone. It does not show that the shared core
+(where patches 5, 10, 11, 12 and 16's client parts live) was tested. Confirm the head
+and run the whole workspace once:
+
+```powershell
+cd C:\ad; git log --oneline -1
+cd C:\ad\freefall\clients
+Bg t-all "cargo +stable-x86_64-pc-windows-msvc test --locked --workspace"
+Select-String "Running|test result" C:\ad\t-all.log
+```
+
+Expected "test result" counts at this head (from the cloud run; the Windows lines are
+read from the test files):
+
+| Test binary | Expected passed |
+|---|---|
+| core unit tests (freefall_client_core) | 84 |
+| core brain_e2e | 8 |
+| core session_fake | 25 |
+| core spec | 3 |
+| Core total | 120 |
+| windows unit tests (freefall_windows lib) | 47 [Likely; 45 run in the cloud, 2 are Windows-only] |
+| windows brain_platform | 1 |
+| windows e2e_windows | 4 [Likely; Windows-only] |
+| Windows total | 52 |
+| linux crate on Windows | some or 0; not counted [Uncertain] |
+| Python: test_one_call plus test_action_check | 10 plus 6 |
+
+PASS: the commit line matches; core total 120 and Windows total 52, all 0 failed.
+FAIL to report: any total lower than this (old code or a skipped crate), or any failed.
 
 Start the test brain in a second window (leave it running for Part A):
 
