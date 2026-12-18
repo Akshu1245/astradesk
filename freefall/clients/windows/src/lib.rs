@@ -83,7 +83,13 @@ pub fn main() -> i32 {
     let print = |line: String| println!("{line}");
     let result = if a.fake {
         let backends = fakes::backends(a.private.as_ref().map(|_| FAKE_TARGET)).0;
-        runner::run_with_output(CLIENT_NAME, &a, backends, RunHooks::fake(), print)
+        runner::run_with_output(
+            CLIENT_NAME,
+            &a,
+            backends,
+            runner::with_control(&a, RunHooks::fake()),
+            print,
+        )
     } else {
         eprintln!("{}", disclosure(&a));
         real(&a, print)
@@ -103,13 +109,19 @@ fn relay_token() -> Result<String, String> {
 
 /// Voice input with Enter as "done talking": a thread waits for one line on
 /// the console, so the utterance ends at once instead of after the silence wait.
+/// With `--control-stdin` the bar owns stdin, so no thread reads it here
+/// ([`runner::with_control`] sets `done`).
 fn runner_listener(
     mic: Box<dyn freefall_client_core::audio::Mic>,
     detector: Option<Box<dyn freefall_client_core::audio::SpeechDetector>>,
     transcriber: Option<Box<dyn freefall_client_core::audio::Transcriber>>,
+    enter_ends: bool,
 ) -> freefall_client_core::audio::Listener {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
+        if !enter_ends {
+            return;
+        }
         let mut line = String::new();
         if std::io::stdin().read_line(&mut line).is_ok_and(|n| n > 0) {
             let _ = tx.send(());
@@ -135,7 +147,12 @@ fn real(a: &Args, output: impl FnMut(String)) -> Result<(), String> {
         let exe = std::env::current_exe().ok();
         let detector = runner::speech_detector(a, exe.as_deref().and_then(std::path::Path::parent))?;
         let transcriber = runner::local_transcriber(a)?;
-        Some(runner_listener(Box::new(win::mic::WinMic::open()?), detector, transcriber))
+        Some(runner_listener(
+            Box::new(win::mic::WinMic::open()?),
+            detector,
+            transcriber,
+            !a.control_stdin,
+        ))
     } else {
         None
     };
@@ -146,7 +163,7 @@ fn real(a: &Args, output: impl FnMut(String)) -> Result<(), String> {
         user_events: Box::new(move || monitor.drain()),
         listen,
     };
-    runner::run_with_output(CLIENT_NAME, a, backends, hooks, output)
+    runner::run_with_output(CLIENT_NAME, a, backends, runner::with_control(a, hooks), output)
 }
 
 #[cfg(not(windows))]

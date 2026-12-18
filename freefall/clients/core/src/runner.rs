@@ -66,6 +66,8 @@ pub struct Args {
     pub stt_local: Option<String>,
     /// Patch 9: a Kokoro folder; replies are spoken with it on this machine.
     pub voice_kokoro: Option<String>,
+    /// Patch 15: `--control-stdin`, steered by the bar (see [`crate::control`]).
+    pub control_stdin: bool,
 }
 
 /// The speech detector for `--listen`: Silero from `--silero`, or from
@@ -100,7 +102,9 @@ pub fn speech_detector(
 pub fn local_transcriber(a: &Args) -> Result<Option<Box<dyn audio::Transcriber>>, String> {
     match &a.stt_local {
         None => Ok(None),
-        Some(dir) => Ok(Some(Box::new(crate::local_stt::LocalStt::open(std::path::Path::new(dir))?))),
+        Some(dir) => Ok(Some(Box::new(crate::local_stt::LocalStt::open(std::path::Path::new(
+            dir,
+        ))?))),
     }
 }
 
@@ -133,6 +137,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
         idle: REFLEX_IDLE_S,
         stt_local: None,
         voice_kokoro: None,
+        control_stdin: false,
     };
     let (args, brain_args) = match args.iter().position(|x| x == "--") {
         Some(i) => (&args[..i], args[i + 1..].to_vec()),
@@ -162,11 +167,18 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
             "--quiet" => a.quiet = true,
             "--silero" => a.silero = Some(value()?),
             "--stt-local" => {
-                a.stt_local = Some(crate::paths::model_folder(&value()?, crate::paths::models_dir, crate::paths::STT_MODEL)?)
+                a.stt_local = Some(crate::paths::model_folder(
+                    &value()?,
+                    crate::paths::models_dir,
+                    crate::paths::STT_MODEL,
+                )?)
             }
             "--voice-kokoro" => {
-                a.voice_kokoro =
-                    Some(crate::paths::model_folder(&value()?, crate::paths::models_dir, crate::paths::KOKORO_MODEL)?)
+                a.voice_kokoro = Some(crate::paths::model_folder(
+                    &value()?,
+                    crate::paths::models_dir,
+                    crate::paths::KOKORO_MODEL,
+                )?)
             }
             "--start-brain" => a.start_brain = true,
             "--forget-consent" => a.forget_consent = true,
@@ -188,6 +200,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
                 a.end_ms = Some(ms);
             }
             "--no-ack" => a.no_ack = true,
+            "--control-stdin" => a.control_stdin = true,
             "--help" | "-h" => return Err(USAGE.into()),
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
         }
@@ -241,7 +254,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     Ok(a)
 }
 
-pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen | --reflex [PROVIDER] [--idle N]] [--mode dry-run|background|guide|drive] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--stt-local DIR|default] [--voice-kokoro DIR|default] [--end-ms N] [--no-ack] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
+pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen | --reflex [PROVIDER] [--idle N]] [--mode dry-run|background|guide|drive] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--stt-local DIR|default] [--voice-kokoro DIR|default] [--end-ms N] [--no-ack] [--control-stdin] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
 
 /// Reflex mode closes after this long with nothing said and nothing done.
 pub const REFLEX_IDLE_S: u64 = 60;
@@ -299,9 +312,28 @@ pub fn main(client_name: &str, real: fn() -> Result<Backends, String>) -> i32 {
             }
         }
     };
-    exit_code(run_with_output(client_name, &a, backends, RunHooks::fake(), |line| {
-        println!("{line}")
-    }))
+    exit_code(run_with_output(
+        client_name,
+        &a,
+        backends,
+        with_control(&a, RunHooks::fake()),
+        |line| println!("{line}"),
+    ))
+}
+
+/// With `--control-stdin`, let the bar steer `hooks`: `stop` on stdin acts as
+/// Esc twice and `done` ends listening (see [`crate::control`]). The binary
+/// must not read stdin itself in this mode.
+pub fn with_control(a: &Args, mut hooks: RunHooks) -> RunHooks {
+    if !a.control_stdin {
+        return hooks;
+    }
+    let (stop, done) = crate::control::Control::spawn(std::io::BufReader::new(std::io::stdin())).split();
+    hooks.user_events = stop.wrap(hooks.user_events);
+    if let Some(l) = hooks.listen.as_mut() {
+        l.done = done;
+    }
+    hooks
 }
 
 /// What an OS binary adds to [`run`]: the real Private-mode target and the
@@ -462,7 +494,10 @@ pub fn run_with_output(
                             let start = Instant::now();
                             let acked = wait_for_task_ack(&mut c, budget, || start.elapsed(), ack);
                             if let Ok(Some(at)) = acked {
-                                output(format!("ack: \"{ACK_TEXT}\" spoken {} ms after the audio was sent", at.as_millis()));
+                                output(format!(
+                                    "ack: \"{ACK_TEXT}\" spoken {} ms after the audio was sent",
+                                    at.as_millis()
+                                ));
                             }
                             acked.map(|_| ())
                         }
@@ -564,7 +599,10 @@ fn run_reflex<T: Transport>(
             };
         }
         if c.now() - c.reflex.last_activity >= idle.as_secs_f64() {
-            output(format!("reflex closed after {} s with nothing said or done", idle.as_secs()));
+            output(format!(
+                "reflex closed after {} s with nothing said or done",
+                idle.as_secs()
+            ));
             break Ok(());
         }
         let now = elapsed();
@@ -762,7 +800,9 @@ mod tests {
             .unwrap();
         c.start(Duration::from_secs(1)).unwrap();
         for (i, (kind, data)) in events.iter().enumerate() {
-            brain.send_text(encode(kind, Some("s_1"), 1.0, i as u64 + 2, data)).unwrap();
+            brain
+                .send_text(encode(kind, Some("s_1"), 1.0, i as u64 + 2, data))
+                .unwrap();
         }
         std::mem::forget(brain); // keep the pipe open for the reads
         (c, h)
@@ -777,20 +817,30 @@ mod tests {
         // Clock: each read moves 100 ms; the ack is due at 250 ms.
         let (mut c, h) = rigged(&[(ev::TASK_UPDATED, active.clone()), (ev::TASK_UPDATED, done.clone())]);
         let mut t = 0u64;
-        let got = wait_for_task_ack(&mut c, Duration::from_secs(5), || {
-            t += 100;
-            Duration::from_millis(t)
-        }, Some(ACK_AFTER));
+        let got = wait_for_task_ack(
+            &mut c,
+            Duration::from_secs(5),
+            || {
+                t += 100;
+                Duration::from_millis(t)
+            },
+            Some(ACK_AFTER),
+        );
         // The task finished on the second read, before 250 ms: no ack.
         assert_eq!(got, Ok(None));
         assert!(h.spoken.borrow().is_empty());
 
         let (mut c, h) = rigged(&[(ev::TASK_UPDATED, active.clone())]);
         let mut t = 0u64;
-        let got = wait_for_task_ack(&mut c, Duration::from_millis(900), || {
-            t += 100;
-            Duration::from_millis(t)
-        }, Some(ACK_AFTER));
+        let got = wait_for_task_ack(
+            &mut c,
+            Duration::from_millis(900),
+            || {
+                t += 100;
+                Duration::from_millis(t)
+            },
+            Some(ACK_AFTER),
+        );
         assert_eq!(got, Err(TASK_TIMEOUT.into()));
         assert_eq!(*h.spoken.borrow(), vec![ACK_TEXT.to_string()], "spoken once, not again");
     }
@@ -803,11 +853,20 @@ mod tests {
         let say = json!({"text": "Opening Calculator."});
         let (mut c, h) = rigged(&[(ev::SAY, say), (ev::TASK_UPDATED, active)]);
         let mut t = 0u64;
-        let _ = wait_for_task_ack(&mut c, Duration::from_millis(900), || {
-            t += 100;
-            Duration::from_millis(t)
-        }, Some(ACK_AFTER));
-        assert_eq!(*h.spoken.borrow(), vec!["Opening Calculator.".to_string()], "no ack on top");
+        let _ = wait_for_task_ack(
+            &mut c,
+            Duration::from_millis(900),
+            || {
+                t += 100;
+                Duration::from_millis(t)
+            },
+            Some(ACK_AFTER),
+        );
+        assert_eq!(
+            *h.spoken.borrow(),
+            vec!["Opening Calculator.".to_string()],
+            "no ack on top"
+        );
     }
 
     #[test]
@@ -818,17 +877,30 @@ mod tests {
         assert!(parse_args(&s(&["--listen", "--end-ms", "50"])).is_err(), "below 100");
         assert!(parse_args(&s(&["--listen", "--end-ms", "3000"])).is_err(), "above 2000");
         assert!(parse_args(&s(&["--listen", "--end-ms", "soon"])).is_err());
-        assert!(parse_args(&s(&["--text", "hi", "--end-ms", "300"])).is_err(), "needs --listen");
+        assert!(
+            parse_args(&s(&["--text", "hi", "--end-ms", "300"])).is_err(),
+            "needs --listen"
+        );
         assert!(parse_args(&s(&["--text", "hi", "--no-ack"])).is_err(), "needs --listen");
         assert_eq!(parse_args(&s(&["--listen"])).unwrap().end_ms, None);
     }
 
     #[test]
     fn local_voice_flags_belong_to_listen_and_speaking() {
-        let a = parse_args(&s(&["--listen", "--stt-local", "C:\\models\\stt", "--voice-kokoro", "k"])).unwrap();
+        let a = parse_args(&s(&[
+            "--listen",
+            "--stt-local",
+            "C:\\models\\stt",
+            "--voice-kokoro",
+            "k",
+        ]))
+        .unwrap();
         assert_eq!(a.stt_local.as_deref(), Some("C:\\models\\stt"));
         assert_eq!(a.voice_kokoro.as_deref(), Some("k"));
-        assert!(parse_args(&s(&["--text", "hi", "--stt-local", "x"])).is_err(), "needs --listen");
+        assert!(
+            parse_args(&s(&["--text", "hi", "--stt-local", "x"])).is_err(),
+            "needs --listen"
+        );
         assert!(parse_args(&s(&["--text", "hi", "--quiet", "--voice-kokoro", "x"])).is_err());
         assert!(parse_args(&s(&["--text", "hi", "--voice-kokoro", "x"])).is_ok());
         #[cfg(not(feature = "local-voice"))]
@@ -876,7 +948,17 @@ mod tests {
         );
     }
 
-    fn reflex_run(events: &[(&str, serde_json::Value)], budget_ms: u64, idle_s: u64) -> (Result<(), String>, Vec<String>, Vec<String>, usize, crate::session::ReflexTrace) {
+    fn reflex_run(
+        events: &[(&str, serde_json::Value)],
+        budget_ms: u64,
+        idle_s: u64,
+    ) -> (
+        Result<(), String>,
+        Vec<String>,
+        Vec<String>,
+        usize,
+        crate::session::ReflexTrace,
+    ) {
         use crate::protocol::{encode, ev};
         use crate::transport::{Incoming, mem_pair};
         use serde_json::json;
@@ -885,10 +967,14 @@ mod tests {
         let (backends, _h) = fakes::backends(None);
         let mut c = Client::new(ClientConfig::new("test-windows"), transport, backends);
         let created = json!({"session": "s_1", "brain": "test"});
-        brain.send_text(encode(ev::SESSION_CREATED, Some("s_1"), 0.0, 1, &created)).unwrap();
+        brain
+            .send_text(encode(ev::SESSION_CREATED, Some("s_1"), 0.0, 1, &created))
+            .unwrap();
         c.start(Duration::from_secs(1)).unwrap();
         for (i, (kind, data)) in events.iter().enumerate() {
-            brain.send_text(encode(kind, Some("s_1"), 1.0, i as u64 + 2, data)).unwrap();
+            brain
+                .send_text(encode(kind, Some("s_1"), 1.0, i as u64 + 2, data))
+                .unwrap();
         }
         let mut l = fakes::listener();
         let mut out = Vec::new();
@@ -930,9 +1016,18 @@ mod tests {
                 (ev::LIVE_STATE, json!({"on": true, "provider": "fake:windows"})),
                 (ev::LIVE_ACTIVITY, json!({"who": "user", "active": true})),
                 (ev::LIVE_ACTIVITY, json!({"who": "user", "active": false})),
-                (ev::LIVE_TRANSCRIPT, json!({"role": "user", "text": "open calculator", "final": true})),
-                (ev::COMMANDS, json!({"cmds": [{"cmd_id": "c1", "line": "open \"Calculator\""}]})),
-                (ev::LIVE_TRANSCRIPT, json!({"role": "agent", "text": "Opening Calculator.", "final": true})),
+                (
+                    ev::LIVE_TRANSCRIPT,
+                    json!({"role": "user", "text": "open calculator", "final": true}),
+                ),
+                (
+                    ev::COMMANDS,
+                    json!({"cmds": [{"cmd_id": "c1", "line": "open \"Calculator\""}]}),
+                ),
+                (
+                    ev::LIVE_TRANSCRIPT,
+                    json!({"role": "agent", "text": "Opening Calculator.", "final": true}),
+                ),
             ],
             800,
             60,
@@ -949,7 +1044,10 @@ mod tests {
         assert_eq!(trace.turns.len(), 1);
         assert!(trace.turns[0].first_command.is_some() && trace.turns[0].first_result.is_some());
         let timing = reflex_timing(&trace);
-        assert!(timing[0].starts_with("reflex turn 1: speech end to first command "), "{timing:?}");
+        assert!(
+            timing[0].starts_with("reflex turn 1: speech end to first command "),
+            "{timing:?}"
+        );
     }
 
     #[test]
@@ -957,16 +1055,27 @@ mod tests {
         use crate::protocol::ev;
         use serde_json::json;
         let (r, _, kinds, _, _) = reflex_run(
-            &[(ev::LIVE_STATE, json!({"on": false, "provider": "gemini-live:gemini-4-live", "error": "MissingKey: GEMINI_API_KEY"}))],
+            &[(
+                ev::LIVE_STATE,
+                json!({"on": false, "provider": "gemini-live:gemini-4-live", "error": "MissingKey: GEMINI_API_KEY"}),
+            )],
             2000,
             60,
         );
         assert_eq!(r, Err("reflex did not start: MissingKey: GEMINI_API_KEY".into()));
         assert!(!kinds.contains(&ev::LIVE_STOP.to_string()));
 
-        let (r, out, kinds, _, _) = reflex_run(&[(ev::LIVE_STATE, json!({"on": true, "provider": "fake:windows"}))], 5000, 1);
+        let (r, out, kinds, _, _) = reflex_run(
+            &[(ev::LIVE_STATE, json!({"on": true, "provider": "fake:windows"}))],
+            5000,
+            1,
+        );
         assert_eq!(r, Ok(()));
-        assert!(out.iter().any(|l| l == "reflex closed after 1 s with nothing said or done"), "{out:?}");
+        assert!(
+            out.iter()
+                .any(|l| l == "reflex closed after 1 s with nothing said or done"),
+            "{out:?}"
+        );
         assert_eq!(kinds.last().map(String::as_str), Some(ev::LIVE_STOP));
     }
 
@@ -975,7 +1084,10 @@ mod tests {
         let a = parse_args(&s(&["--reflex", "--seconds", "120"])).unwrap();
         assert_eq!((a.reflex.as_deref(), a.idle, a.seconds), (Some(""), REFLEX_IDLE_S, 120));
         let b = parse_args(&s(&["--reflex", "fake:windows", "--mode", "drive", "--idle", "30"])).unwrap();
-        assert_eq!((b.reflex.as_deref(), b.mode, b.idle), (Some("fake:windows"), Mode::Drive, 30));
+        assert_eq!(
+            (b.reflex.as_deref(), b.mode, b.idle),
+            (Some("fake:windows"), Mode::Drive, 30)
+        );
         assert!(parse_args(&s(&["--reflex", "--text", "hi"])).is_err());
         assert!(parse_args(&s(&["--reflex", "--listen"])).is_err());
         assert!(parse_args(&s(&["--reflex", "--mode", "background"])).is_err());
