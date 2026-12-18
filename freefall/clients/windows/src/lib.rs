@@ -115,6 +115,7 @@ fn runner_listener(
     mic: Box<dyn freefall_client_core::audio::Mic>,
     detector: Option<Box<dyn freefall_client_core::audio::SpeechDetector>>,
     transcriber: Option<Box<dyn freefall_client_core::audio::Transcriber>>,
+    turn: Option<Box<dyn freefall_client_core::turn::TurnJudge>>,
     enter_ends: bool,
 ) -> freefall_client_core::audio::Listener {
     let (tx, rx) = std::sync::mpsc::channel();
@@ -132,6 +133,8 @@ fn runner_listener(
         done: Box::new(move || rx.try_recv().is_ok()),
         detector,
         transcriber,
+        turn,
+        turn_log: Default::default(),
     }
 }
 
@@ -147,10 +150,12 @@ fn real(a: &Args, output: impl FnMut(String)) -> Result<(), String> {
         let exe = std::env::current_exe().ok();
         let detector = runner::speech_detector(a, exe.as_deref().and_then(std::path::Path::parent))?;
         let transcriber = runner::local_transcriber(a)?;
+        let turn = runner::turn_judge(a, exe.as_deref().and_then(std::path::Path::parent))?;
         Some(runner_listener(
             Box::new(win::mic::WinMic::open()?),
             detector,
             transcriber,
+            turn,
             !a.control_stdin,
         ))
     } else {

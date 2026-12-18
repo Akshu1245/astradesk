@@ -28,6 +28,9 @@ silero = ["freefall-client-core/silero"]
 local-voice = ["freefall-client-core/local-voice"]
 # The localhost model relay for --juno; see core/src/relay.rs.
 relay = ["freefall-client-core/relay"]
+# Patch 18: Smart Turn end of speech; uses the onnxruntime.dll that
+# local-voice or silero puts beside the exe.
+smart-turn = ["freefall-client-core/smart-turn"]
 
 # Microsoft's own projection of the Windows API, pinned exactly (Cargo.lock
 # holds every transitive crate with its checksum). Only the features used.

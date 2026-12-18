@@ -58,6 +58,12 @@ pub struct Listener {
     pub detector: Option<Box<dyn SpeechDetector>>,
     /// Some: the words are worked out here and only text goes to the brain.
     pub transcriber: Option<Box<dyn Transcriber>>,
+    /// Patch 18: Some: each pause is ended only when the sentence sounds
+    /// finished (Smart Turn), else listening goes on up to
+    /// [`crate::turn::MAX_EXTRA_MS`] more.
+    pub turn: Option<Box<dyn crate::turn::TurnJudge>>,
+    /// What the turn check did on the last request.
+    pub turn_log: crate::turn::TurnLog,
 }
 
 /// Below this a detector's "speech" is ignored: digital silence or a muted mic.
@@ -191,6 +197,20 @@ impl EnergyVad {
         None
     }
 
+    /// Open the utterance again after a pause that did not end it, keeping
+    /// what was heard (patch 18: the sentence sounded unfinished).
+    /// The last step fed was speech (only while an utterance is open).
+    pub fn last_was_speech(&self) -> bool {
+        self.active && self.silent == 0
+    }
+
+    pub fn resume(&mut self, heard: Vec<i16>) {
+        self.active = true;
+        self.silent = 0;
+        self.steady = 0;
+        self.buf = heard;
+    }
+
     /// End the utterance now (the user said they are done talking).
     pub fn flush(&mut self) -> Option<VadEvent> {
         if self.active && !self.buf.is_empty() {
@@ -257,8 +277,16 @@ pub const END_MS_ENERGY: u64 = 500;
 pub const END_MS_DETECTOR: u64 = 300;
 
 /// The pause that ends a request for this listener when `--end-ms` is not set.
+/// With Smart Turn the pause is shorter still (200 ms), because an unfinished
+/// sentence does not end there.
 pub fn default_end_ms(l: &Listener) -> u64 {
-    if l.detector.is_some() { END_MS_DETECTOR } else { END_MS_ENERGY }
+    if l.turn.is_some() {
+        crate::turn::END_MS_TURN
+    } else if l.detector.is_some() {
+        END_MS_DETECTOR
+    } else {
+        END_MS_ENERGY
+    }
 }
 
 /// [`record_utterance_with`] with the pause that ends the request, in ms.
@@ -274,6 +302,11 @@ pub fn record_utterance_tuned(
         ..EnergyVad::default()
     };
     let mut pending: Vec<i16> = Vec::new();
+    l.turn_log = crate::turn::TurnLog::default();
+    let mut first_end: Option<usize> = None;
+    // After a pause that sounded unfinished: no new speech yet, so the next
+    // pause is the same one going on and is not judged again.
+    let mut held = false;
     loop {
         if (l.done)() {
             return Ok(match vad.flush() {
@@ -292,11 +325,89 @@ pub fn record_utterance_tuned(
                 partial(&words);
             }
             let speech = l.detector.as_mut().map(|d| d.is_speech(step));
-            if let Some(VadEvent::End(pcm)) = vad.feed_judged(step, speech) {
-                return Ok(Some(pcm));
+            let event = vad.feed_judged(step, speech);
+            if vad.last_was_speech() {
+                held = false;
+            }
+            if let Some(VadEvent::End(pcm)) = event {
+                match judge_pause(l, &mut first_end, &pcm, vad.max_utterance_s, held) {
+                    Pause::Ends => return Ok(Some(pcm)),
+                    Pause::GoesOn => {
+                        vad.resume(pcm);
+                        held = true;
+                    }
+                }
             }
         }
     }
+}
+
+enum Pause {
+    Ends,
+    GoesOn,
+}
+
+/// Patch 18: whether this pause ends the request. Without a turn judge, or
+/// once [`crate::turn::MAX_EXTRA_MS`] more has been heard, or at the length
+/// cap, it does. A pause that goes on with no new speech after "not
+/// finished" is not judged again. Otherwise it ends only when the sentence
+/// sounds finished. A failed check ends it, as before the patch.
+fn judge_pause(l: &mut Listener, first_end: &mut Option<usize>, pcm: &[i16], max_s: f64, held: bool) -> Pause {
+    let Some(judge) = l.turn.as_mut() else { return Pause::Ends };
+    let first = *first_end.get_or_insert(pcm.len());
+    let extra_ms = (pcm.len().saturating_sub(first) as u64) * 1000 / RATE as u64;
+    l.turn_log.extra_ms = extra_ms;
+    if extra_ms >= crate::turn::MAX_EXTRA_MS || pcm.len() as f64 / RATE as f64 >= max_s {
+        return Pause::Ends;
+    }
+    if held {
+        // Still the same pause: keep waiting for the rest of the sentence.
+        return Pause::GoesOn;
+    }
+    let start = std::time::Instant::now();
+    match judge.finished(&to_16k_clean(pcm)) {
+        Ok(p) => {
+            l.turn_log.checks.push((p, start.elapsed().as_millis() as u64));
+            if p > crate::turn::THRESHOLD { Pause::Ends } else { Pause::GoesOn }
+        }
+        Err(e) => {
+            l.turn_log.error = Some(e);
+            Pause::Ends
+        }
+    }
+}
+
+/// 24 kHz PCM16 to 16 kHz f32 for a model that hears the words (Smart Turn):
+/// a 48-tap windowed-sinc low-pass at 7.2 kHz before keeping 2 samples of
+/// every 3, so sound above 8 kHz does not fold back into the speech band.
+pub fn to_16k_clean(pcm: &[i16]) -> Vec<f32> {
+    const TAPS: usize = 48;
+    // Upsample by 2 to 48 kHz (zeros between samples), low-pass, keep every 3rd.
+    let cutoff = 7_200.0 / 48_000.0;
+    let h: Vec<f64> = (0..TAPS)
+        .map(|i| {
+            let m = i as f64 - (TAPS - 1) as f64 / 2.0;
+            let sinc = if m == 0.0 {
+                2.0 * cutoff
+            } else {
+                (2.0 * std::f64::consts::PI * cutoff * m).sin() / (std::f64::consts::PI * m)
+            };
+            let w = 0.42 - 0.5 * (2.0 * std::f64::consts::PI * i as f64 / (TAPS - 1) as f64).cos()
+                + 0.08 * (4.0 * std::f64::consts::PI * i as f64 / (TAPS - 1) as f64).cos();
+            2.0 * sinc * w
+        })
+        .collect();
+    let n_up = pcm.len() * 2;
+    let up = |k: isize| -> f64 {
+        if k < 0 || k as usize >= n_up || k % 2 != 0 { 0.0 } else { pcm[k as usize / 2] as f64 / 32768.0 }
+    };
+    let delay = (TAPS - 1) as isize / 2;
+    (0..n_up / 3)
+        .map(|j| {
+            let centre = (j * 3) as isize + delay;
+            h.iter().enumerate().map(|(i, c)| c * up(centre - i as isize)).sum::<f64>() as f32
+        })
+        .collect()
 }
 
 /// 24 kHz PCM16 to 16 kHz f32 in [-1, 1] by linear interpolation (2 out per
@@ -500,6 +611,8 @@ mod tests {
         }
         let total = pcm.len();
         let mut l = Listener {
+            turn: None,
+            turn_log: Default::default(),
             transcriber: None,
             mic: Box::new(Script(pcm.into())),
             done: Box::new(|| false),
@@ -587,5 +700,118 @@ mod tests {
             let heard = listen_to(up, Some(silero())).expect("silero hears the speech");
             assert!(heard.len() > RATE as usize / 2, "at least half a second of it");
         }
+    }
+}
+
+#[cfg(test)]
+mod turn_tests {
+    //! Patch 18: a pause ends the request only when the sentence sounds finished.
+    use super::*;
+    use crate::turn::FakeJudge;
+
+    struct Script(std::collections::VecDeque<i16>);
+    impl Mic for Script {
+        fn read(&mut self, _: Duration) -> Result<Vec<i16>, String> {
+            let mut out: Vec<i16> = self.0.drain(..STEP.min(self.0.len())).collect();
+            out.resize(STEP, 0);
+            Ok(out)
+        }
+    }
+
+    /// Alternating (speech ms, silence ms) parts after 300 ms of quiet.
+    fn mic(parts: &[(usize, usize)]) -> Script {
+        let n = |ms: usize| RATE as usize * ms / 1000;
+        let mut s = std::collections::VecDeque::new();
+        s.extend(std::iter::repeat_n(0i16, n(300)));
+        for &(speech, quiet) in parts {
+            s.extend((0..n(speech)).map(|i| (9000.0 * (i as f64 * 0.11).sin()) as i16));
+            s.extend(std::iter::repeat_n(0i16, n(quiet)));
+        }
+        Script(s)
+    }
+
+    fn run(parts: &[(usize, usize)], answers: &[f32]) -> (f64, crate::turn::TurnLog, Vec<usize>) {
+        let judge = std::rc::Rc::new(std::cell::RefCell::new(FakeJudge::new(answers)));
+        struct Shared(std::rc::Rc<std::cell::RefCell<FakeJudge>>);
+        impl crate::turn::TurnJudge for Shared {
+            fn finished(&mut self, audio: &[f32]) -> Result<f32, String> {
+                self.0.borrow_mut().finished(audio)
+            }
+            fn name(&self) -> &'static str {
+                "fake-turn"
+            }
+        }
+        let mut l = Listener {
+            mic: Box::new(mic(parts)),
+            done: Box::new(|| false),
+            detector: None,
+            transcriber: None,
+            turn: Some(Box::new(Shared(judge.clone()))),
+            turn_log: Default::default(),
+        };
+        assert_eq!(default_end_ms(&l), crate::turn::END_MS_TURN);
+        let pcm = record_utterance_tuned(&mut l, Duration::from_secs(30), || Duration::ZERO, &mut |_| {}, 200)
+            .unwrap()
+            .unwrap();
+        let heard = judge.borrow().heard.clone();
+        (pcm.len() as f64 / RATE as f64, l.turn_log, heard)
+    }
+
+    #[test]
+    fn a_finished_sentence_ends_at_the_first_short_pause() {
+        let (secs, log, heard) = run(&[(1000, 400), (600, 2000)], &[0.95]);
+        assert!(secs < 1.5, "{secs} s");
+        assert_eq!((log.checks.len(), log.extra_ms), (1, 0));
+        // The model hears 16 kHz: two samples for every three.
+        assert_eq!(heard.len(), 1);
+        assert!((heard[0] as f64 / 16_000.0 - secs).abs() < 0.01);
+    }
+
+    #[test]
+    fn an_unfinished_sentence_keeps_listening_for_the_rest() {
+        let (secs, log, _) = run(&[(1000, 400), (600, 2000)], &[0.1, 0.9]);
+        assert!(secs > 2.0, "{secs} s: the second part was cut off");
+        assert_eq!(log.checks.len(), 2);
+        assert!((log.extra_ms as i64 - 1000).abs() <= 40, "{} ms more", log.extra_ms);
+        assert!(log.line().contains("0.10 not finished") && log.line().contains("0.90 finished"));
+    }
+
+    #[test]
+    fn listening_on_stops_after_the_extra_limit() {
+        let (_, log, _) = run(&[(1000, 400), (1000, 400), (1000, 400), (1000, 3000)], &[0.1; 10]);
+        // Two checks said "not finished"; the third pause was past 1.5 s more
+        // and ended the request without asking.
+        assert_eq!(log.checks.len(), 2);
+        assert!(log.extra_ms >= crate::turn::MAX_EXTRA_MS);
+    }
+
+    #[test]
+    fn an_unfinished_sentence_with_nothing_more_ends_after_the_extra_limit() {
+        let (secs, log, _) = run(&[(1000, 4000)], &[0.1]);
+        assert_eq!(log.checks.len(), 1);
+        // Checked at each 200 ms pause: 1.5 s more, rounded up to a pause.
+        assert!((1500..=1700).contains(&log.extra_ms), "{} ms more", log.extra_ms);
+        assert!(secs > 2.6 && secs < 3.2, "{secs} s");
+    }
+
+    #[test]
+    fn a_failed_check_ends_the_request_as_before() {
+        let (secs, log, _) = run(&[(1000, 400), (600, 2000)], &[]);
+        assert!(secs < 1.5);
+        assert!(log.error.is_some() && log.line().contains("the check failed"));
+    }
+
+    #[test]
+    fn the_clean_resampler_keeps_speech_and_drops_what_would_fold_back() {
+        let tone = |hz: f64| -> Vec<i16> {
+            (0..24_000).map(|i| (16_000.0 * (2.0 * std::f64::consts::PI * hz * i as f64 / 24_000.0).sin()) as i16).collect()
+        };
+        let peak = |v: &[f32]| v[200..v.len() - 200].iter().fold(0.0f32, |m, s| m.max(s.abs()));
+        let keep = to_16k_clean(&tone(1_000.0));
+        assert_eq!(keep.len(), 16_000);
+        assert!((peak(&keep) - 0.488).abs() < 0.03, "1 kHz peak {}", peak(&keep));
+        // 10 kHz is above 16 kHz's limit; plain interpolation folds it to 6 kHz.
+        assert!(peak(&to_16k_clean(&tone(10_000.0))) < 0.02);
+        assert!(peak(&to_16k(&tone(10_000.0))) > 0.05);
     }
 }

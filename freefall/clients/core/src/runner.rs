@@ -68,6 +68,8 @@ pub struct Args {
     pub voice_kokoro: Option<String>,
     /// Patch 15: `--control-stdin`, steered by the bar (see [`crate::control`]).
     pub control_stdin: bool,
+    /// Patch 18: `--smart-turn FILE|default`, the end-of-speech model.
+    pub smart_turn: Option<String>,
 }
 
 /// The speech detector for `--listen`: Silero from `--silero`, or from
@@ -93,6 +95,51 @@ pub fn speech_detector(
 ) -> Result<Option<Box<dyn audio::SpeechDetector>>, String> {
     match a.silero {
         Some(_) => Err("this build has no Silero support; build it with --features silero".into()),
+        None => Ok(None),
+    }
+}
+
+/// The Smart Turn model file for `--smart-turn VALUE`: `default` is the
+/// downloaded copy under `models`, a folder holds the file, else a file path.
+pub fn smart_turn_file(value: &str, models: impl FnOnce() -> Result<std::path::PathBuf, String>) -> Result<std::path::PathBuf, String> {
+    use crate::turn::{MODEL_DIR, MODEL_FILE};
+    let p = if value == "default" {
+        models()?.join(MODEL_DIR).join(MODEL_FILE)
+    } else {
+        let p = std::path::PathBuf::from(value);
+        if p.is_dir() { p.join(MODEL_FILE) } else { p }
+    };
+    if p.is_file() {
+        Ok(p)
+    } else {
+        Err(format!(
+            "no Smart Turn model at {}; run get-models.ps1 -Only turn once, or pass the file",
+            p.display()
+        ))
+    }
+}
+
+/// The end-of-speech check for `--listen --smart-turn VALUE` (patch 18), with
+/// the ONNX Runtime library beside the binary (`exe_dir`); None without the flag.
+#[cfg(feature = "smart-turn")]
+pub fn turn_judge(
+    a: &Args,
+    exe_dir: Option<&std::path::Path>,
+) -> Result<Option<Box<dyn crate::turn::TurnJudge>>, String> {
+    let Some(v) = &a.smart_turn else { return Ok(None) };
+    let model = smart_turn_file(v, crate::paths::models_dir)?;
+    let dir = exe_dir.ok_or("cannot find the folder this program runs from")?;
+    let lib = crate::turn::runtime_beside(dir);
+    Ok(Some(Box::new(crate::turn::SmartTurn::open(&model, &lib)?)))
+}
+
+#[cfg(not(feature = "smart-turn"))]
+pub fn turn_judge(
+    a: &Args,
+    _exe_dir: Option<&std::path::Path>,
+) -> Result<Option<Box<dyn crate::turn::TurnJudge>>, String> {
+    match a.smart_turn {
+        Some(_) => Err("this build has no Smart Turn; build it with --features smart-turn".into()),
         None => Ok(None),
     }
 }
@@ -136,6 +183,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
         reflex: None,
         idle: REFLEX_IDLE_S,
         stt_local: None,
+        smart_turn: None,
         voice_kokoro: None,
         control_stdin: false,
     };
@@ -200,6 +248,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
                 a.end_ms = Some(ms);
             }
             "--no-ack" => a.no_ack = true,
+            "--smart-turn" => a.smart_turn = Some(value()?),
             "--control-stdin" => a.control_stdin = true,
             "--help" | "-h" => return Err(USAGE.into()),
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
@@ -222,6 +271,9 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     }
     if (a.end_ms.is_some() || a.no_ack) && !a.listen {
         return Err("--end-ms and --no-ack are for --listen".into());
+    }
+    if a.smart_turn.is_some() && !a.listen {
+        return Err("--smart-turn is for --listen".into());
     }
     if a.stt_local.is_some() && !a.listen {
         return Err("--stt-local is for --listen".into());
@@ -254,7 +306,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     Ok(a)
 }
 
-pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen | --reflex [PROVIDER] [--idle N]] [--mode dry-run|background|guide|drive] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--stt-local DIR|default] [--voice-kokoro DIR|default] [--end-ms N] [--no-ack] [--control-stdin] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
+pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen | --reflex [PROVIDER] [--idle N]] [--mode dry-run|background|guide|drive] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--stt-local DIR|default] [--voice-kokoro DIR|default] [--end-ms N] [--smart-turn FILE|default] [--no-ack] [--control-stdin] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
 
 /// Reflex mode closes after this long with nothing said and nothing done.
 pub const REFLEX_IDLE_S: u64 = 60;
@@ -457,8 +509,9 @@ pub fn run_with_output(
         (None, true) => {
             let l = hooks.listen.as_mut().ok_or("no microphone")?;
             let detector = l.detector.as_ref().map_or("energy", |d| d.name());
+            let turn = l.turn.as_ref().map_or(String::new(), |t| format!(", end of speech by {}", t.name()));
             output(format!(
-                "listening ({detector}): say your request, then pause or press Enter"
+                "listening ({detector}{turn}): say your request, then pause or press Enter"
             ));
             let start = Instant::now();
             let end_ms = a.end_ms.unwrap_or_else(|| audio::default_end_ms(l));
@@ -477,6 +530,9 @@ pub fn run_with_output(
                         "heard {:.1} s of speech",
                         pcm.len() as f64 / audio::RATE as f64
                     ));
+                    if l.turn.is_some() {
+                        output(l.turn_log.line());
+                    }
                     match l.transcriber.as_mut() {
                         // Words worked out here: only the text goes to the brain.
                         Some(t) => {
@@ -1133,5 +1189,31 @@ mod tests {
         assert!(parse_args(&s(&["--reflex", "--mode", "background"])).is_err());
         assert!(parse_args(&s(&["--reflex", "--juno"])).is_err());
         assert!(parse_args(&s(&["--reflex", "--idle", "0"])).is_err());
+    }
+}
+
+#[cfg(test)]
+mod smart_turn_args {
+    use super::*;
+    fn args(v: &[&str]) -> Result<Args, String> {
+        parse_args(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn smart_turn_is_for_listening_and_needs_its_file() {
+        assert!(args(&["--fake", "--text", "hi", "--smart-turn", "default"]).unwrap_err().contains("--listen"));
+        let a = args(&["--fake", "--listen", "--smart-turn", "/nowhere/st.onnx"]).unwrap();
+        assert_eq!(a.smart_turn.as_deref(), Some("/nowhere/st.onnx"));
+        let err = smart_turn_file("/nowhere/st.onnx", || Ok("/m".into())).unwrap_err();
+        assert!(err.contains("get-models.ps1 -Only turn"), "{err}");
+        let dir = std::env::temp_dir().join(format!("ff-st-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join(crate::turn::MODEL_DIR)).unwrap();
+        let file = dir.join(crate::turn::MODEL_DIR).join(crate::turn::MODEL_FILE);
+        std::fs::write(&file, b"x").unwrap();
+        assert_eq!(smart_turn_file("default", || Ok(dir.clone())).unwrap(), file);
+        assert_eq!(smart_turn_file(dir.join(crate::turn::MODEL_DIR).to_str().unwrap(), || Ok("/m".into())).unwrap(), file);
+        std::fs::remove_dir_all(&dir).unwrap();
+        #[cfg(not(feature = "smart-turn"))]
+        assert!(turn_judge(&a, None).err().unwrap().contains("--features smart-turn"));
     }
 }

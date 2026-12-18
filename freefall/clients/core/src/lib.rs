@@ -32,5 +32,6 @@ pub mod session;
 #[cfg(feature = "silero")]
 pub mod silero;
 pub mod transport;
+pub mod turn;
 
 pub use session::{Client, ClientConfig};

@@ -326,6 +326,8 @@ pub fn listener() -> crate::audio::Listener {
         done: Box::new(|| false),
         detector: None,
         transcriber: None,
+        turn: None,
+        turn_log: Default::default(),
     }
 }
 

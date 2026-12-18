@@ -21,6 +21,7 @@ Laptop = run on Akshay's laptop and reported (reports read as claims, numbers ch
 | Idle-skip count printed | 14 | Cloud only |
 | Relay feature compiling on Windows | 5 | Untested: the cloud can't build ring for Windows |
 | AstraDesk bar as the only UI (Tauri 2) | 15 plan | Not built |
+| End of speech by Smart Turn v3: 200 ms pause when the sentence is finished, up to 1.5 s more when not | 18 | Cloud only: sound features match Whisper's to 0.001, runtime path tested with a stand-in model. The real model was never run (download blocked in the cloud) |
 | Local memory layer | plan | Not built |
 | Gemini Live reflex brain | plan | Not built; waits on his free-tier decision |
 
