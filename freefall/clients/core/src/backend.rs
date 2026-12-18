@@ -55,6 +55,13 @@ pub trait Accessibility {
     /// Act on an element without the pointer (invoke, focus, set value).
     /// Returns the `observed.via` value: ax-press, ax-focus, ax-insert, ax-value.
     fn act(&mut self, target: TargetBinding, element: &AxElement, action: &AxAction) -> Result<&'static str, String>;
+    /// What has keyboard focus now, as (role, name), and the pointer in
+    /// screen coordinates: only the target's element when there is a target.
+    /// None when it cannot tell. Read only with `--act-while-speaking`.
+    fn focused(&mut self, target: Option<TargetBinding>) -> Option<(String, String, [f64; 2])> {
+        let _ = target;
+        None
+    }
 }
 
 pub trait Input {

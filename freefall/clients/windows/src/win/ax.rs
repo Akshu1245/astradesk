@@ -179,6 +179,34 @@ fn map_rects(e: &mut UiaElement, region: [f64; 4], frame: [u32; 2]) {
 }
 
 impl Accessibility for WinAx {
+    /// Patch 19: what has keyboard focus, read with three plain calls (no tree
+    /// walk). A whole page or document reports "page" and a password box
+    /// "password", so the brain never types early into either.
+    fn focused(&mut self, target: Option<TargetBinding>) -> Option<(String, String, [f64; 2])> {
+        // SAFETY: plain COM reads on the element UIA returns; errors give None.
+        unsafe {
+            let e = self.uia.GetFocusedElement().ok()?;
+            if let Some(t) = target {
+                let pid = e.CurrentProcessId().ok()? as u32;
+                if pid != t.pid || probe::start_time(t.pid) != Some(t.start_time) {
+                    return None;
+                }
+            }
+            let kind = e.CurrentControlType().ok()?.0;
+            let role = if e.CurrentIsPassword().map(|b| b.as_bool()).unwrap_or(true) {
+                "password"
+            } else if kind == uia::control::DOCUMENT {
+                "page"
+            } else {
+                uia::role(kind)
+            };
+            let name = e.CurrentName().map(|b| b.to_string()).unwrap_or_default();
+            let mut cursor = windows::Win32::Foundation::POINT::default();
+            let _ = windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut cursor);
+            Some((role.to_string(), name, [cursor.x as f64, cursor.y as f64]))
+        }
+    }
+
     fn tree(&mut self, target: TargetBinding, region: [f64; 4], frame: [u32; 2]) -> Result<Vec<AxNode>, String> {
         self.store.clear();
         self.last.clear();

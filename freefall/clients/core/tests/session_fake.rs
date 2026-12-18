@@ -899,3 +899,62 @@ fn an_idle_heartbeat_reuses_the_element_table_without_a_new_read() {
     brain.expect("ax.elements");
     assert_eq!(h.ax_reads.borrow().len(), 2);
 }
+
+// Patch 19: acting while you speak.
+
+#[test]
+fn partial_words_go_to_the_brain_capped_at_500_chars() {
+    let (mut c, mut brain, _) = session(Mode::Background, false);
+    c.send_partial("open notepad and").unwrap();
+    assert_eq!(brain.expect("input.text.partial")["text"], json!("open notepad and"));
+    let long = "a".repeat(800);
+    c.send_partial(&long).unwrap();
+    let sent = brain.expect("input.text.partial")["text"].as_str().unwrap().len();
+    assert_eq!(sent, 500);
+}
+
+#[test]
+fn focus_is_reported_after_results_only_when_switched_on() {
+    let (mut c, mut brain, h) = session(Mode::DryRun, false);
+    *h.focus.borrow_mut() = Some(("field".into(), "Search".into(), [10.0, 20.0]));
+    command(&mut brain, &mut c, json!([cmd("c_1", "wait 0.01")]));
+    assert!(brain.idle(), "no focus report without --act-while-speaking");
+
+    let (mut c, mut brain, h) = session(Mode::DryRun, false);
+    c.cfg.report_focus = true;
+    *h.focus.borrow_mut() = Some(("field".into(), "Search".into(), [10.0, 20.0]));
+    command(&mut brain, &mut c, json!([cmd("c_1", "wait 0.01")]));
+    let st = brain.expect("client.state");
+    assert_eq!(st["ax_focus"], json!({"role": "field", "title": "Search", "after_cmd": "c_1"}));
+    assert_eq!(st["pointer"], json!({"x": 10.0, "y": 20.0}));
+
+    // Nothing is sent when the backend cannot tell what has focus.
+    *h.focus.borrow_mut() = None;
+    command(&mut brain, &mut c, json!([cmd("c_2", "wait 0.01")]));
+    assert!(brain.idle());
+}
+
+#[test]
+fn pump_now_runs_what_the_brain_sent_without_waiting() {
+    let (mut c, mut brain, _) = session(Mode::DryRun, false);
+    c.pump_now().unwrap(); // nothing queued: returns at once
+    brain.say("computer.commands", json!({"cmds": [cmd("c_1", "wait 0.01")]}));
+    std::thread::sleep(Duration::from_millis(5));
+    c.pump_now().unwrap();
+    brain.expect("computer.command.results");
+}
+
+#[test]
+fn early_action_reports_are_kept_and_logged() {
+    let (mut c, mut brain, _) = session(Mode::DryRun, false);
+    brain.say(
+        "reflex.report",
+        json!({"line": "ran 2 while you spoke: 2 kept", "ran": 2, "kept": 2, "undone": 0,
+               "overwritten": 0, "failed": 0, "wrong_rate": 0.0, "tier2_heard": 0,
+               "tier2_early": 0, "pass": true}),
+    );
+    c.pump(T).unwrap();
+    assert_eq!(c.early.len(), 1);
+    assert!(c.early[0].pass);
+    assert_eq!(c.early[0].kept, 2);
+}

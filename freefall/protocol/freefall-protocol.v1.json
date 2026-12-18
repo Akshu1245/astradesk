@@ -71,12 +71,12 @@
       "additionalProperties": false,
       "properties": {
         "type": {"enum": [
-          "session.create", "input.text.append", "input.audio.end", "computer.command.results", "computer.input.nack",
+          "session.create", "input.text.append", "input.text.partial", "input.audio.end", "computer.command.results", "computer.input.nack",
           "task.activate", "task.dismiss", "task.finish", "confirm.reply", "client.state", "media.frame.meta",
           "live.start", "live.stop", "ax.result", "ax.elements", "memory.set", "answer.insert", "draw.event", "routines.set",
           "session.created", "computer.label.updated", "computer.commands", "computer.safety.started",
           "computer.safety.finished", "confirm.request", "ink.draw", "say", "task.updated", "clock.report", "error",
-          "live.state", "live.transcript", "live.activity", "ax.query"
+          "live.state", "live.transcript", "live.activity", "ax.query", "reflex.report"
         ]},
         "id": {"type": "string", "minLength": 1, "maxLength": 128},
         "session": {"type": ["string", "null"], "maxLength": 128},
@@ -86,6 +86,7 @@
       "allOf": [
         {"if": {"properties": {"type": {"const": "session.create"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/SessionCreate"}}}},
         {"if": {"properties": {"type": {"const": "input.text.append"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/InputTextAppend"}}}},
+        {"if": {"properties": {"type": {"const": "input.text.partial"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/InputTextPartial"}}}},
         {"if": {"properties": {"type": {"const": "input.audio.end"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/Empty"}}}},
         {"if": {"properties": {"type": {"const": "computer.command.results"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/CommandResults"}}}},
         {"if": {"properties": {"type": {"const": "computer.input.nack"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/InputNack"}}}},
@@ -114,7 +115,8 @@
         {"if": {"properties": {"type": {"const": "live.state"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/LiveState"}}}},
         {"if": {"properties": {"type": {"const": "live.transcript"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/LiveTranscript"}}}},
         {"if": {"properties": {"type": {"const": "live.activity"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/LiveActivity"}}}},
-        {"if": {"properties": {"type": {"const": "ax.query"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/AXQuery"}}}}
+        {"if": {"properties": {"type": {"const": "ax.query"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/AXQuery"}}}},
+        {"if": {"properties": {"type": {"const": "reflex.report"}}}, "then": {"$ref": "#/$defs/BrainEnvelope", "properties": {"data": {"$ref": "#/$defs/ReflexReport"}}}}
       ]
     },
     "BrainEnvelope": {
@@ -175,6 +177,38 @@
         "replay": {"type": "boolean", "description": "true: a History replay. The title may be model text, so the task starts with origin model and is never remembered. Absent or false: typed by the user."}
       },
       "examples": [{"text": "show me a dry run"}, {"text": "show me a dry run", "replay": true}, {"text": "run weekly report", "routine_only": true}]
+    },
+    "InputTextPartial": {
+      "x-events": ["input.text.partial"], "x-direction": "client-to-brain",
+      "description": "The words so far while the user is still speaking (streaming speech to text). Safe, undoable early steps may start (open or switch an app, new tab, scroll; typing into a focused field once the words hold still). Send, submit, delete, pay, post and anything that leaves the computer never start before the final input.text.append. Optional: a client that never sends it works as before.",
+      "type": "object", "required": ["text"], "additionalProperties": false,
+      "properties": {
+        "text": {"type": "string", "maxLength": 500},
+        "pointer": {"type": "object", "description": "Where the pointer is, in global points, as on input.text.append."}
+      },
+      "examples": [{"text": "open notepad and"}, {"text": "open chrome no edge"}]
+    },
+    "ReflexReport": {
+      "x-events": ["reflex.report"], "x-direction": "brain-to-client",
+      "description": "After a turn that had partial words: what ran early, what was kept, undone or overwritten, and whether the turn met the limits (under 5% of early steps taken back, no tier 2 step run early). Times are ms since the first partial words.",
+      "type": "object", "required": ["line", "ran", "kept", "undone", "overwritten", "failed", "wrong_rate", "tier2_heard", "tier2_early", "pass"], "additionalProperties": false,
+      "properties": {
+        "line": {"type": "string"},
+        "steps": {"type": "array", "items": {"type": "object"}},
+        "ran": {"type": "integer", "minimum": 0},
+        "kept": {"type": "integer", "minimum": 0},
+        "undone": {"type": "integer", "minimum": 0},
+        "overwritten": {"type": "integer", "minimum": 0},
+        "failed": {"type": "integer", "minimum": 0},
+        "undo_failed": {"type": "integer", "minimum": 0, "description": "Steps taken back whose undo the gate or the client refused (Background never switches apps, for one)."},
+        "wrong_rate": {"type": "number", "minimum": 0, "maximum": 1},
+        "tier2_heard": {"type": "integer", "minimum": 0},
+        "tier2_early": {"type": "integer", "minimum": 0},
+        "partials": {"type": "integer", "minimum": 0},
+        "first_action_before_end_ms": {"type": ["integer", "null"]},
+        "pass": {"type": "boolean"}
+      },
+      "examples": [{"line": "while speaking: 1 early steps, 1 kept, 0 undone, 0 overwritten, 0 failed, 0 could not be taken back; tier 2 heard 0, run early 0; first action 640 ms before the end of speech", "ran": 1, "kept": 1, "undone": 0, "overwritten": 0, "failed": 0, "wrong_rate": 0.0, "tier2_heard": 0, "tier2_early": 0, "partials": 4, "first_action_before_end_ms": 640, "pass": true}]
     },
     "RoutineStep": {
       "description": "Resolve a role and label in the live table. A type step uses a one-based word in the original request, never an arbitrary command or a field value. A plan step hands off to the normal planner.",

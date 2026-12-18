@@ -88,14 +88,22 @@ impl Capture for FakeCapture {
     }
 }
 
+/// What has focus in the fakes: (role, name, pointer).
+pub type Focus = (String, String, [f64; 2]);
+
 #[derive(Default)]
 pub struct FakeAccessibility {
     pub tree: Rc<RefCell<Vec<AxNode>>>,
     pub acted: Rc<RefCell<Vec<(String, AxAction)>>>,
     pub reads: Rc<RefCell<Vec<TargetBinding>>>,
+    /// What `focused` reports (role, name, pointer); None by default.
+    pub focus: Rc<RefCell<Option<Focus>>>,
 }
 
 impl Accessibility for FakeAccessibility {
+    fn focused(&mut self, _target: Option<TargetBinding>) -> Option<(String, String, [f64; 2])> {
+        self.focus.borrow().clone()
+    }
     fn tree(&mut self, target: TargetBinding, _region: [f64; 4], _frame: [u32; 2]) -> Result<Vec<AxNode>, String> {
         self.reads.borrow_mut().push(target);
         Ok(self.tree.borrow().clone())
@@ -247,6 +255,7 @@ pub struct FakeHandles {
     pub opened: Rc<RefCell<Vec<crate::desktop::Place>>>,
     pub spoken: Rc<RefCell<Vec<String>>>,
     pub speech_stops: Rc<RefCell<u32>>,
+    pub focus: Rc<RefCell<Option<Focus>>>,
 }
 
 /// Fake backends. `target` makes the fake capture report frames from that
@@ -280,6 +289,7 @@ pub fn backends(target: Option<TargetBinding>) -> (Backends, FakeHandles) {
         opened: desktop.opened.clone(),
         spoken: desktop.spoken.clone(),
         speech_stops: desktop.stops.clone(),
+        focus: ax.focus.clone(),
     };
     (
         Backends {

@@ -158,6 +158,11 @@ fn client_payloads_fit_the_spec() {
             frontmost_app: None,
             pointer: Point { x: 1.0, y: 2.0 },
             drive_consent: Some(false),
+            ax_focus: Some(AxFocus {
+                role: "field".into(),
+                title: "Search".into(),
+                after_cmd: Some("c_1".into()),
+            }),
         },
     );
     let me = TargetBinding { pid: 1, start_time: 2 };

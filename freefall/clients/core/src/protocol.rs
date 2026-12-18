@@ -12,6 +12,7 @@ pub mod ev {
     // client -> brain
     pub const SESSION_CREATE: &str = "session.create";
     pub const INPUT_TEXT_APPEND: &str = "input.text.append";
+    pub const INPUT_TEXT_PARTIAL: &str = "input.text.partial";
     pub const INPUT_AUDIO_END: &str = "input.audio.end";
     pub const COMMAND_RESULTS: &str = "computer.command.results";
     pub const INPUT_NACK: &str = "computer.input.nack";
@@ -48,11 +49,13 @@ pub mod ev {
     pub const LIVE_TRANSCRIPT: &str = "live.transcript";
     pub const LIVE_ACTIVITY: &str = "live.activity";
     pub const AX_QUERY: &str = "ax.query";
+    pub const REFLEX_REPORT: &str = "reflex.report";
 }
 
-pub const CLIENT_TO_BRAIN: [&str; 19] = [
+pub const CLIENT_TO_BRAIN: [&str; 20] = [
     ev::SESSION_CREATE,
     ev::INPUT_TEXT_APPEND,
+    ev::INPUT_TEXT_PARTIAL,
     ev::INPUT_AUDIO_END,
     ev::COMMAND_RESULTS,
     ev::INPUT_NACK,
@@ -71,7 +74,7 @@ pub const CLIENT_TO_BRAIN: [&str; 19] = [
     ev::ANSWER_INSERT,
     ev::DRAW_EVENT,
 ];
-pub const BRAIN_TO_CLIENT: [&str; 15] = [
+pub const BRAIN_TO_CLIENT: [&str; 16] = [
     ev::SESSION_CREATED,
     ev::LABEL_UPDATED,
     ev::COMMANDS,
@@ -87,6 +90,7 @@ pub const BRAIN_TO_CLIENT: [&str; 15] = [
     ev::LIVE_TRANSCRIPT,
     ev::LIVE_ACTIVITY,
     ev::AX_QUERY,
+    ev::REFLEX_REPORT,
 ];
 
 /// Capabilities this skeleton implements. `live` and `voice.out` come later.
@@ -259,6 +263,47 @@ pub struct ClientState {
     pub pointer: Point,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub drive_consent: Option<bool>,
+    /// The focused element (role and name, never a value). Sent only with
+    /// `--act-while-speaking`: the brain types early only into a field.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ax_focus: Option<AxFocus>,
+}
+
+/// `client.state.ax_focus`: what has keyboard focus.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+pub struct AxFocus {
+    pub role: String,
+    pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub after_cmd: Option<String>,
+}
+
+/// `reflex.report`: what ran while the user was still speaking (patch 19).
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+pub struct ReflexReport {
+    pub line: String,
+    #[serde(default)]
+    pub ran: u32,
+    #[serde(default)]
+    pub kept: u32,
+    #[serde(default)]
+    pub undone: u32,
+    #[serde(default)]
+    pub overwritten: u32,
+    #[serde(default)]
+    pub failed: u32,
+    #[serde(default)]
+    pub undo_failed: u32,
+    #[serde(default)]
+    pub wrong_rate: f64,
+    #[serde(default)]
+    pub tier2_heard: u32,
+    #[serde(default)]
+    pub tier2_early: u32,
+    #[serde(default)]
+    pub first_action_before_end_ms: Option<i64>,
+    #[serde(default)]
+    pub pass: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -441,6 +486,7 @@ pub enum BrainEvent {
     LiveState(LiveState),
     LiveTranscript(LiveTranscript),
     LiveActivity(LiveActivity),
+    ReflexReport(ReflexReport),
     Other(String),
 }
 
@@ -472,6 +518,7 @@ impl BrainEvent {
             ev::LIVE_STATE => BrainEvent::LiveState(data(&env)?),
             ev::LIVE_TRANSCRIPT => BrainEvent::LiveTranscript(data(&env)?),
             ev::LIVE_ACTIVITY => BrainEvent::LiveActivity(data(&env)?),
+            ev::REFLEX_REPORT => BrainEvent::ReflexReport(data(&env)?),
             other if BRAIN_TO_CLIENT.contains(&other) => BrainEvent::Other(other.to_string()),
             other => return Err(format!("unknown event {other}")),
         })

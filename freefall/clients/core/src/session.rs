@@ -33,6 +33,9 @@ pub struct ClientConfig {
     pub platform: Option<String>,
     /// Speak the brain's `say` replies aloud (`--quiet` turns it off).
     pub speak: bool,
+    /// Patch 19 (`--act-while-speaking`): after each batch of results, tell
+    /// the brain what has keyboard focus, so it types early only into a field.
+    pub report_focus: bool,
 }
 
 impl ClientConfig {
@@ -45,6 +48,7 @@ impl ClientConfig {
             confirm: ConfirmPolicy::Deny,
             platform: platform_of(client_name).map(str::to_string),
             speak: true,
+            report_focus: false,
         }
     }
 }
@@ -124,6 +128,8 @@ pub struct Client<T: Transport> {
     pub labels: Vec<String>,
     pub results: Vec<CommandResult>,
     pub reflex: ReflexTrace,
+    /// `reflex.report` events: what ran while the user spoke (patch 19).
+    pub early: Vec<ReflexReport>,
     mic_seq: u32,
 }
 
@@ -157,6 +163,7 @@ impl<T: Transport> Client<T> {
             labels: Vec::new(),
             results: Vec::new(),
             reflex: ReflexTrace::default(),
+            early: Vec::new(),
             mic_seq: 0,
         }
     }
@@ -582,6 +589,10 @@ impl<T: Transport> Client<T> {
             BrainEvent::LiveState(_) | BrainEvent::LiveTranscript(_) | BrainEvent::LiveActivity(_) => {
                 self.on_live(event)
             }
+            BrainEvent::ReflexReport(r) => {
+                self.log.push(format!("act while speaking: {}", r.line));
+                self.early.push(r.clone());
+            }
             BrainEvent::TaskUpdated(_) | BrainEvent::Other(_) => {}
         }
         Ok(())
@@ -624,8 +635,50 @@ impl<T: Transport> Client<T> {
         {
             turn.first_result = Some(now);
         }
+        let last = results.last().map(|r| r.cmd_id.clone());
         self.results.extend(results.iter().cloned());
-        self.send(ev::COMMAND_RESULTS, &CommandResults { results })
+        self.send(ev::COMMAND_RESULTS, &CommandResults { results })?;
+        if self.cfg.report_focus {
+            self.send_focus(last)?;
+        }
+        Ok(())
+    }
+
+    /// `client.state` with what has focus now (patch 19), read after the
+    /// command `after` ran. Nothing is sent when the backend cannot tell.
+    pub fn send_focus(&mut self, after: Option<String>) -> Result<(), String> {
+        let binding = self.binding();
+        let Some((role, title, [x, y])) = self.b.ax.focused(binding) else {
+            return Ok(());
+        };
+        let state = ClientState {
+            held: self.b.input.held(),
+            frontmost_app: None,
+            pointer: Point { x, y },
+            drive_consent: (self.cfg.mode == Mode::Drive).then_some(self.cfg.drive_consent),
+            ax_focus: Some(AxFocus {
+                role,
+                title: title.chars().take(120).collect(),
+                after_cmd: after,
+            }),
+        };
+        self.send(ev::CLIENT_STATE, &state)
+    }
+
+    /// `input.text.partial`: the words so far while the user still speaks.
+    pub fn send_partial(&mut self, text: &str) -> Result<(), String> {
+        let text: String = text.chars().take(500).collect();
+        self.send(ev::INPUT_TEXT_PARTIAL, &json!({ "text": text }))
+    }
+
+    /// Everything the brain has sent so far, without waiting (commands run).
+    pub fn pump_now(&mut self) -> Result<(), String> {
+        for _ in 0..32 {
+            if self.pump(Duration::ZERO)?.is_none() {
+                break;
+            }
+        }
+        Ok(())
     }
 
     fn execute(&mut self, c: &WireCommand) -> CommandResult {
@@ -882,6 +935,7 @@ impl<T: Transport> Client<T> {
             frontmost_app: privacy::frontmost_for_wire(frontmost, &self.cfg.scope),
             pointer,
             drive_consent: (self.cfg.mode == Mode::Drive).then_some(self.cfg.drive_consent),
+            ax_focus: None,
         };
         self.send(ev::CLIENT_STATE, &state)
     }

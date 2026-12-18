@@ -269,6 +269,29 @@ pub fn record_utterance_tuned(
     partial: &mut dyn FnMut(&str),
     end_ms: u64,
 ) -> Result<Option<Vec<i16>>, String> {
+    record_utterance_live(
+        l,
+        budget,
+        now,
+        &mut |w| {
+            if let Some(w) = w {
+                partial(w)
+            }
+        },
+        end_ms,
+    )
+}
+
+/// [`record_utterance_tuned`] that also calls `on(None)` after every mic read
+/// (about every 20 ms), so the caller can run what the brain sent while the
+/// user is still talking (patch 19). `on(Some(words))` is a new partial.
+pub fn record_utterance_live(
+    l: &mut Listener,
+    budget: Duration,
+    now: impl Fn() -> Duration,
+    on: &mut dyn FnMut(Option<&str>),
+    end_ms: u64,
+) -> Result<Option<Vec<i16>>, String> {
     let mut vad = EnergyVad {
         hangover_ms: end_ms,
         ..EnergyVad::default()
@@ -289,13 +312,14 @@ pub fn record_utterance_tuned(
         let steps: Vec<i16> = pending.drain(..whole).collect();
         for step in steps.chunks(STEP) {
             if let Some(words) = l.transcriber.as_mut().and_then(|t| t.feed(step)) {
-                partial(&words);
+                on(Some(&words));
             }
             let speech = l.detector.as_mut().map(|d| d.is_speech(step));
             if let Some(VadEvent::End(pcm)) = vad.feed_judged(step, speech) {
                 return Ok(Some(pcm));
             }
         }
+        on(None);
     }
 }
 
@@ -343,6 +367,28 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn the_live_loop_calls_back_after_every_mic_read() {
+        let mut l = crate::fakes::listener();
+        let mut ticks = 0u32;
+        let heard = record_utterance_live(
+            &mut l,
+            Duration::from_secs(30),
+            || Duration::ZERO,
+            &mut |w| {
+                if w.is_none() {
+                    ticks += 1
+                }
+            },
+            300,
+        )
+        .unwrap();
+        assert!(heard.is_some());
+        // About one read per 20 ms of the clip: the brain's early commands
+        // run at least that often while the user talks.
+        assert!(ticks >= 40, "{ticks} ticks");
+    }
 
     fn tone(ms: usize, amp: f64) -> Vec<i16> {
         (0..RATE as usize * ms / 1000)

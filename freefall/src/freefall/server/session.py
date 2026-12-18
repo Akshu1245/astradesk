@@ -15,7 +15,7 @@ from io import BytesIO
 
 from PIL import Image
 
-from .. import draw, instant
+from .. import draw, instant, reflex
 from ..app_notes import AppNotes
 from ..audio.local_speech import LocalSpeechError, is_local
 from ..audio.stt import AudioTooLong, MissingSTTKey, make_stt, voice_stays_local
@@ -210,6 +210,16 @@ class Session:
         self.stopped = set()
         self.state = {}
         self.state_t = 0.0  # monotonic time of the last client.state
+        # Acting while the user speaks (reflex.py, input.text.partial): one
+        # utterance's early steps, the queue that runs them in order through
+        # the gate, and when the speculation began (its clock zero).
+        self.spec = None
+        self.spec_q = None
+        self.spec_worker = None
+        self.spec_tick = None
+        self.spec_t0 = 0.0
+        self.spec_failed = set()  # ids of steps whose run failed: never undo them
+        self.spec_last_ran = 0.0  # monotonic time the last early step finished
         # When and after which command a line last moved keyboard focus
         # (SessionBrain); a focus report older than that does not count.
         self.focus_moved_t = 0.0
@@ -574,7 +584,17 @@ class Session:
                 self.request_pointer = _point(d.get("pointer"))
                 self.transcription = asyncio.create_task(self.listen(bytes(self.audio)))
                 self.audio.clear()
+            case "input.text.partial":
+                self.partial(d["text"], d.get("pointer"))
             case "input.text.append":
+                if self.spec is not None and not d.get("replay") and not d.get("routine_only"):
+                    # The end of the turn: settle the early steps, then hand
+                    # what is left to the normal path. A task of its own, so
+                    # the client's acknowledgements keep arriving here.
+                    if not isinstance(d["text"], str):
+                        raise ValueError("invalid text")
+                    self.job = asyncio.create_task(self.settle(d["text"]))
+                    return
                 self.request_pointer = _point(d.get("pointer"))
                 replay = d.get("replay", False)
                 if not isinstance(replay, bool):
@@ -596,6 +616,8 @@ class Session:
                 self.state.pop("ax_focus", None)
                 self.state.update(d)
                 self.state_t = time.monotonic()
+                if self.spec is not None:
+                    self.spec_feed(self.spec.tick(self.spec_ms()))  # a field may have taken focus
                 if "drive_consent" in d:
                     self.consent = d["drive_consent"] is True
                     if not self.consent and self.mode == "drive":
@@ -812,7 +834,12 @@ class Session:
 
     def turn_busy(self):
         """True while a planner task or a Live `act` owns the single turn."""
-        return self.stopping or self.acting or (self.job is not None and not self.job.done())
+        return (
+            self.stopping
+            or self.acting
+            or self.spec is not None
+            or (self.job is not None and not self.job.done())
+        )
 
     def idle(self):
         if self.turn_busy():
@@ -827,7 +854,7 @@ class Session:
             envs = self.cfg.key_envs.get(vendor) or [vendor.upper() + "_API_KEY"]
             raise MissingKey(vendor, envs[0])
 
-    async def start(self, text, mode=None, provider=None, decider=None, key=None, user=False):
+    async def start(self, text, mode=None, provider=None, decider=None, key=None, user=False, hints=()):
         """user=True only for tasks the user started in the app (typed, spoken,
         re-activated user task): their origin is "user" and the app may
         remember them. Live delegation, MCP clients and model-added tasks are not."""
@@ -861,6 +888,7 @@ class Session:
         except Exception:
             self.mode = previous
             raise
+        b.hints.extend(hints)
         t = self.tasks.activate(key) if key else self.tasks.add(text, activate=True)
         if self.telemetry:
             self.telemetry.event("task_start", task_id=t.id, mode=self.mode)
@@ -1025,6 +1053,157 @@ class Session:
         await self.publish_tasks()
         await self.label("Listening")
 
+    # ------------------------------------------------ act while speaking
+    def spec_ms(self):
+        """Milliseconds since this utterance's first partial words."""
+        return (time.monotonic() - self.spec_t0) * 1000
+
+    def field_focused(self):
+        """A text field has focus, by a client report newer than the last
+        early step (the step may have moved focus)."""
+        f = self.state.get("ax_focus")
+        role = str(f.get("role", "")).lower() if isinstance(f, dict) else ""
+        return role in reflex.EDITABLE_ROLES and self.state_t >= self.spec_last_ran
+
+    def partial(self, text, pointer=None):
+        """input.text.partial: the words so far while the user speaks. Early
+        steps (reflex.py tiers 0 and 1) start here; send, delete, pay and the
+        rest never do. Ignored when a task already owns the turn, in Guide,
+        or before the first frame."""
+        if not isinstance(text, str) or len(text) > reflex.MAX_PARTIAL_CHARS:
+            raise ValueError("invalid partial text")
+        if self.spec is None:
+            if (
+                not text.strip()
+                or self.turn_busy()
+                or self.mode == "guide"
+                or self.live is not None
+                or self.guard_tripped()
+            ):
+                return
+            frame = self.ring.newest()
+            if frame is None:
+                return
+            self.request_pointer = _point(pointer)
+            self.spec_t0 = time.monotonic()
+            self.spec_failed = set()
+            self.spec_last_ran = 0.0
+            self.spec = reflex.Speculator(
+                platform=self.platform,
+                field_focused=self.field_focused,
+                frame_size=(frame.width, frame.height),
+                pointer=self.pointer_px(frame),
+            )
+            self.spec_q = asyncio.Queue()
+            self.spec_worker = asyncio.create_task(self.spec_run(self.spec, self.spec_q))
+        self.spec_feed(self.spec.feed(text, self.spec_ms()))
+
+    def spec_feed(self, actions):
+        """Queue `actions` in order and look again once the words have had
+        time to settle (a clause runs when it stops changing)."""
+        if self.spec is None:
+            return
+        for a in actions:
+            self.spec_q.put_nowait(a)
+        if self.spec_tick is not None:
+            self.spec_tick.cancel()
+        spec = self.spec
+        self.spec_tick = asyncio.get_running_loop().call_later(
+            max(reflex.T0_STABLE_MS, reflex.T1_STABLE_MS) / 1000 + 0.01,
+            lambda: self.spec is spec and self.spec_feed(spec.tick(self.spec_ms())),
+        )
+
+    async def spec_exec(self, lines):
+        """Run one early step's lines through the same gate as an instant
+        command; True only when every line ran."""
+        b = self.brain(model=NoModel())
+        try:
+            async with asyncio.timeout(10):
+                await b.raw(lines)
+        except (TimeoutError, ValueError, instant.InstantError):
+            return False
+        failed = [m for m in b.timings if m.extra.get("error") or m.extra.get("verdict") == "deny"]
+        return not failed and len(b.timings) >= len(lines)
+
+    async def spec_run(self, spec, q):
+        """Runs the early steps one at a time, in the order they were decided."""
+        while True:
+            a = await q.get()
+            if a is None:
+                return
+            if a.kind == "undo" and id(a.step) in self.spec_failed:
+                continue  # it never happened: nothing to take back
+            ok = await self.spec_exec(a.lines) if a.lines else True
+            if a.kind == "run":
+                spec.ran(a.step, ok, self.spec_ms())
+                if not ok:
+                    self.spec_failed.add(id(a.step))
+            elif a.kind == "undo" and not ok:
+                a.step.undo_failed = True  # e.g. Background never switches apps: the opened app stays
+            self.spec_last_ran = time.monotonic()
+            if self.telemetry:
+                self.telemetry.event("reflex_step", kind=a.kind, n=a.step.n, ok=ok, tier=a.step.clause.tier)
+            if self.spec is spec:
+                self.spec_feed(spec.tick(self.spec_ms()))
+
+    def spec_drop(self):
+        if self.spec_tick is not None:
+            self.spec_tick.cancel()
+        self.spec = self.spec_q = self.spec_worker = self.spec_tick = None
+
+    async def settle(self, text):
+        """The end of the turn. Takes back what the final words no longer ask
+        for, finishes typing that grew, reports what ran early, then gives
+        the rest (and anything tier 2) to the normal path with a note of what
+        is already done."""
+        spec, q, worker = self.spec, self.spec_q, self.spec_worker
+        try:
+            if self.spec_tick is not None:
+                self.spec_tick.cancel()
+                self.spec_tick = None
+            end = self.spec_ms()
+            for a in spec.finish(text, end):
+                q.put_nowait(a)
+            q.put_nowait(None)
+            try:
+                async with asyncio.timeout(15):
+                    await worker
+            except TimeoutError:
+                worker.cancel()
+            r = spec.report(end_ms=end)
+            line = reflex.report_line(r)
+            log(line)
+            await self.emit("reflex.report", line=line, **r)
+            if self.telemetry:
+                self.telemetry.event("reflex_report", **{k: v for k, v in r.items() if k != "steps"})
+            rest, done = spec.remainder()
+        finally:
+            self.spec_drop()
+            if self.job is asyncio.current_task():
+                self.job = None  # the normal path below takes the turn
+        try:
+            if not r["kept"]:
+                await self.start(text, user=True)  # nothing ran early: as if typed
+            elif rest.strip():
+                await self.start(
+                    rest, user=True, hints=["Already done on this computer while the user spoke: " + "; ".join(done)]
+                )
+            else:
+                t = self.tasks.add(text, activate=True)
+                self.user_tasks.add(t.id)
+                self.tasks.note("while speaking: " + "; ".join(done), t.id)
+                self.tasks.done(t.id)
+                await self.publish_tasks(t.id)
+                await self.label("Listening")
+        except MissingKey as exc:
+            await self.emit("error", code="missing_key", message=str(exc))
+        except DryRunOnly as exc:
+            await self.emit("error", code="dry_run_only", message=str(exc))
+        except ValueError as exc:
+            await self.emit("error", code="task", message=str(exc)[:300])
+        except Exception as exc:
+            await self.emit("error", code="task", message=f"Task failed: {redact(f'{type(exc).__name__}: {exc}')}"[:300])
+
     # ------------------------------------------------------------- live mode
     async def live_start(self, provider=None, speak=False):
         from ..live import LiveAgent, ProviderGrounder, Resolver, make_backend
@@ -1186,10 +1365,11 @@ class Session:
         if self.live is not None:
             self.live.cancel_tools()
         self.fresh_after = self.clock.now()
-        for job in (self.transcription, self.job):
+        for job in (self.transcription, self.job, self.spec_worker):
             if job and not job.done() and job != asyncio.current_task():
                 job.cancel()
                 cancelled.append(job)
+        self.spec_drop()
         # Cancel both before waiting so the planner cannot send another
         # command while the speech recognizer closes.
         await asyncio.gather(*cancelled, return_exceptions=True)

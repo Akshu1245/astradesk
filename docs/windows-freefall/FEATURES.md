@@ -20,6 +20,7 @@ Laptop = run on Akshay's laptop and reported (reports read as claims, numbers ch
 | Speech models fetched on first run (get-models.ps1) | 13 | Untested: script never run |
 | Idle-skip count printed | 14 | Cloud only |
 | Relay feature compiling on Windows | 5 | Untested: the cloud can't build ring for Windows |
+| Acting while you speak: open, switch, scroll early; typing only into a focused field; send, delete, pay, post never early | 19 | Cloud only (real brain test: Notepad opened about 80 ms before the end of speech). Needs the laptop and a real mic |
 | AstraDesk bar as the only UI (Tauri 2) | 15 plan | Not built |
 | Local memory layer | plan | Not built |
 | Gemini Live reflex brain | plan | Not built; waits on his free-tier decision |

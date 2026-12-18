@@ -307,3 +307,35 @@ fn local_speech_sends_only_text_to_the_real_brain() {
     assert!(out.iter().any(|l| l == "heard on this machine: open the demo page"), "{out:?}");
     assert!(out.iter().any(|l| l.starts_with("local speech: final text ")), "{out:?}");
 }
+
+#[test]
+fn acting_while_speaking_opens_the_app_before_the_sentence_ends() {
+    let Some(b) = brain() else { return };
+    let a = freefall_client_core::runner::parse_args(&[
+        "--fake".to_string(),
+        "--listen".to_string(),
+        "--stt-local".to_string(),
+        "x".to_string(),
+        "--act-while-speaking".to_string(),
+        "--mode".to_string(),
+        "background".to_string(),
+        "--brain".to_string(),
+        b.url.clone(),
+        "--seconds".to_string(),
+        "20".to_string(),
+    ])
+    .unwrap();
+    let mut hooks = freefall_client_core::runner::RunHooks::fake();
+    // One word per 400 ms: "open notepad" holds still long enough to act on.
+    hooks.listen.as_mut().unwrap().transcriber =
+        Some(Box::new(fakes::FakeTranscriber::new("open notepad and wait", 20)));
+    let (backends, h) = fakes::backends(None);
+    let mut out = Vec::new();
+    freefall_client_core::runner::run_with_output("freefall-test/0.1", &a, backends, hooks, |l| out.push(l)).unwrap();
+    assert!(!h.opened.borrow().is_empty(), "notepad opened while speaking: {out:?}");
+    assert!(
+        out.iter().any(|l| l.starts_with("act while speaking: ")),
+        "the report comes back: {out:?}"
+    );
+}
+

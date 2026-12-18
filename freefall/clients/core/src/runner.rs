@@ -68,6 +68,9 @@ pub struct Args {
     pub voice_kokoro: Option<String>,
     /// Patch 15: `--control-stdin`, steered by the bar (see [`crate::control`]).
     pub control_stdin: bool,
+    /// Patch 19, `--act-while-speaking`: send the words while you still talk,
+    /// so the brain opens, switches and scrolls early (never sends or deletes).
+    pub act_while_speaking: bool,
 }
 
 /// The speech detector for `--listen`: Silero from `--silero`, or from
@@ -138,6 +141,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
         stt_local: None,
         voice_kokoro: None,
         control_stdin: false,
+        act_while_speaking: false,
     };
     let (args, brain_args) = match args.iter().position(|x| x == "--") {
         Some(i) => (&args[..i], args[i + 1..].to_vec()),
@@ -201,6 +205,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
             }
             "--no-ack" => a.no_ack = true,
             "--control-stdin" => a.control_stdin = true,
+            "--act-while-speaking" => a.act_while_speaking = true,
             "--help" | "-h" => return Err(USAGE.into()),
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
         }
@@ -225,6 +230,9 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     }
     if a.stt_local.is_some() && !a.listen {
         return Err("--stt-local is for --listen".into());
+    }
+    if a.act_while_speaking && (!a.listen || a.stt_local.is_none()) {
+        return Err("--act-while-speaking needs --listen and --stt-local (words heard on this machine)".into());
     }
     if a.voice_kokoro.is_some() && a.quiet {
         return Err("--quiet speaks nothing; leave out --voice-kokoro".into());
@@ -254,7 +262,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     Ok(a)
 }
 
-pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen | --reflex [PROVIDER] [--idle N]] [--mode dry-run|background|guide|drive] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--stt-local DIR|default] [--voice-kokoro DIR|default] [--end-ms N] [--no-ack] [--control-stdin] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
+pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen | --reflex [PROVIDER] [--idle N]] [--mode dry-run|background|guide|drive] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--stt-local DIR|default] [--voice-kokoro DIR|default] [--end-ms N] [--no-ack] [--control-stdin] [--act-while-speaking] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
 
 /// Reflex mode closes after this long with nothing said and nothing done.
 pub const REFLEX_IDLE_S: u64 = 60;
@@ -409,6 +417,7 @@ pub fn run_with_output(
     let mut cfg = ClientConfig::new(client_name);
     cfg.mode = a.mode;
     cfg.speak = !a.quiet;
+    cfg.report_focus = a.act_while_speaking;
     if let Some(name) = &a.private {
         // Select once. Capture still checks the bound instance on every frame.
         let display = if cfg.platform.as_deref() == Some("windows") {
@@ -462,13 +471,47 @@ pub fn run_with_output(
             ));
             let start = Instant::now();
             let end_ms = a.end_ms.unwrap_or_else(|| audio::default_end_ms(l));
-            let heard = audio::record_utterance_tuned(
-                l,
-                budget,
-                || start.elapsed(),
-                &mut |words| output(format!("hearing: {words}")),
-                end_ms,
-            )?;
+            let heard = if a.act_while_speaking {
+                // Patch 19: the words go to the brain as they come, and what
+                // it sends back runs now, between mic reads.
+                let mut fault: Option<String> = None;
+                let mut sent_any = false;
+                let heard = audio::record_utterance_live(
+                    l,
+                    budget,
+                    || start.elapsed(),
+                    &mut |words| {
+                        if fault.is_some() {
+                            return;
+                        }
+                        let step = match words {
+                            Some(w) => {
+                                output(format!("hearing: {w}"));
+                                let first = if sent_any { Ok(()) } else { c.capture_once().map(|_| ()) };
+                                sent_any = true;
+                                first.and_then(|_| c.send_partial(w))
+                            }
+                            None => c.pump_now(),
+                        };
+                        if let Err(e) = step {
+                            fault = Some(e);
+                        }
+                    },
+                    end_ms,
+                )?;
+                if let Some(e) = fault {
+                    return Err(format!("acting while speaking: {e}"));
+                }
+                heard
+            } else {
+                audio::record_utterance_tuned(
+                    l,
+                    budget,
+                    || start.elapsed(),
+                    &mut |words| output(format!("hearing: {words}")),
+                    end_ms,
+                )?
+            };
             let ack = (!a.no_ack && !a.quiet).then_some(ACK_AFTER);
             match heard {
                 None => Err("no speech heard".into()),
@@ -503,6 +546,9 @@ pub fn run_with_output(
                                         "ack: \"{ACK_TEXT}\" spoken {} ms after the end of speech",
                                         (lead + at).as_millis()
                                     ));
+                                }
+                                for r in &c.early {
+                                    output(format!("act while speaking: {}", r.line));
                                 }
                                 acked.map(|_| ())
                             }
@@ -947,6 +993,16 @@ mod tests {
         assert!(local_transcriber(&a).err().unwrap().contains("local-voice"));
         #[cfg(feature = "local-voice")]
         assert!(local_transcriber(&a).err().unwrap().contains("no model folder"));
+    }
+
+    #[test]
+    fn acting_while_speaking_needs_words_heard_on_this_machine() {
+        let a = parse_args(&s(&["--listen", "--stt-local", "C:\\m", "--act-while-speaking"])).unwrap();
+        assert!(a.act_while_speaking);
+        assert!(!parse_args(&s(&["--listen"])).unwrap().act_while_speaking, "off by default");
+        assert!(parse_args(&s(&["--listen", "--act-while-speaking"])).is_err(), "needs --stt-local");
+        assert!(parse_args(&s(&["--text", "hi", "--act-while-speaking"])).is_err(), "needs --listen");
+        assert!(USAGE.contains("--act-while-speaking"));
     }
 
     #[test]

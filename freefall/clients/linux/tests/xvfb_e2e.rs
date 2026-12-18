@@ -237,6 +237,7 @@ fn xvfb_end_to_end() {
             stt_local: None,
             voice_kokoro: None,
             control_stdin: false,
+            act_while_speaking: false,
         };
         assert!(real.monitor.is_some(), "the XInput2 monitor started");
         let monitor = freefall_linux::require_monitor(Mode::DryRun, real.monitor).unwrap();
