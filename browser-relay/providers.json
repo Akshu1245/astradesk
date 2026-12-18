@@ -1,0 +1,214 @@
+{
+ "claude": {
+  "url": "https://claude.ai/new",
+  "box": [
+   "Message Claude",
+   "Reply to Claude",
+   "Message"
+  ],
+  "browser": "brave"
+ },
+ "claude-duet": {
+  "url": "https://claude.ai/new",
+  "box": [
+   "Message Claude",
+   "Message"
+  ],
+  "browser": "brave"
+ },
+ "chatgpt": {
+  "url": "https://chatgpt.com/",
+  "box": [
+   "Message ChatGPT",
+   "Ask anything",
+   "Message"
+  ],
+  "browser": "brave"
+ },
+ "gemini": {
+  "url": "https://gemini.google.com/app",
+  "box": [
+   "Enter a prompt for Gemini",
+   "Ask Gemini",
+   "Message"
+  ],
+  "browser": "brave"
+ },
+ "kimi": {
+  "url": "https://www.kimi.com/",
+  "box": [
+   "Ask Kimi",
+   "Message",
+   "Send a message"
+  ],
+  "browser": "brave"
+ },
+ "deepseek": {
+  "url": "https://chat.deepseek.com/",
+  "box": [
+   "Message DeepSeek",
+   "Send a message",
+   "Message"
+  ],
+  "browser": "brave"
+ },
+ "muse": {
+  "url": "https://muse.ai/",
+  "box": [
+   "Message",
+   "Ask"
+  ],
+  "browser": "brave"
+ },
+ "manus": {
+  "url": "https://manus.im/app",
+  "box": [
+   "Ask Manus",
+   "Message",
+   "What can I do"
+  ],
+  "browser": "brave"
+ },
+ "minimax": {
+  "url": "https://agent.minimax.io/",
+  "box": [
+   "Message",
+   "Ask",
+   "Send a message"
+  ],
+  "browser": "brave"
+ },
+ "grok": {
+  "url": "https://grok.com/",
+  "box": [
+   "Ask Grok",
+   "Ask anything",
+   "Message"
+  ],
+  "browser": "brave"
+ },
+ "perplexity": {
+  "url": "https://www.perplexity.ai/",
+  "box": [
+   "Ask anything",
+   "Ask Perplexity",
+   "Message"
+  ],
+  "browser": "brave"
+ },
+ "copilot": {
+  "url": "https://copilot.microsoft.com/",
+  "box": [
+   "Message Copilot",
+   "Ask me anything",
+   "Message"
+  ],
+  "browser": "brave"
+ },
+ "meta-ai": {
+  "url": "https://www.meta.ai/",
+  "box": [
+   "Ask Meta AI",
+   "Message Meta AI",
+   "Message"
+  ],
+  "browser": "brave"
+ },
+ "mistral": {
+  "url": "https://chat.mistral.ai/chat",
+  "box": [
+   "Ask Le Chat",
+   "Message",
+   "Ask anything"
+  ],
+  "browser": "brave"
+ },
+ "qwen": {
+  "url": "https://chat.qwen.ai/",
+  "box": [
+   "Ask Qwen",
+   "Message",
+   "Send a message"
+  ],
+  "browser": "brave"
+ },
+ "glm": {
+  "url": "https://chat.z.ai/",
+  "box": [
+   "Ask GLM",
+   "Message",
+   "Send a message"
+  ],
+  "browser": "brave"
+ },
+ "tencent-hunyuan": {
+  "url": "https://hunyuan.tencent.com/",
+  "box": [
+   "Message",
+   "Ask"
+  ],
+  "browser": "brave"
+ },
+ "xiaomi-mimo": {
+  "url": "https://aistudio.xiaomimimo.com/",
+  "box": [
+   "Message",
+   "Ask"
+  ],
+  "browser": "brave"
+ },
+ "bytedance-doubao": {
+  "url": "https://www.doubao.com/chat/",
+  "box": [
+   "Message",
+   "Ask"
+  ],
+  "browser": "brave"
+ },
+ "cohere": {
+  "url": "https://coral.cohere.com/",
+  "box": [
+   "Message",
+   "Ask"
+  ],
+  "browser": "brave"
+ },
+ "ai21": {
+  "url": "https://studio.ai21.com/",
+  "box": [
+   "Message",
+   "Ask"
+  ],
+  "browser": "brave"
+ },
+ "sarvam": {
+  "url": "https://www.sarvam.ai/",
+  "box": [
+   "Message",
+   "Ask"
+  ],
+  "browser": "brave"
+ },
+ "krutrim": {
+  "url": "https://chat.olakrutrim.com/",
+  "box": [
+   "Message",
+   "Ask"
+  ],
+  "browser": "brave"
+ },
+ "ollama": {
+  "url": "http://127.0.0.1:11434/",
+  "box": [
+   "Message"
+  ],
+  "browser": "brave"
+ },
+ "lm-studio": {
+  "url": "http://127.0.0.1:1234/",
+  "box": [
+   "Message"
+  ],
+  "browser": "brave"
+ }
+}
