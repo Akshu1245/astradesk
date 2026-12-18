@@ -247,7 +247,32 @@ pub fn record_utterance_with(
     now: impl Fn() -> Duration,
     partial: &mut dyn FnMut(&str),
 ) -> Result<Option<Vec<i16>>, String> {
-    let mut vad = EnergyVad::default();
+    record_utterance_tuned(l, budget, now, partial, EnergyVad::default().hangover_ms)
+}
+
+/// How long a pause ends the request (patch 11): the energy gate keeps its
+/// 500 ms, because a fan or a breath can sound like speech to it; a speech
+/// detector (Silero) tells speech from noise, so a shorter pause is enough.
+pub const END_MS_ENERGY: u64 = 500;
+pub const END_MS_DETECTOR: u64 = 300;
+
+/// The pause that ends a request for this listener when `--end-ms` is not set.
+pub fn default_end_ms(l: &Listener) -> u64 {
+    if l.detector.is_some() { END_MS_DETECTOR } else { END_MS_ENERGY }
+}
+
+/// [`record_utterance_with`] with the pause that ends the request, in ms.
+pub fn record_utterance_tuned(
+    l: &mut Listener,
+    budget: Duration,
+    now: impl Fn() -> Duration,
+    partial: &mut dyn FnMut(&str),
+    end_ms: u64,
+) -> Result<Option<Vec<i16>>, String> {
+    let mut vad = EnergyVad {
+        hangover_ms: end_ms,
+        ..EnergyVad::default()
+    };
     let mut pending: Vec<i16> = Vec::new();
     loop {
         if (l.done)() {
@@ -300,6 +325,23 @@ pub fn frames(pcm: &[i16]) -> Vec<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_shorter_end_wait_ends_the_request_sooner() {
+        let len = |end_ms| {
+            let mut l = crate::fakes::listener();
+            record_utterance_tuned(&mut l, Duration::from_secs(30), || Duration::ZERO, &mut |_| {}, end_ms)
+                .unwrap()
+                .unwrap()
+                .len()
+        };
+        let (short, long) = (len(200), len(800));
+        let ms = |n: usize| n * 1000 / RATE as usize;
+        // The same 1 s of speech; only the pause that ends it differs.
+        let diff = ms(long - short) as i64;
+        assert!((diff - 600).abs() <= 60, "short {} ms, long {} ms", ms(short), ms(long));
+        assert_eq!(default_end_ms(&crate::fakes::listener()), END_MS_ENERGY);
+    }
+
     use super::*;
 
     fn tone(ms: usize, amp: f64) -> Vec<i16> {

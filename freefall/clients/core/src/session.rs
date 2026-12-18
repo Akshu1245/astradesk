@@ -220,6 +220,17 @@ impl<T: Transport> Client<T> {
         Err("no session.created from the brain".into())
     }
 
+    /// Speak a short line from this machine at once (patch 11's ack), unless
+    /// the user asked for quiet or stopped the run. Never sent to the brain.
+    pub fn speak_now(&mut self, text: &str) {
+        if self.cfg.speak
+            && !self.stopped
+            && let Err(e) = self.b.desktop.speak(text)
+        {
+            self.log.push(format!("speak failed: {e}"));
+        }
+    }
+
     pub fn send_text(&mut self, text: &str) -> Result<(), String> {
         self.send(ev::INPUT_TEXT_APPEND, &json!({ "text": text }))
     }

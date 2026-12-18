@@ -232,6 +232,8 @@ fn xvfb_end_to_end() {
             forget_consent: false,
             reflex: None,
             idle: 60,
+            end_ms: None,
+            no_ack: false,
             stt_local: None,
             voice_kokoro: None,
         };

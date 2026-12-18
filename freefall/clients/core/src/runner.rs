@@ -58,6 +58,10 @@ pub struct Args {
     pub reflex: Option<String>,
     /// Seconds with nothing said and nothing done before reflex mode closes.
     pub idle: u64,
+    /// `--end-ms N`: the pause in ms that ends a spoken request (patch 11).
+    pub end_ms: Option<u64>,
+    /// `--no-ack`: no spoken "On it." while the brain plans.
+    pub no_ack: bool,
     /// Patch 9: a streaming speech model folder; `--listen` then sends text.
     pub stt_local: Option<String>,
     /// Patch 9: a Kokoro folder; replies are spoken with it on this machine.
@@ -121,6 +125,8 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
         silero: None,
         start_brain: false,
         juno: false,
+        end_ms: None,
+        no_ack: false,
         brain_args: Vec::new(),
         forget_consent: false,
         reflex: None,
@@ -169,6 +175,14 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
                 a.juno = true;
                 a.start_brain = true;
             }
+            "--end-ms" => {
+                let ms: u64 = value()?.parse().map_err(|_| "--end-ms must be a number of ms")?;
+                if !(100..=2000).contains(&ms) {
+                    return Err("--end-ms must be between 100 and 2000".into());
+                }
+                a.end_ms = Some(ms);
+            }
+            "--no-ack" => a.no_ack = true,
             "--help" | "-h" => return Err(USAGE.into()),
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
         }
@@ -187,6 +201,9 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     }
     if a.silero.is_some() && !a.listen {
         return Err("--silero is for --listen".into());
+    }
+    if (a.end_ms.is_some() || a.no_ack) && !a.listen {
+        return Err("--end-ms and --no-ack are for --listen".into());
     }
     if a.stt_local.is_some() && !a.listen {
         return Err("--stt-local is for --listen".into());
@@ -219,7 +236,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     Ok(a)
 }
 
-pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen | --reflex [PROVIDER] [--idle N]] [--mode dry-run|background|guide|drive] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--stt-local DIR] [--voice-kokoro DIR] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
+pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen | --reflex [PROVIDER] [--idle N]] [--mode dry-run|background|guide|drive] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--stt-local DIR] [--voice-kokoro DIR] [--end-ms N] [--no-ack] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
 
 /// Reflex mode closes after this long with nothing said and nothing done.
 pub const REFLEX_IDLE_S: u64 = 60;
@@ -388,9 +405,15 @@ pub fn run_with_output(
                 "listening ({detector}): say your request, then pause or press Enter"
             ));
             let start = Instant::now();
-            let heard = audio::record_utterance_with(l, budget, || start.elapsed(), &mut |words| {
-                output(format!("hearing: {words}"))
-            })?;
+            let end_ms = a.end_ms.unwrap_or_else(|| audio::default_end_ms(l));
+            let heard = audio::record_utterance_tuned(
+                l,
+                budget,
+                || start.elapsed(),
+                &mut |words| output(format!("hearing: {words}")),
+                end_ms,
+            )?;
+            let ack = (!a.no_ack && !a.quiet).then_some(ACK_AFTER);
             match heard {
                 None => Err("no speech heard".into()),
                 Some(pcm) => {
@@ -417,14 +440,26 @@ pub fn run_with_output(
                                 c.capture_once()?;
                                 c.send_text(&text)?;
                                 let start = Instant::now();
-                                wait_for_task(&mut c, budget, || start.elapsed())
+                                let lead = start.duration_since(end);
+                                let acked = wait_for_task_ack(&mut c, budget, || start.elapsed(), ack);
+                                if let Ok(Some(at)) = acked {
+                                    output(format!(
+                                        "ack: \"{ACK_TEXT}\" spoken {} ms after the end of speech",
+                                        (lead + at).as_millis()
+                                    ));
+                                }
+                                acked.map(|_| ())
                             }
                         }
                         None => {
                             c.capture_once()?; // the screen as it is now, before the plan
                             c.send_audio(&pcm)?;
                             let start = Instant::now();
-                            wait_for_task(&mut c, budget, || start.elapsed())
+                            let acked = wait_for_task_ack(&mut c, budget, || start.elapsed(), ack);
+                            if let Ok(Some(at)) = acked {
+                                output(format!("ack: \"{ACK_TEXT}\" spoken {} ms after the audio was sent", at.as_millis()));
+                            }
+                            acked.map(|_| ())
                         }
                     }
                 }
@@ -569,12 +604,32 @@ pub fn reflex_timing(r: &crate::session::ReflexTrace) -> Vec<String> {
 /// pressed Esc twice (their own stop, reported as a line); an error when the
 /// brain stopped it or `budget` ran out. Polls take the remaining budget, so a
 /// huge `--seconds` never overflows an `Instant`.
+/// Spoken from this machine when the brain has said and done nothing yet
+/// (patch 11), so a voice request is answered at once even while Juno plans.
+pub const ACK_TEXT: &str = "On it.";
+/// How long after a voice request is sent the ack waits for the brain first.
+pub const ACK_AFTER: Duration = Duration::from_millis(250);
+
 fn wait_for_task<T: Transport>(
     c: &mut Client<T>,
     budget: Duration,
-    mut elapsed: impl FnMut() -> Duration,
+    elapsed: impl FnMut() -> Duration,
 ) -> Result<(), String> {
+    wait_for_task_ack(c, budget, elapsed, None).map(|_| ())
+}
+
+/// [`wait_for_task`], and with `ack` set, speak [`ACK_TEXT`] once that long
+/// after the start if the brain has not spoken, sent commands or asked to
+/// confirm by then. Returns when the ack was spoken, if it was.
+fn wait_for_task_ack<T: Transport>(
+    c: &mut Client<T>,
+    budget: Duration,
+    mut elapsed: impl FnMut() -> Duration,
+    ack: Option<Duration>,
+) -> Result<Option<Duration>, String> {
     let mut last_frame = Duration::ZERO;
+    let mut ack_due = ack;
+    let mut acked = None;
     loop {
         let remaining = budget.saturating_sub(elapsed());
         if remaining.is_zero() {
@@ -582,15 +637,22 @@ fn wait_for_task<T: Transport>(
         }
         c.poll_user()?;
         if c.stopped() {
-            return Ok(());
+            return Ok(acked);
         }
-        let event = c.pump(remaining.min(Duration::from_millis(100)))?;
+        let step = if ack_due.is_some() { 50 } else { 100 };
+        let event = c.pump(remaining.min(Duration::from_millis(step)))?;
         if c.stopped() {
-            return Ok(()); // Esc twice while a batch ran
+            return Ok(acked); // Esc twice while a batch ran
+        }
+        if matches!(
+            event,
+            Some(BrainEvent::Say(_) | BrainEvent::Commands(_) | BrainEvent::ConfirmRequest(_))
+        ) {
+            ack_due = None; // the brain answered first: no ack needed
         }
         match event {
             Some(BrainEvent::TaskUpdated(t)) => match t.state.as_str() {
-                "done" => return Ok(()),
+                "done" => return Ok(acked),
                 "stopped" => return Err("task stopped".into()),
                 _ => {}
             },
@@ -601,6 +663,13 @@ fn wait_for_task<T: Transport>(
         }
         // A read can cross both the refresh interval and the task timeout.
         let now = elapsed();
+        if let Some(due) = ack_due
+            && now >= due
+        {
+            c.speak_now(ACK_TEXT);
+            acked = Some(now);
+            ack_due = None;
+        }
         if now >= budget {
             break;
         }
@@ -660,6 +729,87 @@ mod tests {
         check(&["stopped"], 2, Err("task stopped".into()), 1);
         check(&["active"], 1, Err(TASK_TIMEOUT.into()), 1);
         check(&["active", "done"], 2, Ok(()), 2);
+    }
+
+    /// A client on the fake rig whose brain already sent `events` (kind, data).
+    fn rigged(events: &[(&str, serde_json::Value)]) -> (Client<crate::transport::MemTransport>, fakes::FakeHandles) {
+        use crate::protocol::{encode, ev};
+        use crate::transport::mem_pair;
+        use serde_json::json;
+        let (transport, mut brain) = mem_pair();
+        let (backends, h) = fakes::backends(Some(FAKE_TARGET));
+        let mut cfg = ClientConfig::new("test");
+        cfg.scope = CaptureScope::Private {
+            display: 1,
+            binding: FAKE_TARGET,
+            name: "Fixture".into(),
+        };
+        let mut c = Client::new(cfg, transport, backends);
+        let created = json!({"session": "s_1", "brain": "test"});
+        brain
+            .send_text(encode(ev::SESSION_CREATED, Some("s_1"), 0.0, 1, &created))
+            .unwrap();
+        c.start(Duration::from_secs(1)).unwrap();
+        for (i, (kind, data)) in events.iter().enumerate() {
+            brain.send_text(encode(kind, Some("s_1"), 1.0, i as u64 + 2, data)).unwrap();
+        }
+        std::mem::forget(brain); // keep the pipe open for the reads
+        (c, h)
+    }
+
+    #[test]
+    fn a_silent_brain_gets_a_local_ack_once() {
+        use crate::protocol::ev;
+        use serde_json::json;
+        let active = json!({"task_id": 1, "state": "active", "title": "t"});
+        let done = json!({"task_id": 1, "state": "done", "title": "t"});
+        // Clock: each read moves 100 ms; the ack is due at 250 ms.
+        let (mut c, h) = rigged(&[(ev::TASK_UPDATED, active.clone()), (ev::TASK_UPDATED, done.clone())]);
+        let mut t = 0u64;
+        let got = wait_for_task_ack(&mut c, Duration::from_secs(5), || {
+            t += 100;
+            Duration::from_millis(t)
+        }, Some(ACK_AFTER));
+        // The task finished on the second read, before 250 ms: no ack.
+        assert_eq!(got, Ok(None));
+        assert!(h.spoken.borrow().is_empty());
+
+        let (mut c, h) = rigged(&[(ev::TASK_UPDATED, active.clone())]);
+        let mut t = 0u64;
+        let got = wait_for_task_ack(&mut c, Duration::from_millis(900), || {
+            t += 100;
+            Duration::from_millis(t)
+        }, Some(ACK_AFTER));
+        assert_eq!(got, Err(TASK_TIMEOUT.into()));
+        assert_eq!(*h.spoken.borrow(), vec![ACK_TEXT.to_string()], "spoken once, not again");
+    }
+
+    #[test]
+    fn no_ack_when_the_brain_speaks_or_acts_first() {
+        use crate::protocol::ev;
+        use serde_json::json;
+        let active = json!({"task_id": 1, "state": "active", "title": "t"});
+        let say = json!({"text": "Opening Calculator."});
+        let (mut c, h) = rigged(&[(ev::SAY, say), (ev::TASK_UPDATED, active)]);
+        let mut t = 0u64;
+        let _ = wait_for_task_ack(&mut c, Duration::from_millis(900), || {
+            t += 100;
+            Duration::from_millis(t)
+        }, Some(ACK_AFTER));
+        assert_eq!(*h.spoken.borrow(), vec!["Opening Calculator.".to_string()], "no ack on top");
+    }
+
+    #[test]
+    fn end_ms_and_no_ack_belong_to_listen() {
+        let a = parse_args(&s(&["--listen", "--end-ms", "250", "--no-ack"])).unwrap();
+        assert_eq!(a.end_ms, Some(250));
+        assert!(a.no_ack);
+        assert!(parse_args(&s(&["--listen", "--end-ms", "50"])).is_err(), "below 100");
+        assert!(parse_args(&s(&["--listen", "--end-ms", "3000"])).is_err(), "above 2000");
+        assert!(parse_args(&s(&["--listen", "--end-ms", "soon"])).is_err());
+        assert!(parse_args(&s(&["--text", "hi", "--end-ms", "300"])).is_err(), "needs --listen");
+        assert!(parse_args(&s(&["--text", "hi", "--no-ack"])).is_err(), "needs --listen");
+        assert_eq!(parse_args(&s(&["--listen"])).unwrap().end_ms, None);
     }
 
     #[test]
