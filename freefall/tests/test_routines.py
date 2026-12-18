@@ -129,6 +129,11 @@ def test_save_then_replay_uses_the_current_elements_and_zero_planner_requests(tm
             assert [e["type"] for e in events] == ["task_start", "run_done"]
             assert events[-1]["turns"] == 0 and events[-1]["commands"] == 2
             assert len(planner.calls) == 1
+            # Patch 17: the note the client prints shows the replay used no brain tokens.
+            assert any(
+                "2 of 2 steps replayed with no model call, 0 sent to the planner, about 0 prompt tokens used" in n
+                for n in replay["notes"]
+            ), replay["notes"]
 
     asyncio.run(run())
 

@@ -68,6 +68,10 @@ pub struct Args {
     pub voice_kokoro: Option<String>,
     /// Patch 15: `--control-stdin`, steered by the bar (see [`crate::control`]).
     pub control_stdin: bool,
+    /// `--routines FILE|default`: saved routines on this laptop (patch 17).
+    pub routines: Option<String>,
+    /// `--teach NAME`: save the finished task as a routine under NAME.
+    pub teach: Option<String>,
 }
 
 /// The speech detector for `--listen`: Silero from `--silero`, or from
@@ -138,6 +142,8 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
         stt_local: None,
         voice_kokoro: None,
         control_stdin: false,
+        routines: None,
+        teach: None,
     };
     let (args, brain_args) = match args.iter().position(|x| x == "--") {
         Some(i) => (&args[..i], args[i + 1..].to_vec()),
@@ -200,6 +206,21 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
                 a.end_ms = Some(ms);
             }
             "--no-ack" => a.no_ack = true,
+            "--routines" => {
+                let v = value()?;
+                a.routines = Some(if v == "default" {
+                    crate::routines::default_file()?.display().to_string()
+                } else {
+                    v
+                });
+            }
+            "--teach" => {
+                let v = value()?;
+                if !crate::routines::valid_name(&v) {
+                    return Err("--teach needs a name of 1 to 80 printable characters".into());
+                }
+                a.teach = Some(v);
+            }
             "--control-stdin" => a.control_stdin = true,
             "--help" | "-h" => return Err(USAGE.into()),
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
@@ -225,6 +246,12 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     }
     if a.stt_local.is_some() && !a.listen {
         return Err("--stt-local is for --listen".into());
+    }
+    if (a.routines.is_some() || a.teach.is_some()) && a.private.is_none() {
+        return Err("--routines and --teach need --private APP (routines name the app's elements)".into());
+    }
+    if a.teach.is_some() && (a.routines.is_none() || (a.text.is_none() && !a.listen)) {
+        return Err("--teach needs --routines and a task (--text or --listen)".into());
     }
     if a.voice_kokoro.is_some() && a.quiet {
         return Err("--quiet speaks nothing; leave out --voice-kokoro".into());
@@ -254,7 +281,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     Ok(a)
 }
 
-pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen | --reflex [PROVIDER] [--idle N]] [--mode dry-run|background|guide|drive] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--stt-local DIR|default] [--voice-kokoro DIR|default] [--end-ms N] [--no-ack] [--control-stdin] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
+pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen | --reflex [PROVIDER] [--idle N]] [--mode dry-run|background|guide|drive] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--stt-local DIR|default] [--voice-kokoro DIR|default] [--end-ms N] [--no-ack] [--control-stdin] [--routines FILE|default [--teach NAME]] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
 
 /// Reflex mode closes after this long with nothing said and nothing done.
 pub const REFLEX_IDLE_S: u64 = 60;
@@ -409,6 +436,7 @@ pub fn run_with_output(
     let mut cfg = ClientConfig::new(client_name);
     cfg.mode = a.mode;
     cfg.speak = !a.quiet;
+    cfg.routines = a.routines.is_some();
     if let Some(name) = &a.private {
         // Select once. Capture still checks the bound instance on every frame.
         let display = if cfg.platform.as_deref() == Some("windows") {
@@ -432,6 +460,13 @@ pub fn run_with_output(
     c.set_user_monitor(hooks.user_events);
     let created = c.start(Duration::from_secs(5))?;
     output(format!("session {} with {}", created.session, created.brain));
+    if let Some(file) = &a.routines {
+        let rows = crate::routines::load(std::path::Path::new(file))?;
+        if !rows.is_empty() {
+            c.set_routines(&rows)?;
+        }
+        output(format!("routines: {} saved on this laptop", rows.len()));
+    }
     c.capture_once()?;
     let budget = Duration::from_secs(a.seconds);
     let outcome = match (&a.text, a.listen) {
@@ -526,6 +561,11 @@ pub fn run_with_output(
         }
         (None, false) => Ok(()), // a connection check
     };
+    if outcome.is_ok() {
+        for line in routine_lines(a, c.last_done.as_ref()) {
+            output(line);
+        }
+    }
     // Exit: let go of anything the agent still holds (the Drop does it too,
     // for error paths; this one reports what was released).
     let released = c.release_input();
@@ -750,6 +790,92 @@ fn wait_for_task_ack<T: Transport>(
         }
     }
     Err(TASK_TIMEOUT.into())
+}
+
+/// Patch 17: the replay summary the brain noted, and the save for `--teach`.
+fn routine_lines(a: &Args, done: Option<&crate::protocol::TaskUpdated>) -> Vec<String> {
+    let mut lines = Vec::new();
+    let Some(done) = done else {
+        if a.teach.is_some() {
+            lines.push("routine not saved: the task did not finish".into());
+        }
+        return lines;
+    };
+    if let Some(line) = crate::routines::replay_line(&done.notes) {
+        lines.push(line.to_string());
+    }
+    if let (Some(name), Some(file)) = (&a.teach, &a.routines) {
+        lines.push(match &done.routine {
+            None => "routine not saved: the brain offered none (a step had no named element, \
+                     or the task was a replay)"
+                .into(),
+            Some(plan) => match crate::routines::save(std::path::Path::new(file), name, plan) {
+                Ok(n) => format!(
+                    "routine saved: {name:?}, {} element steps; `--text \"run {name}\"` replays it \
+                     with no brain call ({n} saved)",
+                    crate::routines::steps(plan)
+                ),
+                Err(e) => format!("routine not saved: {e}"),
+            },
+        });
+    }
+    lines
+}
+
+#[cfg(test)]
+mod routine_line_tests {
+    use super::*;
+    use crate::protocol::TaskUpdated;
+    use serde_json::json;
+
+    fn args(file: &std::path::Path) -> Args {
+        let mut a = parse_args(&["--fake".into(), "--text".into(), "x".into(), "--private".into(), "Notepad".into()])
+            .unwrap();
+        a.routines = Some(file.display().to_string());
+        a.teach = Some("new note".into());
+        a
+    }
+
+    #[test]
+    fn teach_saves_the_brains_routine() {
+        let dir = std::env::temp_dir().join(format!("ff-teach-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let file = dir.join("routines.json");
+        let done = TaskUpdated {
+            task_id: json!(1),
+            state: "done".into(),
+            title: "x".into(),
+            routine: Some(json!({"request": "x", "target": "Notepad", "steps": [{"action": "press"}]})),
+            notes: vec![],
+        };
+        let lines = routine_lines(&args(&file), Some(&done));
+        assert!(lines[0].starts_with("routine saved: \"new note\", 1 element steps"), "{lines:?}");
+        assert_eq!(crate::routines::load(&file).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_replay_reports_its_line_and_saves_nothing() {
+        let file = std::env::temp_dir().join(format!("ff-teach-none-{}.json", std::process::id()));
+        let done = TaskUpdated {
+            task_id: json!(1),
+            state: "done".into(),
+            title: "run new note".into(),
+            routine: None,
+            notes: vec!["routine: 2 of 2 steps replayed with no model call, 0 sent to the planner".into()],
+        };
+        let lines = routine_lines(&args(&file), Some(&done));
+        assert!(lines[0].contains("2 of 2 steps replayed"));
+        assert!(lines[1].starts_with("routine not saved"));
+        assert!(!file.exists());
+    }
+
+    #[test]
+    fn flags_need_a_private_app() {
+        let v = |s: &[&str]| parse_args(&s.iter().map(|x| x.to_string()).collect::<Vec<_>>());
+        assert!(v(&["--fake", "--routines", "r.json", "--text", "x"]).is_err());
+        assert!(v(&["--fake", "--teach", "n", "--private", "A", "--text", "x"]).is_err());
+        assert!(v(&["--fake", "--routines", "r.json", "--teach", "n", "--private", "A", "--text", "x"]).is_ok());
+    }
 }
 
 #[cfg(test)]

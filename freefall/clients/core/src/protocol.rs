@@ -91,6 +91,8 @@ pub const BRAIN_TO_CLIENT: [&str; 15] = [
 
 /// Capabilities this skeleton implements. `live` and `voice.out` come later.
 pub const CAPABILITIES: [&str; 2] = ["ax.query", "ax.elements"];
+/// Patch 17: the client keeps saved routines and may send `routines.set`.
+pub const ROUTINES_CAPABILITY: &str = "routines";
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[serde(rename_all = "kebab-case")]
@@ -425,6 +427,12 @@ pub struct TaskUpdated {
     pub task_id: Value,
     pub state: String,
     pub title: String,
+    /// Patch 17: on a finished task, the brain's element-step record that
+    /// `--teach NAME` saves on this laptop.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub routine: Option<Value>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
 }
 
 /// A decoded brain event. Events this skeleton does not act on stay `Other`.

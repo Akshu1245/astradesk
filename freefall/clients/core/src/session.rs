@@ -33,6 +33,8 @@ pub struct ClientConfig {
     pub platform: Option<String>,
     /// Speak the brain's `say` replies aloud (`--quiet` turns it off).
     pub speak: bool,
+    /// Patch 17: offer saved routines (needs a Private target).
+    pub routines: bool,
 }
 
 impl ClientConfig {
@@ -45,6 +47,7 @@ impl ClientConfig {
             confirm: ConfirmPolicy::Deny,
             platform: platform_of(client_name).map(str::to_string),
             speak: true,
+            routines: false,
         }
     }
 }
@@ -94,6 +97,8 @@ pub struct Client<T: Transport> {
     started: Instant,
     ids: u64,
     pub session: Option<String>,
+    /// The last task the brain reported done (patch 17 reads its routine).
+    pub last_done: Option<crate::protocol::TaskUpdated>,
     seq: u32,
     frames: VecDeque<(u32, Mapping)>,
     guard: FrameGuard,
@@ -137,6 +142,7 @@ impl<T: Transport> Client<T> {
             started: Instant::now(),
             ids: 0,
             session: None,
+            last_done: None,
             seq: 0,
             frames: VecDeque::new(),
             guard,
@@ -192,6 +198,9 @@ impl<T: Transport> Client<T> {
         let mut capabilities = vec![CAPABILITIES[0].to_string()];
         if target_app.is_some() {
             capabilities.push(CAPABILITIES[1].to_string()); // element tables need a bound target
+            if self.cfg.routines {
+                capabilities.push(crate::protocol::ROUTINES_CAPABILITY.to_string());
+            }
         }
         // The brain uses the first display until the frame metadata arrives.
         let mut displays = self.b.capture.displays();
@@ -235,6 +244,11 @@ impl<T: Transport> Client<T> {
         {
             self.log.push(format!("speak failed: {e}"));
         }
+    }
+
+    /// Patch 17: hand the brain this laptop's saved routines for `run NAME`.
+    pub fn set_routines(&mut self, rows: &[serde_json::Value]) -> Result<(), String> {
+        self.send(ev::ROUTINES_SET, &serde_json::json!({ "routines": rows }))
     }
 
     pub fn send_text(&mut self, text: &str) -> Result<(), String> {
@@ -582,7 +596,12 @@ impl<T: Transport> Client<T> {
             BrainEvent::LiveState(_) | BrainEvent::LiveTranscript(_) | BrainEvent::LiveActivity(_) => {
                 self.on_live(event)
             }
-            BrainEvent::TaskUpdated(_) | BrainEvent::Other(_) => {}
+            BrainEvent::TaskUpdated(t) => {
+                if t.state == "done" {
+                    self.last_done = Some(t.clone());
+                }
+            }
+            BrainEvent::Other(_) => {}
         }
         Ok(())
     }

@@ -26,6 +26,7 @@ pub mod plan;
 pub mod privacy;
 pub mod protocol;
 pub mod relay;
+pub mod routines;
 pub mod runner;
 pub mod safety;
 pub mod session;
