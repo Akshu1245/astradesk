@@ -240,6 +240,22 @@ def _guide_prompt(platform: str, draw: bool = True) -> str:
     return prompt.replace("things on their Mac", f"things on their {PLATFORM_NAMES[platform]} computer")
 
 
+NEXT_FEW_LINE = (
+    "- Emit only the next few commands you are confident about (at most 6), then stop. "
+    "You will get a fresh screenshot showing the result.\n"
+)
+WHOLE_PLAN_LINE = (
+    "- Write every command needed to finish the task in this one reply, in order, and end with done. "
+    "Stop early, without done, only where the result of a step decides what comes next; "
+    "you then get the new screen. Each reply costs the user a round trip, so plan to the end.\n"
+)
+# Shown in the context when a turn sends the element list and no screenshot.
+TEXT_ONLY_NOTE = (
+    "No screenshot this turn: the element list below is the screen. Act on elements by their id. "
+    "If the list is not enough to act, write no commands and you will get a screenshot."
+)
+
+
 def system_prompt(
     space: str = "pixels",
     *,
@@ -251,8 +267,12 @@ def system_prompt(
     app_client: bool = False,
     draw: bool = True,
     draw_visible: bool = False,
+    whole_plan: bool = False,
 ) -> str:
     """The planner prompt in the coordinate space the model writes.
+
+    whole_plan: ask for every step to the end in one reply (patch 10), so a
+    request costs one planner call unless a step fails.
 
     app_client: the Freefall app executes the lines (it has `open "Name"`):
     on macOS the prompt lists it and stops suggesting Spotlight.
@@ -283,6 +303,8 @@ def system_prompt(
         if guide:
             prompt = prompt.replace("radius R around X Y", "radius R (on the grid) around X Y")
     seen = DRAW_VISIBLE_NOTE if draw and draw_visible else ""
+    if whole_plan and not guide:
+        prompt = prompt.replace(NEXT_FEW_LINE, WHOLE_PLAN_LINE, 1)
     if guide:
         el = (GUIDE_ELEMENT_PROMPT + (DRAW_ELEMENT_PROMPT if draw else "")) if elements else ""
         return prompt + el + seen + _language_hint(language)

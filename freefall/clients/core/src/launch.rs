@@ -92,6 +92,10 @@ pub fn brain_command(
         if !extra.iter().any(|e| e == "--decider") {
             args.extend(["--decider".into(), "local".into()]);
         }
+        // Patch 10: each planner call is a round trip to Juno, so plan to
+        // the end in one call and send element text, not a screenshot,
+        // whenever the element list covers the window.
+        args.extend(["--whole-plan".into(), "--text-first".into()]);
         env_set.push(("FREEFALL_OPENAI_COMPATIBLE_BASE_URL".into(), relay_base_url(relay_port)));
         env_remove.push("OPENAI_COMPATIBLE_API_KEY".into());
     }
@@ -299,7 +303,9 @@ mod tests {
                 "--provider",
                 "openai-compatible:juno",
                 "--decider",
-                "local"
+                "local",
+                "--whole-plan",
+                "--text-first"
             ])
         );
         assert_eq!(

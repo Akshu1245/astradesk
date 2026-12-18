@@ -45,6 +45,8 @@ def _config_from_args(args) -> Config:
         "stt_language": getattr(args, "stt_language", None),
         "runs_dir": getattr(args, "runs_dir", None),
         "pointer": getattr(args, "pointer", None),
+        "whole_plan": getattr(args, "whole_plan", None) or None,
+        "text_first": getattr(args, "text_first", None) or None,
     }
     cfg = load_config(getattr(args, "config", None), overrides)
     from .audio.stt import normalize_language
@@ -1299,6 +1301,12 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--stt-language", metavar="CODE", help=STT_LANGUAGE_HELP)
     serve.add_argument("--runs-dir", help="write a JSONL timing log per app session here (local only)")
     serve.add_argument("--pointer", help="pointer lane for `point` lines: dexter or dexter:ws://host:port/ws")
+    serve.add_argument(
+        "--whole-plan", action="store_true", help="one planner call per request: plan to the end, retry only on failure"
+    )
+    serve.add_argument(
+        "--text-first", action="store_true", help="send the element list as text, a screenshot only when it is not enough"
+    )
     serve.set_defaults(func=cmd_serve)
     speech = sub.add_parser("speech-model", help="on-device speech-to-text: download, check or remove the model")
     speech.add_argument("action", choices=["install", "status", "remove"])

@@ -45,7 +45,7 @@ from ..tasks import TaskStore
 from ..telemetry import Telemetry
 from ..types import Frame
 from ..platforms import resolve_platform
-from .prompt import build_context, system_prompt
+from .prompt import TEXT_ONLY_NOTE, build_context, system_prompt
 
 DEICTIC = re.compile(r"\b(this|that|these|those|here|there|it)\b", re.I)
 # How long a run or batch that ends on an error, a cancel or a closed
@@ -117,6 +117,12 @@ class BrainConfig:
     # refused here with feedback, and the rest of that turn is skipped: its
     # typing would land in the target app instead.
     background: bool = False
+    # Patch 10. whole_plan: the planner writes the plan to the end (one call
+    # per request unless a step fails). text_first: a turn whose element
+    # table covers the window sends that table and no screenshot.
+    whole_plan: bool = False
+    text_first: bool = False
+    text_first_min_elements: int = 8
 
 
 # Shortcuts the system handles, not the app in front, per platform. Key names
@@ -171,6 +177,9 @@ class RunResult:
     timings: list[ActionTiming] = field(default_factory=list)
     error: str | None = None
     verified_p: float | None = None  # step_done probability when the model said done
+    model_calls: int = 0  # planner requests this run (each is one round trip to the model)
+    images_sent: int = 0  # screenshots attached across those requests
+    prompt_chars: int = 0  # system prompt + context characters sent (about 4 per token)
 
 
 class Printer:
@@ -294,6 +303,12 @@ class Brain:
         self._inspected = False  # guide: this turn asked to inspect, so another turn follows
         self._showed = False  # guide: this turn had a line that was not refused
         self._refused_turn = False  # background: a global shortcut was refused, skip the rest of the turn
+        # Patch 10: planner calls and what they carried, per run.
+        self.model_calls = 0
+        self.images_sent = 0
+        self.prompt_chars = 0
+        # text_first: False once a turn failed, so the next turns see the screen.
+        self._text_ok = True
         self._opened: str | None = None  # name of the last `open "..."` that ran
         self.said: list[str] = []  # say lines, in order (guide answers, follow-up context)
         # Verbs this turn ran (refused and denied lines included): a turn of
@@ -1048,6 +1063,16 @@ class Brain:
                 f"Zooms from the previous turn use pixel bounds (left, top, right, bottom). {zooms}."
             )
         cursor_px = self._cursor_px(frame)
+        text_only = (
+            self.cfg.text_first
+            and self._text_ok
+            and not self.extra_images
+            and table is not None
+            and not table.truncated
+            and len(table) >= self.cfg.text_first_min_elements
+        )
+        if text_only:
+            self.feedback.append(TEXT_ONLY_NOTE)
         a = self.tasks.get(self.note_task_id) if self.note_task_id is not None else self.tasks.active()
         parts = dict(
             task=self.task,
@@ -1075,7 +1100,7 @@ class Brain:
             **{**parts, "hints": [h for h in self.hints if h not in self.private_hints], "app_notes": None}
         )
         self.feedback = []
-        images = list(frames) + self.extra_images
+        images = [] if text_only else list(frames) + self.extra_images
         self.extra_images = []
         prompt = system_prompt(
             self.space,
@@ -1087,11 +1112,20 @@ class Brain:
             app_client=self.cfg.app_client,
             draw=self.cfg.draw,
             draw_visible=self.cfg.draw_visible,
+            whole_plan=self.cfg.whole_plan,
         )
         messages = [Message("system", prompt), Message("user", context)]
+        self.model_calls += 1
+        self.images_sent += len(images)
+        self.prompt_chars += len(prompt) + len(context)
+        sent = (
+            f"elements only ({len(table)})"
+            if text_only and table is not None
+            else f"{frame.width}x{frame.height}, {len(frame.jpeg) // 1024} KB"
+        )
         self.print(
             f"turn {turn}: frame #{frame.seq} age {1000 * (request_t - obs_t):.0f} ms, "
-            f"{frame.width}x{frame.height}, {len(frame.jpeg) // 1024} KB -> {self.provider.name}"
+            f"{sent} -> {self.provider.name}"
         )
         self._log(
             "turn",
@@ -1101,6 +1135,7 @@ class Brain:
             request_t=request_t,
             context=logged,
             elements=len(table) if table else 0,
+            text_only=text_only,
         )
 
         parser = LineParser(width=frame.width, height=frame.height, space=self.space, elements=table if table else None)
@@ -1132,7 +1167,8 @@ class Brain:
         replan = self.cfg.replan_check if self.cfg.replan_check is not None else not self.cfg.dry_run
         if replan and not self.cfg.guide:
             replan_task = asyncio.create_task(self._replan_watch(request_t))
-        stream = self.provider.stream(messages, images=images, max_tokens=self.cfg.max_tokens)
+        max_tokens = max(self.cfg.max_tokens, 1500) if self.cfg.whole_plan else self.cfg.max_tokens
+        stream = self.provider.stream(messages, images=images, max_tokens=max_tokens)
         line_start: float | None = None
         stopped = False
         text_parts: list[str] = []
@@ -1467,6 +1503,8 @@ class Brain:
 
     async def _run(self, task: str) -> RunResult:
         self.task = task
+        self.model_calls = self.images_sent = self.prompt_chars = 0
+        self._text_ok = True
         start = self.clock.now()
         if self.tasks.active() is None:
             if self.note_task_id is None:
@@ -1544,6 +1582,8 @@ class Brain:
                 result.status, result.error = "error", f"{type(exc).__name__}: {str(exc)[:300]}"
                 break
             result.commands += n
+            if n == 0 or self._refused_turn:
+                self._text_ok = False  # the next turn sends the screenshot
             if self.killswitch.stopped:  # also when a line stopped it after the stream ended
                 result.status, result.summary = "stopped", self.killswitch.reason or "stopped"
                 break
@@ -1569,6 +1609,7 @@ class Brain:
                     # The done turn's own action changed nothing on screen
                     # (public #624): that is not done, whatever the summary says.
                     self.print("done refused: the last action changed nothing on screen")
+                    self._text_ok = False
                     self._log("done_check", ok=False, reason="no visible change after the last action")
                     self.feedback.append(
                         "You wrote done, but your last action changed nothing on screen, so it did not take "
@@ -1597,6 +1638,7 @@ class Brain:
                         break
                     if not self.cfg.dry_run and turn < self.cfg.max_turns:
                         self.print(f"not done yet: step_done p={p:.2f} < {self.cfg.done_threshold}, continuing")
+                        self._text_ok = False
                         self.feedback.append(
                             f"Verifier thinks the task is not done yet (p={p:.2f}). Check the screen and continue."
                         )
@@ -1627,6 +1669,12 @@ class Brain:
         if released:
             self.print(f"released held input: {' '.join(e.describe() for e in released)}")
         result.timings = self.timings
+        result.model_calls, result.images_sent = self.model_calls, self.images_sent
+        result.prompt_chars = self.prompt_chars
+        self.print(
+            f"model calls: {self.model_calls}, screenshots sent: {self.images_sent}, "
+            f"about {self.prompt_chars // 4} prompt tokens"
+        )
         for t in self.timings:
             self._log("timing", **t.to_dict())
         self._log(
@@ -1636,6 +1684,9 @@ class Brain:
             turns=turn,
             commands=result.commands,
             error=result.error,
+            model_calls=result.model_calls,
+            images_sent=result.images_sent,
+            prompt_chars=result.prompt_chars,
         )
         return result
 

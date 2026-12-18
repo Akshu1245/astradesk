@@ -750,6 +750,8 @@ class Session:
                 app_response_timeout_s=cfg.app_response_timeout_s,
                 coordinate_space=cfg.coordinate_space,
                 language=cfg.stt_language,
+                whole_plan=cfg.whole_plan and not guide,
+                text_first=cfg.text_first and not guide,
                 guide=guide,
                 platform=self.platform,
                 app_client=not self.local,

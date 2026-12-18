@@ -194,6 +194,12 @@ class Config:
     frames_per_turn: int = 1
     app_response_timeout_s: float = 1.5
     coordinate_space: str = "auto"  # how the planner writes X Y: auto (per provider) | pixels | norm1000
+    # One planner call per request (patch 10): the planner writes the whole
+    # plan and ends with done; it is called again only when a step fails.
+    whole_plan: bool = False
+    # Send the accessibility element list as text and no screenshot when the
+    # list covers the window; a screenshot follows only after a failure.
+    text_first: bool = False
 
     # safety
     risk_threshold: float = 0.6  # normalized 0..1; at or above needs confirmation
