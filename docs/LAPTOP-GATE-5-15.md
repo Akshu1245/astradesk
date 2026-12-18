@@ -29,7 +29,7 @@ cargo +stable-x86_64-pc-windows-msvc build --locked --release -p freefall-window
 $ff = "C:\ft\release\freefall-windows.exe"; (Get-Item $ff).Length
 ```
 
-PASS: the last-commit line starts with 9b1b7e1; every "test result" line says 0 failed; CLIPPY=0; pytest all pass; get-models ends with both models verified; the build finishes. Report: test counts, exe size in bytes, model download time.
+PASS: the last-commit line reads "docs: laptop gate steps for patches 5 to 15" (or a newer commit); every "test result" line says 0 failed; CLIPPY=0; pytest all pass; get-models ends with both models verified; the build finishes. Report: test counts, exe size in bytes, model download time.
 
 Start the test brain in a second window (leave it running for Part A):
 
