@@ -200,6 +200,9 @@ class Config:
     # Send the accessibility element list as text and no screenshot when the
     # list covers the window; a screenshot follows only after a failure.
     text_first: bool = False
+    # Most characters of element text one planner turn may carry (about 4
+    # per token); 0 = no cap. Elements nobody can act on are cut first.
+    element_budget: int = 0
 
     # safety
     risk_threshold: float = 0.6  # normalized 0..1; at or above needs confirmation

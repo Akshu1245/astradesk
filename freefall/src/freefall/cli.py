@@ -47,6 +47,7 @@ def _config_from_args(args) -> Config:
         "pointer": getattr(args, "pointer", None),
         "whole_plan": getattr(args, "whole_plan", None) or None,
         "text_first": getattr(args, "text_first", None) or None,
+        "element_budget": getattr(args, "element_budget", None),
     }
     cfg = load_config(getattr(args, "config", None), overrides)
     from .audio.stt import normalize_language
@@ -1306,6 +1307,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     serve.add_argument(
         "--text-first", action="store_true", help="send the element list as text, a screenshot only when it is not enough"
+    )
+    serve.add_argument(
+        "--element-budget",
+        type=int,
+        metavar="CHARS",
+        help="most characters of element text per planner turn (about 4 per token); 0 = no cap",
     )
     serve.set_defaults(func=cmd_serve)
     speech = sub.add_parser("speech-model", help="on-device speech-to-text: download, check or remove the model")

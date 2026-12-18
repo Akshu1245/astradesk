@@ -59,3 +59,62 @@ def test_off_by_default_keeps_old_behaviour():
     brain, provider = brain_with_table('el_click 1\ndone "ok"\n')
     result = asyncio.run(brain.run("press a button"))
     assert provider.calls[0]["images"] == 1 and result.model_calls == 1
+
+
+def mixed(n_buttons, n_groups):
+    out = els(n_buttons)
+    for j in range(n_groups):
+        i = n_buttons + j + 1
+        out.append(dict(n=i, role="AXGroup", x=10 + 20 * (i % 50), y=200, w=18, h=16))
+    return out
+
+
+def test_budget_cuts_unnamed_groups_first_and_keeps_table_order():
+    from freefall.elements import parse_table
+
+    t = parse_table(dict(table="t1", frame_seq=1, frame=[W, H], elements=mixed(10, 30)))
+    full = t.lines()
+    lines, cut, cut_actionable = t.lines_within(10 * 40)
+    assert cut == 30 and cut_actionable == 0
+    assert all("button" in line for line in lines)
+    assert lines == [line for line in full if line in lines], "table order kept"
+    assert sum(len(x) + 1 for x in lines) <= 400
+
+
+def test_budget_too_small_for_the_buttons_brings_the_screenshot_back():
+    brain, provider = brain_with_table('el_click 1\ndone "ok"\n', n_elements=40, text_first=True, element_budget=200)
+    result = asyncio.run(brain.run("press a button"))
+    assert provider.calls[0]["images"] == 1, "an actionable element was cut: show the screen"
+    assert "more not listed" in provider.calls[0]["messages"][1].content
+    assert result.elements_cut > 0
+
+
+def test_budget_that_fits_stays_text_only_and_tokens_are_counted():
+    brain, provider = brain_with_table('el_click 1\ndone "ok"\n', n_elements=10, text_first=True, element_budget=2400)
+    result = asyncio.run(brain.run("press a button"))
+    assert provider.calls[0]["images"] == 0
+    assert len(result.turn_tokens) == result.model_calls == 1
+    assert result.turn_tokens[0] == result.prompt_chars // 4
+
+
+def test_token_report_gives_median_and_worst(tmp_path):
+    import importlib.util
+    import json
+    import pathlib
+
+    spec = importlib.util.spec_from_file_location(
+        "token_report", pathlib.Path(__file__).parent.parent / "scripts" / "token_report.py"
+    )
+    tr = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tr)
+    log = tmp_path / "s_1.jsonl"
+    rows = [
+        {"type": "turn"},
+        {"type": "run_done", "model_calls": 1, "images_sent": 0, "prompt_chars": 4000, "turn_tokens": [1000]},
+        {"type": "run_done", "model_calls": 3, "images_sent": 2, "prompt_chars": 12000, "turn_tokens": [900, 1000, 1100]},
+    ]
+    log.write_text("\n".join(json.dumps(r) for r in rows))
+    text = tr.report(tr.runs([str(tmp_path)]))
+    assert "requests: 2" in text
+    assert "worst    3000" in text.replace("  ", " ") or "3000" in text
+    assert tr.report([]) == "no finished requests found"

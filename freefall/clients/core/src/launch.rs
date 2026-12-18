@@ -10,6 +10,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
+/// Element text per Juno call, in characters (about 600 tokens).
+pub const JUNO_ELEMENT_BUDGET: &str = "2400";
+
 /// The env var that names a brain program to run instead of the bundled one
 /// (for example the `freefall` script in a venv). It is run with `serve ...`.
 pub const BRAIN_EXE_ENV: &str = "FREEFALL_BRAIN_EXE";
@@ -94,8 +97,12 @@ pub fn brain_command(
         }
         // Patch 10: each planner call is a round trip to Juno, so plan to
         // the end in one call and send element text, not a screenshot,
-        // whenever the element list covers the window.
+        // whenever the element list covers the window, capped at about 600
+        // tokens of element text per call (unless the brain args set it).
         args.extend(["--whole-plan".into(), "--text-first".into()]);
+        if !extra.iter().any(|e| e == "--element-budget") {
+            args.extend(["--element-budget".into(), JUNO_ELEMENT_BUDGET.into()]);
+        }
         env_set.push(("FREEFALL_OPENAI_COMPATIBLE_BASE_URL".into(), relay_base_url(relay_port)));
         env_remove.push("OPENAI_COMPATIBLE_API_KEY".into());
     }
@@ -305,7 +312,9 @@ mod tests {
                 "--decider",
                 "local",
                 "--whole-plan",
-                "--text-first"
+                "--text-first",
+                "--element-budget",
+                "2400"
             ])
         );
         assert_eq!(

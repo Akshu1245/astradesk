@@ -111,6 +111,40 @@ class ElementTable:
             out.append(f"{line} @{cx},{cy}")
         return out
 
+    def lines_within(self, budget_chars: int, space: str = "pixels") -> tuple[list[str], int, int]:
+        """[`lines`] cut to about `budget_chars` characters (about 4 per token).
+
+        Elements that can be acted on come first, then other named or valued
+        elements; an element with no role worth acting on, no name and no
+        value is dropped first, as it tells the model nothing. The kept lines
+        stay in table order. Returns (lines, dropped, actionable dropped).
+        """
+        all_lines = self.lines(space, limit=MAX_WIRE_ELEMENTS)
+        items = list(self.elements.values())[: len(all_lines)]
+        ranked = []
+        for i, (el, line) in enumerate(zip(items, all_lines)):
+            acts = el.get("role") in ACTIONABLE and el.get("enabled") is not False
+            says = bool(element_name(el) or el.get("value"))
+            if acts:
+                rank = 0
+            elif says:
+                rank = 1
+            else:
+                rank = 2
+            ranked.append((rank, i, line, acts))
+        keep: set[int] = set()
+        used = 0
+        dropped_actionable = 0
+        for rank, i, line, acts in sorted(ranked):
+            cost = len(line) + 1
+            if rank < 2 and used + cost <= budget_chars:
+                keep.add(i)
+                used += cost
+            elif acts:
+                dropped_actionable += 1
+        lines = [line for _, i, line, _ in sorted(ranked, key=lambda r: r[1]) if i in keep]
+        return lines, len(all_lines) - len(lines), dropped_actionable
+
     def state_text(self, limit: int = 40) -> str:
         """Names and values for a decision question ("App state ...")."""
         parts = []

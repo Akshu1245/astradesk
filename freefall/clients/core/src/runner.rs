@@ -161,8 +161,13 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
             "--listen" => a.listen = true,
             "--quiet" => a.quiet = true,
             "--silero" => a.silero = Some(value()?),
-            "--stt-local" => a.stt_local = Some(value()?),
-            "--voice-kokoro" => a.voice_kokoro = Some(value()?),
+            "--stt-local" => {
+                a.stt_local = Some(crate::paths::model_folder(&value()?, crate::paths::models_dir, crate::paths::STT_MODEL)?)
+            }
+            "--voice-kokoro" => {
+                a.voice_kokoro =
+                    Some(crate::paths::model_folder(&value()?, crate::paths::models_dir, crate::paths::KOKORO_MODEL)?)
+            }
             "--start-brain" => a.start_brain = true,
             "--forget-consent" => a.forget_consent = true,
             "--idle" => {
@@ -236,7 +241,7 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
     Ok(a)
 }
 
-pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen | --reflex [PROVIDER] [--idle N]] [--mode dry-run|background|guide|drive] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--stt-local DIR] [--voice-kokoro DIR] [--end-ms N] [--no-ack] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
+pub const USAGE: &str = "usage: --fake [--brain URL] [--text TEXT | --listen | --reflex [PROVIDER] [--idle N]] [--mode dry-run|background|guide|drive] [--private NAME] [--seconds N] [--quiet] [--silero MODEL] [--stt-local DIR|default] [--voice-kokoro DIR|default] [--end-ms N] [--no-ack] [--start-brain | --juno] [--forget-consent] [-- BRAIN ARGS]";
 
 /// Reflex mode closes after this long with nothing said and nothing done.
 pub const REFLEX_IDLE_S: u64 = 60;

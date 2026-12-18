@@ -123,6 +123,7 @@ class BrainConfig:
     whole_plan: bool = False
     text_first: bool = False
     text_first_min_elements: int = 8
+    element_budget: int = 0  # most characters of element text per turn; 0 = no cap
 
 
 # Shortcuts the system handles, not the app in front, per platform. Key names
@@ -180,6 +181,8 @@ class RunResult:
     model_calls: int = 0  # planner requests this run (each is one round trip to the model)
     images_sent: int = 0  # screenshots attached across those requests
     prompt_chars: int = 0  # system prompt + context characters sent (about 4 per token)
+    turn_tokens: list[int] = field(default_factory=list)  # about, per model call
+    elements_cut: int = 0  # element lines left out by the element budget
 
 
 class Printer:
@@ -307,6 +310,8 @@ class Brain:
         self.model_calls = 0
         self.images_sent = 0
         self.prompt_chars = 0
+        self.turn_tokens: list[int] = []
+        self.elements_cut = 0
         # text_first: False once a turn failed, so the next turns see the screen.
         self._text_ok = True
         self._opened: str | None = None  # name of the last `open "..."` that ran
@@ -1063,12 +1068,21 @@ class Brain:
                 f"Zooms from the previous turn use pixel bounds (left, top, right, bottom). {zooms}."
             )
         cursor_px = self._cursor_px(frame)
+        element_lines: list[str] | None = None
+        cut_actionable = 0
+        if table is not None:
+            if self.cfg.element_budget > 0:
+                element_lines, cut, cut_actionable = table.lines_within(self.cfg.element_budget, self.space)
+                self.elements_cut += cut
+            else:
+                element_lines = table.lines(self.space)
         text_only = (
             self.cfg.text_first
             and self._text_ok
             and not self.extra_images
             and table is not None
             and not table.truncated
+            and cut_actionable == 0  # the budget cut something to act on: show the screen
             and len(table) >= self.cfg.text_first_min_elements
         )
         if text_only:
@@ -1089,8 +1103,8 @@ class Brain:
             hints=self.hints,
             dry_run=self.cfg.dry_run,
             space=self.space,
-            elements=table.lines(self.space) if table else None,
-            elements_truncated=bool(table and table.truncated),
+            elements=element_lines,
+            elements_truncated=bool(table and (table.truncated or cut_actionable)),
             guide=self.cfg.guide,
             app_notes=self.app_notes.for_app(self.notes_app()) if self.app_notes else None,
         )
@@ -1118,6 +1132,8 @@ class Brain:
         self.model_calls += 1
         self.images_sent += len(images)
         self.prompt_chars += len(prompt) + len(context)
+        turn_tokens = (len(prompt) + len(context)) // 4
+        self.turn_tokens.append(turn_tokens)
         sent = (
             f"elements only ({len(table)})"
             if text_only and table is not None
@@ -1125,7 +1141,7 @@ class Brain:
         )
         self.print(
             f"turn {turn}: frame #{frame.seq} age {1000 * (request_t - obs_t):.0f} ms, "
-            f"{sent} -> {self.provider.name}"
+            f"{sent}, about {turn_tokens} prompt tokens -> {self.provider.name}"
         )
         self._log(
             "turn",
@@ -1504,6 +1520,7 @@ class Brain:
     async def _run(self, task: str) -> RunResult:
         self.task = task
         self.model_calls = self.images_sent = self.prompt_chars = 0
+        self.turn_tokens, self.elements_cut = [], 0
         self._text_ok = True
         start = self.clock.now()
         if self.tasks.active() is None:
@@ -1671,9 +1688,12 @@ class Brain:
         result.timings = self.timings
         result.model_calls, result.images_sent = self.model_calls, self.images_sent
         result.prompt_chars = self.prompt_chars
+        result.turn_tokens, result.elements_cut = list(self.turn_tokens), self.elements_cut
         self.print(
             f"model calls: {self.model_calls}, screenshots sent: {self.images_sent}, "
             f"about {self.prompt_chars // 4} prompt tokens"
+            + (f", most in one call {max(self.turn_tokens)}" if self.turn_tokens else "")
+            + (f", element lines cut {self.elements_cut}" if self.elements_cut else "")
         )
         for t in self.timings:
             self._log("timing", **t.to_dict())
@@ -1686,6 +1706,8 @@ class Brain:
             error=result.error,
             model_calls=result.model_calls,
             images_sent=result.images_sent,
+            turn_tokens=result.turn_tokens,
+            elements_cut=result.elements_cut,
             prompt_chars=result.prompt_chars,
         )
         return result
