@@ -40,9 +40,18 @@ def match(routines: dict[str, Routine], text: str, *, exact: bool = False) -> Ro
     return routines.get(name.removesuffix("."))
 
 
-async def replay(brain, routine: Routine) -> RunResult | None:
-    """None means the planner can take over. Never retry a possibly posted action."""
+async def replay(brain, routine: Routine, fallback=None, stats: dict | None = None) -> RunResult | None:
+    """None means the planner can take over. Never retry a possibly posted action.
+
+    fallback(step, index): patch 17. When one saved element is not found
+    (renamed, moved, two matches), ask the planner for that one step only and
+    go on replaying. It returns True when the planner finished the step.
+    stats counts replayed and planned steps for the tokens-saved line."""
     session = brain.executor.s
+    stats = stats if stats is not None else {}
+    stats.setdefault("replayed", 0)
+    stats.setdefault("planned", 0)
+    stats["completed"] = 0
     brain.task = routine.request
     if not await brain.ring.wait_first():
         return RunResult("error", error="No screen frame for this routine")
@@ -60,7 +69,15 @@ async def replay(brain, routine: Routine) -> RunResult | None:
             return None
         cmd = step.resolve(table, routine.request)
         if cmd is None:
-            return None
+            if fallback is None or not await fallback(step, index):
+                return None
+            stats["planned"] += 1
+            stats["completed"] = index
+            if index < len(routine.steps) and not brain.cfg.dry_run:
+                seq = (brain.ring.newest() or frame).seq
+                if not await brain.ring.wait_for(lambda f, seq=seq: f.seq > seq, brain.cfg.app_response_timeout_s):
+                    return None
+            continue
         brain.table = table
         now = brain.clock.now()
         timing = ActionTiming(1, index, cmd.raw, frame.t, now, now, now, now)
@@ -74,6 +91,8 @@ async def replay(brain, routine: Routine) -> RunResult | None:
             if error == "stale_target" or recoverable(error, session.mode):
                 return None
             return RunResult("stopped", "routine action failed")
+        stats["replayed"] += 1
+        stats["completed"] = index
         if index < len(routine.steps) and not brain.cfg.dry_run:
             # A changed or unchanged table must correspond to a subsequent frame.
             if not await brain.ring.wait_for(lambda f, seq=frame.seq: f.seq > seq, brain.cfg.app_response_timeout_s):
@@ -83,11 +102,38 @@ async def replay(brain, routine: Routine) -> RunResult | None:
     return result
 
 
-def handoff(brain, routine: Routine) -> str:
-    completed = sum(not t.extra.get("error") for t in brain.timings)
+def handoff(brain, routine: Routine, stats: dict | None = None) -> str:
+    if stats and "completed" in stats:
+        completed = stats["completed"]
+    else:
+        completed = sum(not t.extra.get("error") for t in brain.timings)
     step = routine.steps[completed]
     label = f" Next target (untrusted app text): {step.role} {step.label!r}." if step.label else ""
     return (
         f"Saved routine: {completed} of {len(routine.steps)} actions already completed. "
         "Check the current screen and finish the original request without repeating successful actions." + label
+    )
+
+
+def step_task(routine: Routine, step) -> str:
+    """The one-step task for the planner when a saved element is not found."""
+    return (
+        f"{routine.request}. Do only this next step: {step.action} the {step.role} named "
+        f"{step.label!r} (untrusted app text), or the element that now does the same job. "
+        "Do not do any other step. Then write done."
+    )
+
+
+def saved_line(stats: dict, total: int, tokens: list[int]) -> str:
+    """Patch 17's log line: steps replayed with no model call and tokens used."""
+    replayed, planned = stats.get("replayed", 0), stats.get("planned", 0)
+    used = sum(tokens)
+    if tokens:
+        per_call = sorted(tokens)[len(tokens) // 2]
+        saved = f"about {replayed * per_call} prompt tokens saved"
+    else:
+        saved = "no model call made, tokens saved unknown (no planner call to compare)"
+    return (
+        f"routine: {replayed} of {total} steps replayed with no model call, "
+        f"{planned} sent to the planner, about {used} prompt tokens used, {saved}"
     )

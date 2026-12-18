@@ -1,6 +1,7 @@
 """One app, one task store and at most one acting turn at a time."""
 
 import asyncio
+import dataclasses
 import json
 import math
 import struct
@@ -891,11 +892,32 @@ class Session:
                     if routine is None:
                         result = await b.run(t.title)
                     else:
-                        result = await routines.replay(b, routine)
+                        stats: dict = {}
+                        tokens: list[int] = []
+                        replayer = b
+
+                        async def one_step(step, index):
+                            # Patch 17: a saved element is missing; the planner
+                            # does this step only, then the replay goes on.
+                            if self.guard_tripped() or self.stopping:
+                                return False
+                            fb = self.planning = self.brain(planning=True)
+                            fb.cfg = dataclasses.replace(fb.cfg, max_turns=2)
+                            try:
+                                r = await fb.run(routines.step_task(routine, step))
+                            finally:
+                                self.planning = replayer
+                            tokens.extend(r.turn_tokens)
+                            return r.status == "done"
+
+                        result = await routines.replay(b, routine, one_step, stats)
+                        line = routines.saved_line(stats, len(routine.steps), tokens)
+                        log(line)
+                        self.tasks.note(line, t.id)
                         if result is None:
                             if self.guard_tripped() or self.stopping:
                                 raise ValueError("capture stopped")
-                            hint = routines.handoff(b, routine)
+                            hint = routines.handoff(b, routine, stats)
                             b = self.planning = self.brain(planning=True)
                             b.hints.append(hint)
                             b.private_hints.append(hint)

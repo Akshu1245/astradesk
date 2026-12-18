@@ -133,7 +133,8 @@ def test_save_then_replay_uses_the_current_elements_and_zero_planner_requests(tm
     asyncio.run(run())
 
 
-def test_changed_label_hands_only_the_remaining_work_to_normal_planning(tmp_path, monkeypatch):
+def test_changed_label_asks_the_planner_for_that_one_step_only(tmp_path, monkeypatch):
+    # Patch 17: a renamed button is one planner step, not a replan of the rest.
     async def run():
         async with app(tmp_path, monkeypatch) as client:
             planner = FakeProvider(script=['press #5\ndone "found"\n'])
@@ -145,9 +146,28 @@ def test_changed_label_hands_only_the_remaining_work_to_normal_planning(tmp_path
             assert client.lines == ['type #1 "Jev"', "press #5", 'done "found"']
             assert len(planner.calls) == 1
             prompt = planner.calls[0]["messages"][1].content
-            assert "search for Jev" in prompt and "1 of 2 actions already completed" in prompt
+            assert "search for Jev" in prompt and "Do only this next step" in prompt
             assert "Find" in prompt
-            assert "actions already completed" not in client.session.telemetry.path.read_text()
+            notes = " ".join(done["notes"]) if isinstance(done["notes"], list) else str(done["notes"])
+            assert "1 of 2 steps replayed with no model call, 1 sent to the planner" in notes
+
+    asyncio.run(run())
+
+
+def test_one_step_planner_fails_hands_the_rest_to_normal_planning(tmp_path, monkeypatch):
+    async def run():
+        async with app(tmp_path, monkeypatch) as client:
+            # The one-step planner never finishes (2 turns, no done); the
+            # ordinary planner then gets the rest with the old hint.
+            planner = FakeProvider(script=["wait 0.1\n", "wait 0.1\n", 'press #5\ndone "found"\n'])
+            monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: planner)
+            await client.register()
+            client.after = lambda app: app.frame(dict(BUTTON, n=5, title="Find"))
+            done = await client.ask()
+            assert done["state"] == "done"
+            assert len(planner.calls) == 3
+            last = planner.calls[-1]["messages"][1].content
+            assert "1 of 2 actions already completed" in last
 
     asyncio.run(run())
 
