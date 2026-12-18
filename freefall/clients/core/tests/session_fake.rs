@@ -869,3 +869,33 @@ fn a_change_tracking_capture_sends_changes_at_once_and_idle_frames_as_a_heartbea
     assert_eq!(brain.expect("media.frame.meta")["changed_rect"], json!([]));
     assert_eq!(*h.grabs.borrow(), 5);
 }
+
+#[test]
+fn an_idle_heartbeat_reuses_the_element_table_without_a_new_read() {
+    let (mut c, mut brain, h) = session(Mode::DryRun, true);
+    *h.tree.borrow_mut() = vec![button("Save", [10, 10, 80, 30], true)];
+    *h.changes.borrow_mut() = Some([vec![0, 0, 1280, 800], vec![], vec![10, 20, 30, 40]].into());
+    // A changed frame: one read and a full table.
+    assert!(c.capture_once().unwrap());
+    brain.expect("media");
+    brain.expect("media.frame.meta");
+    let first = brain.expect("ax.elements");
+    assert!(first["elements"].is_array());
+    assert_eq!(h.ax_reads.borrow().len(), 1);
+    // The heartbeat of an idle screen: the same table, no second read.
+    std::thread::sleep(Duration::from_millis(1050));
+    assert!(c.capture_once().unwrap());
+    brain.expect("media");
+    brain.expect("media.frame.meta");
+    let again = brain.expect("ax.elements");
+    assert_eq!(again["unchanged"], json!(true));
+    assert_eq!(again["table"], first["table"]);
+    assert_eq!(h.ax_reads.borrow().len(), 1, "idle: no new tree walk");
+    assert_eq!(c.ax_reads_skipped(), 1);
+    // A real change reads the tree again.
+    assert!(c.capture_once().unwrap());
+    brain.expect("media");
+    brain.expect("media.frame.meta");
+    brain.expect("ax.elements");
+    assert_eq!(h.ax_reads.borrow().len(), 2);
+}

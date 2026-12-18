@@ -18,7 +18,7 @@ use freefall_client_core::privacy::{AxNode, TargetBinding};
 use freefall_client_core::protocol::AxElement;
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::Win32::UI::Accessibility::{
-    CUIAutomation, IUIAutomation, IUIAutomationCacheRequest, IUIAutomationElement, IUIAutomationExpandCollapsePattern,
+    CUIAutomation, IUIAutomation, IUIAutomation2, IUIAutomationCacheRequest, IUIAutomationElement, IUIAutomationExpandCollapsePattern,
     IUIAutomationInvokePattern, IUIAutomationLegacyIAccessiblePattern, IUIAutomationSelectionItemPattern,
     IUIAutomationTogglePattern, IUIAutomationValuePattern, TreeScope_Subtree, UIA_AutomationIdPropertyId,
     UIA_BoundingRectanglePropertyId, UIA_ControlTypePropertyId, UIA_ExpandCollapsePatternId, UIA_HelpTextPropertyId,
@@ -26,7 +26,7 @@ use windows::Win32::UI::Accessibility::{
     UIA_NamePropertyId, UIA_PROPERTY_ID, UIA_ProcessIdPropertyId, UIA_SelectionItemPatternId, UIA_TogglePatternId,
     UIA_ValuePatternId,
 };
-use windows::core::BSTR;
+use windows::core::{BSTR, Interface};
 
 use super::probe;
 use crate::uia::{self, Patterns, UiaAct, UiaElement, property};
@@ -46,6 +46,9 @@ const _: () = {
 
 /// Bounds of one read, so a huge app cannot stall the session.
 const MAX_NODES: usize = 3000;
+/// Longest wait on one app's answer, in ms (patch 12). Windows' defaults
+/// are 2 s to connect and 20 s per call, so a hung app froze the session.
+const UIA_TIMEOUT_MS: u32 = 1000;
 const MAX_DEPTH: usize = 40;
 
 fn err(what: &'static str) -> impl Fn(windows::core::Error) -> String {
@@ -66,6 +69,11 @@ impl WinAx {
         unsafe {
             let uia: IUIAutomation =
                 CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).map_err(err("CUIAutomation"))?;
+            // A hung app now fails one read after a second, not twenty.
+            if let Ok(u2) = uia.cast::<IUIAutomation2>() {
+                let _ = u2.SetConnectionTimeout(UIA_TIMEOUT_MS);
+                let _ = u2.SetTransactionTimeout(UIA_TIMEOUT_MS);
+            }
             let cache = uia.CreateCacheRequest().map_err(err("cache request"))?;
             for id in property::CACHED {
                 cache.AddProperty(UIA_PROPERTY_ID(id)).map_err(err("cache property"))?;

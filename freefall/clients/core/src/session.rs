@@ -102,6 +102,8 @@ pub struct Client<T: Transport> {
     table_serial: u32,
     /// When the last frame was sent (session clock), for the heartbeat.
     last_frame_at: Option<f64>,
+    /// Accessibility reads skipped on idle frames (patch 12).
+    ax_reads_skipped: u64,
     arbiter: InputArbiter,
     /// Commands not finished yet, the running one first.
     queue: VecDeque<WireCommand>,
@@ -140,6 +142,7 @@ impl<T: Transport> Client<T> {
             last_table: None,
             table_serial: 0,
             last_frame_at: None,
+            ax_reads_skipped: 0,
             arbiter: InputArbiter::new(),
             queue: VecDeque::new(),
             wake: None,
@@ -396,8 +399,40 @@ impl<T: Transport> Client<T> {
             self.frames.pop_front();
         }
         if let Some(target) = self.binding() {
-            self.send_table(target, seq, plan.region, size)?;
+            // Patch 12: an idle frame (the heartbeat) shows the same pixels,
+            // so the last element table still holds: no new tree walk.
+            if idle && self.resend_unchanged_table(seq, size)? {
+                self.ax_reads_skipped += 1;
+            } else {
+                self.send_table(target, seq, plan.region, size)?;
+            }
         }
+        Ok(true)
+    }
+
+    /// Accessibility reads skipped because the screen had not changed.
+    pub fn ax_reads_skipped(&self) -> u64 {
+        self.ax_reads_skipped
+    }
+
+    /// Send the last table again as `unchanged` for frame `seq`, if there is
+    /// one for this frame size. Returns whether it did.
+    fn resend_unchanged_table(&mut self, seq: u32, size: [u32; 2]) -> Result<bool, String> {
+        let same_size = self.last_table.as_ref().is_some_and(|(_, s)| *s == size);
+        let Some((table, _)) = self.tables.back().filter(|_| same_size).cloned() else {
+            return Ok(false);
+        };
+        self.send(
+            ev::AX_ELEMENTS,
+            &AxElements {
+                table,
+                frame_seq: seq,
+                frame: size,
+                elements: None,
+                truncated: None,
+                unchanged: Some(true),
+            },
+        )?;
         Ok(true)
     }
 
