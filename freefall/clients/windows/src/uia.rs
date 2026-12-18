@@ -278,10 +278,10 @@ pub struct Bounds {
 
 impl Bounds {
     pub const FALLBACK: Bounds = Bounds {
-        max_nodes: 600,
-        max_children: 80,
+        max_nodes: 500,
+        max_children: 60,
         max_depth: 30,
-        deadline_ms: 700,
+        deadline_ms: 250,
     };
 }
 
@@ -304,8 +304,11 @@ pub trait Levels {
 /// first rows of a list) instead of one deep list. Returns the nodes in that
 /// order with each one's parent index (None for the root), plus how it was
 /// cut. A failed child fetch skips that element's children only.
-pub fn bounded<L: Levels>(l: &mut L, root: L::Node, b: Bounds) -> (Vec<(L::Node, Option<usize>)>, Option<Cut>) {
-    let mut out: Vec<(L::Node, Option<usize>)> = vec![(root, None)];
+/// Nodes of a bounded read, each with its parent's index.
+pub type Read<N> = Vec<(N, Option<usize>)>;
+
+pub fn bounded<L: Levels>(l: &mut L, root: L::Node, b: Bounds) -> (Read<L::Node>, Option<Cut>) {
+    let mut out: Read<L::Node> = vec![(root, None)];
     let mut depth = vec![0usize];
     let mut next = 0;
     while next < out.len() {
@@ -330,6 +333,68 @@ pub fn bounded<L: Levels>(l: &mut L, root: L::Node, b: Bounds) -> (Vec<(L::Node,
         next += 1;
     }
     (out, None)
+}
+
+/// Rebuild the tree from a `bounded` read: `nodes[i]` has no children yet and
+/// `parents[i]` is its parent's index (None for the root, which is index 0).
+/// Children keep the order they were read in.
+pub fn assemble(nodes: Vec<UiaElement>, parents: &[Option<usize>]) -> Option<UiaElement> {
+    let n = nodes.len();
+    if n == 0 || parents.len() != n {
+        return None;
+    }
+    let mut kids: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for (i, p) in parents.iter().enumerate().skip(1) {
+        if let Some(p) = p
+            && *p < i
+        {
+            kids[*p].push(i);
+        }
+    }
+    let mut slots: Vec<Option<UiaElement>> = nodes.into_iter().map(Some).collect();
+    // Children always come after their parent, so filling from the end up
+    // finishes every child before its parent takes it.
+    for i in (0..n).rev() {
+        let mine: Vec<UiaElement> = kids[i].iter().filter_map(|&k| slots[k].take()).collect();
+        if let Some(e) = slots[i].as_mut() {
+            e.children = mine;
+        }
+    }
+    slots[0].take()
+}
+
+/// When a whole-tree read of one window is given up for the bounded read.
+/// A window that failed, ran past `SLOW_MS` or hit the node cap once is read
+/// bounded from then on, until it closes (its handle leaves the list).
+pub const SLOW_MS: u64 = 600;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Why {
+    Failed,
+    Slow,
+    TooBig,
+}
+
+pub fn give_up_whole(failed: bool, ms: u64, hit_cap: bool) -> Option<Why> {
+    if failed {
+        Some(Why::Failed)
+    } else if hit_cap {
+        Some(Why::TooBig)
+    } else if ms > SLOW_MS {
+        Some(Why::Slow)
+    } else {
+        None
+    }
+}
+
+impl Why {
+    pub fn word(self) -> &'static str {
+        match self {
+            Why::Failed => "whole read failed",
+            Why::Slow => "whole read too slow",
+            Why::TooBig => "whole read hit the element cap",
+        }
+    }
 }
 
 #[cfg(test)]
@@ -361,6 +426,45 @@ mod tests {
     }
     fn fake(fan: fn(u32) -> u32, cost: u64) -> Fake {
         Fake { fan, cost, clock: 0, next: 1, fail: None }
+    }
+
+
+    fn el(name: &str) -> UiaElement {
+        UiaElement {
+            name: name.into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn assemble_rebuilds_the_tree_in_read_order() {
+        // root -> a, b ; a -> c, d ; b -> e   (breadth-first: root a b c d e)
+        let nodes = ["root", "a", "b", "c", "d", "e"].map(el).to_vec();
+        let parents = [None, Some(0), Some(0), Some(1), Some(1), Some(2)];
+        let t = assemble(nodes, &parents).unwrap();
+        let names = |e: &UiaElement| e.children.iter().map(|c| c.name.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&t), ["a", "b"]);
+        assert_eq!(names(&t.children[0]), ["c", "d"]);
+        assert_eq!(names(&t.children[1]), ["e"]);
+    }
+
+    #[test]
+    fn assemble_refuses_a_bad_list() {
+        assert!(assemble(vec![], &[]).is_none());
+        assert!(assemble(vec![el("a")], &[None, Some(0)]).is_none());
+    }
+
+    #[test]
+    fn whole_read_is_given_up_on_failure_slowness_or_the_cap() {
+        assert_eq!(give_up_whole(true, 5, false), Some(Why::Failed));
+        assert_eq!(give_up_whole(false, 50, true), Some(Why::TooBig));
+        assert_eq!(give_up_whole(false, SLOW_MS + 1, false), Some(Why::Slow));
+        assert_eq!(give_up_whole(false, 120, false), None);
+    }
+
+    #[test]
+    fn bounded_read_keeps_inside_the_warm_target() {
+        const { assert!(Bounds::FALLBACK.deadline_ms <= 250, "a bounded read must stay under the 300 ms warm target") };
     }
 
     #[test]

@@ -13,7 +13,7 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumChildWindows, EnumWindows, GWL_EXSTYLE, GetClassNameW, GetWindowLongPtrW, GetWindowRect,
-    GetWindowThreadProcessId, IsIconic, IsWindowVisible, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
+    GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
 };
 use windows::core::{BOOL, PWSTR};
 
@@ -83,6 +83,12 @@ pub fn image_path(pid: u32) -> Option<String> {
 
 pub fn hwnd(raw: isize) -> HWND {
     HWND(raw as *mut c_void)
+}
+
+/// Is this still a window (not closed since it was listed)?
+pub fn is_window(h: HWND) -> bool {
+    // SAFETY: IsWindow accepts any handle value.
+    unsafe { IsWindow(Some(h)) }.as_bool()
 }
 
 pub fn pid_of(h: HWND) -> u32 {

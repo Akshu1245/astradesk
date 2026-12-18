@@ -3,6 +3,10 @@
 //! subtree), then `uia::to_ax`. Field values are read afterwards for plain
 //! text fields only; a password field, and anything under one, is never read.
 //!
+//! A window whose whole read fails, runs past 600 ms or hits the element cap
+//! (Telegram's Qt chat list) is read bounded from then on: breadth first, one
+//! level per call, on-screen controls only, inside 250 ms (`uia::bounded`).
+//!
 //! A Store app is read from its CoreWindow (winlist::owner), never from the
 //! frame host that draws every Store app.
 //!
@@ -20,13 +24,18 @@ use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::Win32::UI::Accessibility::{
     CUIAutomation, IUIAutomation, IUIAutomation2, IUIAutomationCacheRequest, IUIAutomationElement, IUIAutomationExpandCollapsePattern,
     IUIAutomationInvokePattern, IUIAutomationLegacyIAccessiblePattern, IUIAutomationSelectionItemPattern,
-    IUIAutomationTogglePattern, IUIAutomationValuePattern, TreeScope_Subtree, UIA_AutomationIdPropertyId,
+    IUIAutomationCondition, IUIAutomationTogglePattern, IUIAutomationValuePattern, TreeScope_Children,
+    TreeScope_Element, TreeScope_Subtree, UIA_AutomationIdPropertyId, UIA_IsOffscreenPropertyId,
     UIA_BoundingRectanglePropertyId, UIA_ControlTypePropertyId, UIA_ExpandCollapsePatternId, UIA_HelpTextPropertyId,
     UIA_InvokePatternId, UIA_IsEnabledPropertyId, UIA_IsPasswordPropertyId, UIA_LegacyIAccessiblePatternId,
     UIA_NamePropertyId, UIA_PROPERTY_ID, UIA_ProcessIdPropertyId, UIA_SelectionItemPatternId, UIA_TogglePatternId,
     UIA_ValuePatternId,
 };
+use windows::Win32::System::Variant::VARIANT;
 use windows::core::{BSTR, Interface};
+
+use std::collections::HashMap;
+use std::time::Instant;
 
 use super::probe;
 use crate::uia::{self, Patterns, UiaAct, UiaElement, property};
@@ -58,6 +67,14 @@ fn err(what: &'static str) -> impl Fn(windows::core::Error) -> String {
 pub struct WinAx {
     uia: IUIAutomation,
     cache: IUIAutomationCacheRequest,
+    /// Same properties, this element only: the root of a bounded read.
+    one: IUIAutomationCacheRequest,
+    /// Same properties, direct children: one level of a bounded read.
+    kids: IUIAutomationCacheRequest,
+    /// Control view and on screen: what a bounded read asks for.
+    visible: IUIAutomationCondition,
+    /// Windows read bounded, by handle, with why (kept until they close).
+    slow: HashMap<isize, uia::Why>,
     /// Live elements of the last read, indexed by `UiaElement::handle`.
     store: Vec<IUIAutomationElement>,
     last: Vec<UiaElement>,
@@ -82,17 +99,36 @@ impl WinAx {
             cache
                 .SetTreeFilter(&uia.ControlViewCondition().map_err(err("control view"))?)
                 .map_err(err("tree filter"))?;
+            let one = uia.CreateCacheRequest().map_err(err("cache request"))?;
+            let kids = uia.CreateCacheRequest().map_err(err("cache request"))?;
+            for c in [&one, &kids] {
+                for id in property::CACHED {
+                    c.AddProperty(UIA_PROPERTY_ID(id)).map_err(err("cache property"))?;
+                }
+                c.SetTreeScope(TreeScope_Element).map_err(err("tree scope"))?;
+            }
+            let on_screen = uia
+                .CreatePropertyCondition(UIA_IsOffscreenPropertyId, &VARIANT::from(false))
+                .map_err(err("offscreen condition"))?;
+            let visible = uia
+                .CreateAndCondition(&uia.ControlViewCondition().map_err(err("control view"))?, &on_screen)
+                .map_err(err("and condition"))?;
             Ok(WinAx {
                 uia,
                 cache,
+                one,
+                kids,
+                visible,
+                slow: HashMap::new(),
                 store: Vec::new(),
                 last: Vec::new(),
             })
         }
     }
 
-    /// One cached element to the pure struct; its value read only when allowed.
-    fn read(&mut self, e: &IUIAutomationElement, under_password: bool, depth: usize) -> Result<UiaElement, String> {
+    /// One cached element to the pure struct, without children; stored, and
+    /// its value read only when allowed.
+    fn one(&mut self, e: &IUIAutomationElement, under_password: bool) -> UiaElement {
         // SAFETY: cached reads on an element from this thread's UIA client.
         unsafe {
             let control_type = e.CachedControlType().map(|c| c.0).unwrap_or(0); // unknown: "group", never listed as a control
@@ -123,6 +159,16 @@ impl WinAx {
             {
                 out.value = Some(uia::clip_value(&v.to_string()));
             }
+            out
+        }
+    }
+
+    /// One cached element and its cached subtree (a whole read).
+    fn read(&mut self, e: &IUIAutomationElement, under_password: bool, depth: usize) -> Result<UiaElement, String> {
+        let mut out = self.one(e, under_password);
+        let is_password = out.is_password;
+        // SAFETY: cached children of an element from this thread's UIA client.
+        unsafe {
             if depth < MAX_DEPTH
                 && self.store.len() < MAX_NODES
                 && let Ok(children) = e.GetCachedChildren()
@@ -140,6 +186,75 @@ impl WinAx {
             }
             Ok(out)
         }
+    }
+
+    /// The bounded read of one window (see the module comment).
+    fn read_bounded(&mut self, hwnd: windows::Win32::Foundation::HWND) -> Result<(UiaElement, usize, Option<uia::Cut>), String> {
+        struct Lv<'a> {
+            kids: &'a IUIAutomationCacheRequest,
+            visible: &'a IUIAutomationCondition,
+            /// Control view alone: used when the window's own children all
+            /// claim to be off screen (some Qt builds report that wrongly).
+            loose: IUIAutomationCondition,
+            use_loose: bool,
+            calls: usize,
+            t0: Instant,
+        }
+        impl Lv<'_> {
+            fn find(&self, n: &IUIAutomationElement, c: &IUIAutomationCondition) -> Result<Vec<IUIAutomationElement>, String> {
+                // SAFETY: one level of a live element, cached on the way back.
+                unsafe {
+                    let a = n.FindAllBuildCache(TreeScope_Children, c, self.kids).map_err(|e| e.to_string())?;
+                    let len = a.Length().unwrap_or(0);
+                    Ok((0..len).filter_map(|i| a.GetElement(i).ok()).collect())
+                }
+            }
+        }
+        impl uia::Levels for Lv<'_> {
+            type Node = IUIAutomationElement;
+            fn children(&mut self, n: &IUIAutomationElement) -> Result<Vec<IUIAutomationElement>, String> {
+                self.calls += 1;
+                if self.use_loose {
+                    return self.find(n, &self.loose);
+                }
+                let got = self.find(n, self.visible)?;
+                if got.is_empty() && self.calls == 1 {
+                    self.use_loose = true;
+                    return self.find(n, &self.loose);
+                }
+                Ok(got)
+            }
+            fn elapsed_ms(&self) -> u64 {
+                self.t0.elapsed().as_millis() as u64
+            }
+        }
+        // SAFETY: a window of the target, checked by the caller.
+        let root = unsafe { self.uia.ElementFromHandleBuildCache(hwnd, &self.one) }.map_err(err("bounded root"))?;
+        // SAFETY: a condition object from this thread's UIA client.
+        let loose = unsafe { self.uia.ControlViewCondition() }.map_err(err("control view"))?;
+        let mut lv = Lv {
+            kids: &self.kids,
+            visible: &self.visible,
+            loose,
+            use_loose: false,
+            calls: 0,
+            t0: Instant::now(),
+        };
+        let (nodes, cut) = uia::bounded(&mut lv, root, uia::Bounds::FALLBACK);
+        let first = self.store.len();
+        let mut flat = Vec::with_capacity(nodes.len());
+        let mut parents = Vec::with_capacity(nodes.len());
+        let mut secret: Vec<bool> = Vec::with_capacity(nodes.len());
+        for (node, parent) in &nodes {
+            let under = parent.is_some_and(|p| secret[p]);
+            let e = self.one(node, under);
+            secret.push(under || e.is_password);
+            flat.push(e);
+            parents.push(*parent);
+        }
+        let n = self.store.len() - first;
+        let tree = uia::assemble(flat, &parents).ok_or("uia: bounded read came back empty")?;
+        Ok((tree, n, cut))
     }
 
     fn patterns(e: &IUIAutomationElement) -> Patterns {
@@ -187,6 +302,7 @@ impl Accessibility for WinAx {
         }
         // Only the target's own top-level windows: no other process is read.
         let windows = probe::windows();
+        let mut seen: Vec<isize> = Vec::new();
         for (hwnd, _) in winlist::paint_order(&windows, target).into_iter().rev() {
             // A Store app is read from its CoreWindow: the frame around it
             // belongs to the frame host, and to_ax drops other processes' nodes.
@@ -194,15 +310,63 @@ impl Accessibility for WinAx {
             if pid != target.pid {
                 continue; // changed owner between the list and the read
             }
-            // SAFETY: a window of the target, checked just above.
-            let root = match unsafe { self.uia.ElementFromHandleBuildCache(probe::hwnd(root), &self.cache) } {
-                Ok(r) => r,
-                Err(_) => continue, // closed between the list and the read
+            let key = root;
+            seen.push(key);
+            let h = probe::hwnd(root);
+            let mut e = if self.slow.contains_key(&key) {
+                match self.read_bounded(h) {
+                    Ok((e, _, _)) => e,
+                    Err(_) => continue, // closed between the list and the read
+                }
+            } else {
+                let t0 = Instant::now();
+                let before = self.store.len();
+                // SAFETY: a window of the target, checked just above.
+                let whole = unsafe { self.uia.ElementFromHandleBuildCache(h, &self.cache) };
+                let read = whole.as_ref().ok().map(|r| self.read(r, false, 0));
+                let ms = t0.elapsed().as_millis() as u64;
+                let failed = !matches!(read, Some(Ok(_)));
+                let hit_cap = self.store.len() >= MAX_NODES;
+                match uia::give_up_whole(failed, ms, hit_cap) {
+                    None => match read {
+                        Some(Ok(e)) => e,
+                        _ => continue,
+                    },
+                    Some(why) => {
+                        if failed && !probe::is_window(h) {
+                            continue; // closed between the list and the read: not slow
+                        }
+                        // Drop what the whole read stored, then read bounded.
+                        self.store.truncate(before);
+                        self.slow.insert(key, why);
+                        let t1 = Instant::now();
+                        match self.read_bounded(h) {
+                            Ok((e, n, cut)) => {
+                                eprintln!(
+                                    "uia: read bounded: {n} elements in {} ms ({}{}); this window stays bounded",
+                                    t1.elapsed().as_millis(),
+                                    why.word(),
+                                    match cut {
+                                        Some(uia::Cut::Deadline) => ", cut at the time limit",
+                                        Some(uia::Cut::Nodes) => ", cut at the element limit",
+                                        None => "",
+                                    }
+                                );
+                                e
+                            }
+                            Err(m) => {
+                                eprintln!("uia: read bounded failed too: {m}");
+                                continue;
+                            }
+                        }
+                    }
+                }
             };
-            let mut e = self.read(&root, false, 0)?;
             map_rects(&mut e, region, frame);
             self.last.push(e);
         }
+        // Forget windows that closed, so a handle reused later starts whole.
+        self.slow.retain(|k, _| seen.contains(k));
         let start = probe::memo_start_time();
         Ok(self.last.iter().map(|e| uia::to_ax(e, &start)).collect())
     }
